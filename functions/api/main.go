@@ -69,6 +69,7 @@ func main() {
 	})
 	switchRepo := dynamo.NewSwitchRepository(dynamoClient, cfg.SwitchTableName)
 	ecPartRepo := dynamo.NewECPartRepository(dynamoClient, cfg.ECPartTableName)
+	deskmatRepo := dynamo.NewDeskmatRepository(dynamoClient, cfg.DeskmatTableName)
 	keyboardRepo := dynamo.NewKeyboardRepository(dynamoClient, cfg.KeyboardTableName)
 	keycapSetRepo := dynamo.NewKeycapSetRepository(dynamoClient, cfg.KeycapSetTableName)
 	buildRepo := dynamo.NewBuildRepository(dynamoClient, cfg.BuildTableName)
@@ -99,6 +100,7 @@ func main() {
 	keyboardImageStore := imagestore.NewKeyboardImageStore(s3Client, presignClient, cfg.ImagesBucketName, getSigner, cdn)
 	switchImageStore := imagestore.NewSwitchImageStore(s3Client, presignClient, cfg.ImagesBucketName, getSigner, cdn)
 	ecPartImageStore := imagestore.NewECPartImageStore(s3Client, presignClient, cfg.ImagesBucketName, getSigner, cdn)
+	deskmatImageStore := imagestore.NewDeskmatImageStore(s3Client, presignClient, cfg.ImagesBucketName, getSigner, cdn)
 	profileImageStore := imagestore.NewProfileImageStore(s3Client, presignClient, cfg.ImagesBucketName, getSigner, cdn)
 	ownerImageStore := imagestore.NewOwnerImageStore(s3Client, cfg.ImagesBucketName, cdn)
 
@@ -107,7 +109,7 @@ func main() {
 		deleteNotices = deletenotice.NewSNS(sns.NewFromConfig(awsCfg), cfg.AccountDeleteTopicARN)
 	}
 
-	handler := router.New(verifier, switchRepo, switchImageStore, ecPartRepo, ecPartImageStore, keyboardRepo, keyboardImageStore, keycapSetRepo, keycapKitImageStore, buildRepo, buildImageStore, profileRepo, profileImageStore, ownerImageStore, deleteNotices, uploads, cfg.OIDCIssuerURL, cfg.IDPConsentPublicToken, Version)
+	handler := router.New(verifier, switchRepo, switchImageStore, ecPartRepo, ecPartImageStore, deskmatRepo, deskmatImageStore, keyboardRepo, keyboardImageStore, keycapSetRepo, keycapKitImageStore, buildRepo, buildImageStore, profileRepo, profileImageStore, ownerImageStore, deleteNotices, uploads, cfg.OIDCIssuerURL, cfg.IDPConsentPublicToken, Version)
 
 	// ReadHeaderTimeout bounds a slow/malicious client independently of
 	// Lambda's own per-invocation timeout.

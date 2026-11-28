@@ -18,7 +18,7 @@ import (
 func checkImageLimits(dumpDir string) error {
 	var problems []string
 
-	for _, sub := range []string{"keyboards", "builds"} {
+	for _, sub := range []string{"keyboards", "deskmats", "builds"} {
 		ids, err := itemDirs(dumpDir, sub)
 		if err != nil {
 			return err

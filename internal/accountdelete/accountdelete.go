@@ -1,6 +1,6 @@
 // Package accountdelete deletes a user's whole account: every image they
-// own, every build, keyboard, switch, EC part and keycap set, then their
-// profile.
+// own, every build, keyboard, switch, EC part, deskmat and keycap set, then
+// their profile.
 // mykeebs-api has no account apart from the profile, so the REST profile delete
 // and MCP's delete_profile both call [Account.Delete].
 package accountdelete
@@ -36,6 +36,7 @@ type Account struct {
 	Keyboards  ItemStore
 	Switches   ItemStore
 	ECParts    ItemStore
+	Deskmats   ItemStore
 	KeycapSets ItemStore
 	Profiles   repository.ProfileRepository
 	// Notices is optional: nil sends none (deployments without an operator
@@ -61,6 +62,7 @@ func (a Account) Delete(ctx context.Context) error {
 		{"keyboards", a.Keyboards},
 		{"switches", a.Switches},
 		{"EC parts", a.ECParts},
+		{"deskmats", a.Deskmats},
 		{"keycap sets", a.KeycapSets},
 	} {
 		if err := items.store.DeleteAll(ctx); err != nil {

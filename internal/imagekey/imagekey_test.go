@@ -50,6 +50,11 @@ func (s *ParseSuite) TestECPart() {
 	s.Equal(Ref{Entity: ECPart, OwnerID: "owner-1", ItemID: "part-1", ImageID: "up-1"}, s.parse(string(key), err))
 }
 
+func (s *ParseSuite) TestDeskmat() {
+	key, err := repository.NewDeskmatImageKey(s.ctx, "dm-1", "img-1")
+	s.Equal(Ref{Entity: Deskmat, OwnerID: "owner-1", ItemID: "dm-1", ImageID: "img-1"}, s.parse(string(key), err))
+}
+
 func (s *ParseSuite) TestKeycapKit() {
 	key, err := repository.NewKeycapKitImageKey(s.ctx, "set-1", "kit-1", "up-1")
 	s.Equal(Ref{Entity: KeycapKit, OwnerID: "owner-1", ItemID: "set-1", KitID: "kit-1", ImageID: "up-1"}, s.parse(string(key), err))

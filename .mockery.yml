@@ -44,6 +44,12 @@ packages:
       ECPartImageStore:
         config:
           structname: 'MockECPartImageStore'
+      DeskmatRepository:
+        config:
+          structname: 'MockDeskmatRepository'
+      DeskmatImageStore:
+        config:
+          structname: 'MockDeskmatImageStore'
       ProfileRepository:
         config:
           structname: 'MockProfileRepository'

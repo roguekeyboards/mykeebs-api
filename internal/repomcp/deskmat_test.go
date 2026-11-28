@@ -1,0 +1,95 @@
+package repomcp
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+
+	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
+	"github.com/roguekeyboards/mykeebs-api/internal/repository"
+)
+
+type DeskmatMCPSuite struct {
+	suite.Suite
+}
+
+func TestDeskmatMCPSuite(t *testing.T) {
+	suite.Run(t, new(DeskmatMCPSuite))
+}
+
+func deskmatFixture() repository.Deskmat {
+	return repository.Deskmat{
+		ID:            "dm-1",
+		Brand:         "Omnitype",
+		Name:          "Deskpad",
+		WidthMM:       new(900.0),
+		HeightMM:      new(400.0),
+		ThicknessMM:   new(4.0),
+		Material:      new("Rough"),
+		StitchedEdges: new(true),
+		KeycapSetID:   new("ks-1"),
+		Purchase:      repository.DeskmatPurchase{Vendor: new("Omnitype"), Price: new(35.0), OrderStatus: new("Delivered")},
+		Notes:         new("reversible"),
+		Visibility:    repository.VisibilityPublic,
+		Images: map[string]repository.DeskmatImageEntry{
+			"pending": {Path: "deskmats/alice/dm-1/images/pending", Seq: 1, Status: repository.ImageStatusPending},
+			"front":   {Path: "deskmats/alice/dm-1/images/front", Seq: 0},
+		},
+	}
+}
+
+func (s *DeskmatMCPSuite) TestToMCP_MapsAllFields() {
+	s.Equal(schema.Deskmat{
+		ID:            "dm-1",
+		Brand:         "Omnitype",
+		Name:          "Deskpad",
+		WidthMM:       new(900.0),
+		HeightMM:      new(400.0),
+		ThicknessMM:   new(4.0),
+		Material:      new("Rough"),
+		StitchedEdges: new(true),
+		KeycapSetID:   new("ks-1"),
+		Purchase:      &schema.DeskmatPurchase{Vendor: new("Omnitype"), Price: new(35.0), Currency: new("USD"), OrderStatus: new("Delivered")},
+		Notes:         new("reversible"),
+		Visibility:    new("public"),
+		HasImages:     true,
+	}, Deskmat{}.ToMCP(deskmatFixture(), true, repository.ProfilePreferences{Currency: "USD"}))
+}
+
+func (s *DeskmatMCPSuite) TestToMCP_NonOwnerWithoutShowPriceToOthers_OmitsPriceAndVisibility() {
+	out := Deskmat{}.ToMCP(deskmatFixture(), false, repository.ProfilePreferences{Currency: "USD"})
+
+	s.Nil(out.Visibility)
+	s.Equal(&schema.DeskmatPurchase{Vendor: new("Omnitype"), OrderStatus: new("Delivered")}, out.Purchase)
+}
+
+func (s *DeskmatMCPSuite) TestToMCPSummary_PriceFollowsShowPriceToMe() {
+	dm := deskmatFixture()
+
+	s.Nil(Deskmat{}.ToMCPSummary(dm, true, repository.ProfilePreferences{}).Price)
+	s.Equal(new(35.0), Deskmat{}.ToMCPSummary(dm, true, repository.ProfilePreferences{ShowPriceToMe: true}).Price)
+}
+
+func (s *DeskmatMCPSuite) TestImagesToMCP_NonOwnerSeesApprovedOnlyInOrder() {
+	s.Equal([]schema.DeskmatImage{{ImageID: "front"}}, Deskmat{}.ImagesToMCP(deskmatFixture(), false))
+
+	owner := Deskmat{}.ImagesToMCP(deskmatFixture(), true)
+	s.Require().Len(owner, 2)
+	s.Equal("front", owner[0].ImageID)
+	s.Equal("pending", owner[1].ImageID)
+	s.Equal(new("pending"), owner[1].Status)
+}
+
+func (s *DeskmatMCPSuite) TestFromMCP_MapsAllFields() {
+	in := schema.DeskmatInput{
+		Brand: "Omnitype", Name: "Deskpad", WidthMM: new(900.0), Material: new("Cork"), StitchedEdges: new(false),
+		KeycapSetID: new("ks-1"), Notes: new("n"), Visibility: "private",
+		Purchase: &schema.DeskmatPurchaseInput{Vendor: new("Omnitype"), Price: new(35.0), OrderDate: new("2026-10-01")},
+	}
+
+	s.Equal(repository.Deskmat{
+		Brand: "Omnitype", Name: "Deskpad", WidthMM: new(900.0), Material: new("Cork"), StitchedEdges: new(false),
+		KeycapSetID: new("ks-1"), Notes: new("n"), Visibility: repository.VisibilityPrivate,
+		Purchase: repository.DeskmatPurchase{Vendor: new("Omnitype"), Price: new(35.0), OrderDate: new("2026-10-01")},
+	}, Deskmat{}.FromMCP(in))
+}

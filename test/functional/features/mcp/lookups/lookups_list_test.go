@@ -53,6 +53,7 @@ var _ = Describe("Listing lookup categories", func() {
 					"build_stabilizer",
 					"build_stabilizer_mount_type",
 					"build_type",
+					"deskmat_material",
 					"ec_dome_material",
 					"ec_ring_material",
 					"image_content_type",

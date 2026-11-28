@@ -75,6 +75,15 @@ func (s *VerifySuite) TestComparePartRef() {
 	s.NotEmpty(comparePartRef("plate", nil, new("p-new"), ids))
 }
 
+func (s *VerifySuite) TestCompareDeskmatKeycapSet() {
+	m := &idMap{KeycapSets: map[string]*mappedKeycaps{"set-old": {NewID: "set-new"}}}
+
+	s.Empty(compareDeskmatKeycapSet([]byte(`{"keycap_set":{"id":"set-old"}}`), []byte(`{"keycap_set":{"id":"set-new"}}`), m))
+	s.Empty(compareDeskmatKeycapSet([]byte(`{}`), []byte(`{}`), m))
+	s.NotEmpty(compareDeskmatKeycapSet([]byte(`{"keycap_set":{"id":"set-old"}}`), []byte(`{}`), m))
+	s.NotEmpty(compareDeskmatKeycapSet([]byte(`{"keycap_set":{"id":"set-other"}}`), []byte(`{"keycap_set":{"id":"set-new"}}`), m))
+}
+
 func (s *VerifySuite) ecBuildMap() *idMap {
 	return &idMap{
 		Keyboards: map[string]*mappedEntity{"kb-old": {NewID: "kb-new"}},

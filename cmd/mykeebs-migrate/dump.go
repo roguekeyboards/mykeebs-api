@@ -19,8 +19,9 @@ type imageRef struct {
 }
 
 // entitySpec describes one simple dumpable collection (one whose GET body maps
-// straight to a dump directory: keyboards, switches, EC parts, builds). Keycap
-// sets and the profile (profile.go) need bespoke handling and don't use this.
+// straight to a dump directory: keyboards, switches, EC parts, deskmats,
+// builds). Keycap sets and the profile (profile.go) need bespoke handling
+// and don't use this.
 type entitySpec struct {
 	// name is both the dump subdirectory and the /v1/users/{sub}/ suffix.
 	name string
@@ -34,6 +35,7 @@ var (
 	keyboardsSpec = entitySpec{name: "keyboards", arrayImages: true, imageRefs: arrayImageRefs}
 	switchesSpec  = entitySpec{name: "switches", arrayImages: false, imageRefs: singleImageRef}
 	ecPartsSpec   = entitySpec{name: "ec-parts", arrayImages: false, imageRefs: singleImageRef}
+	deskmatsSpec  = entitySpec{name: "deskmats", arrayImages: true, imageRefs: arrayImageRefs}
 	buildsSpec    = entitySpec{name: "builds", arrayImages: true, imageRefs: arrayImageRefs}
 )
 
@@ -123,6 +125,13 @@ func (c *DumpCmd) Run(ctx context.Context) error {
 	counts["keycap_sets"] = ksCount
 	totalImages += ksImgs
 
+	deskmatsN, deskmatsImgs, err := dumpSimpleCollection(ctx, client, c.Out, deskmatsSpec, conv)
+	if err != nil {
+		return err
+	}
+	counts["deskmats"] = deskmatsN
+	totalImages += deskmatsImgs
+
 	hasProfile, avatars, err := dumpProfile(ctx, client, c.Out, conv)
 	if err != nil {
 		return err
@@ -159,13 +168,13 @@ func (c *DumpCmd) Run(ctx context.Context) error {
 	fmt.Printf("\ndump complete\n")
 	fmt.Printf("  source:  %s (subject %s)\n", client.baseURL, client.subject)
 	fmt.Printf("  output:  %s\n\n", c.Out)
-	for _, k := range []string{"profile", "keyboards", "switches", "ec_parts", "keycap_sets", "builds", "images", "images_converted"} {
+	for _, k := range []string{"profile", "keyboards", "switches", "ec_parts", "keycap_sets", "deskmats", "builds", "images", "images_converted"} {
 		fmt.Printf("  %-16s %d\n", k, counts[k])
 	}
 	fmt.Printf("\nEach collection count above equals the number the API's list endpoint\n")
 	fmt.Printf("returned; cross-check against list_keyboards / list_switches /\n")
-	fmt.Printf("list_ec_parts / list_keycap_sets / list_builds if you want independent\n")
-	fmt.Printf("confirmation.\n")
+	fmt.Printf("list_ec_parts / list_keycap_sets / list_deskmats / list_builds if you\n")
+	fmt.Printf("want independent confirmation.\n")
 	return nil
 }
 

@@ -91,6 +91,36 @@ func (s *RestoreSuite) TestBuildInputFromResolved_RemapsECParts() {
 	s.Nil(got.Switches)
 }
 
+func (s *RestoreSuite) TestDeskmatInput_RemapsKeycapSet() {
+	full := api.Deskmat{
+		Id:         "dm-old",
+		Brand:      "Omnitype",
+		Name:       "Deskpad",
+		WidthMm:    new(900.0),
+		KeycapSet:  &api.KeycapSetRef{Id: "set-old", Brand: "GMK", Name: "X"},
+		Visibility: new(api.Visibility("public")),
+	}
+
+	got, err := deskmatInput(full, s.fullMap())
+
+	s.Require().NoError(err)
+	s.Equal(api.DeskmatInput{
+		Brand: "Omnitype", Name: "Deskpad", WidthMm: new(900.0),
+		KeycapSetId: new("set-new"), Visibility: "public",
+	}, got)
+}
+
+func (s *RestoreSuite) TestDeskmatInput_UnmappedKeycapSetIsError() {
+	full := api.Deskmat{
+		KeycapSet:  &api.KeycapSetRef{Id: "set-unknown"},
+		Visibility: new(api.Visibility("public")),
+	}
+
+	_, err := deskmatInput(full, s.fullMap())
+
+	s.Require().ErrorContains(err, "set-unknown")
+}
+
 func (s *RestoreSuite) TestBuildInputFromResolved_UnmappedECPartIsError() {
 	full := api.Build{
 		Keyboard:   api.BuildKeyboardRef{Id: "kb-old"},

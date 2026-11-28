@@ -36,16 +36,23 @@ func validateBuildReferences(
 		problem.Internal(w, "failed to validate build")
 		return false
 	}
-	if len(fieldErrs) > 0 {
-		invalidParams := make([]problem.InvalidParam, len(fieldErrs))
-		for i, fe := range fieldErrs {
-			invalidParams[i] = problem.InvalidParam{Name: fe.Field, Reason: fe.Reason}
-		}
-		problem.ValidationFailed(w, "one or more fields do not reference resources in your collection", invalidParams)
-		return false
+
+	return writeReferenceErrors(w, fieldErrs)
+}
+
+// writeReferenceErrors writes a 400 naming each of fieldErrs, or nothing if
+// there are none.
+func writeReferenceErrors(w http.ResponseWriter, fieldErrs []buildrefs.FieldError) (ok bool) {
+	if len(fieldErrs) == 0 {
+		return true
 	}
 
-	return true
+	invalidParams := make([]problem.InvalidParam, len(fieldErrs))
+	for i, fe := range fieldErrs {
+		invalidParams[i] = problem.InvalidParam{Name: fe.Field, Reason: fe.Reason}
+	}
+	problem.ValidationFailed(w, "one or more fields do not reference resources in your collection", invalidParams)
+	return false
 }
 
 // ListBuilds handles GET /v1/users/{userId}/builds. Prices follow
