@@ -11,6 +11,7 @@ const MaxImageSizeBytes = 1536 * 1024
 // a larger image, since the presigned PUT can't check dimensions.
 const MaxImageEdge = 2560
 
-// MaxImagesPerItem caps the images on a keyboard or build. Switches, keycap
-// kits and profiles have a single image slot and aren't affected.
+// MaxImagesPerItem caps the images on a keyboard, build or deskmat.
+// Switches, keycap kits and profiles have a single image slot and aren't
+// affected.
 const MaxImagesPerItem = 10

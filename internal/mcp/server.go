@@ -68,6 +68,8 @@ func New(
 	switchImageStore repository.SwitchImageStore,
 	ecPartRepo repository.ECPartRepository,
 	ecPartImageStore repository.ECPartImageStore,
+	deskmatRepo repository.DeskmatRepository,
+	deskmatImageStore repository.DeskmatImageStore,
 	keyboardRepo repository.KeyboardRepository,
 	keyboardImageStore repository.KeyboardImageStore,
 	keycapSetRepo repository.KeycapSetRepository,
@@ -90,7 +92,7 @@ func New(
 	})
 	mcpServer.AddReceivingMiddleware(identityMiddleware())
 
-	registerTools(mcpServer, switchRepo, switchImageStore, ecPartRepo, ecPartImageStore, keyboardRepo, keyboardImageStore, keycapSetRepo, imageStore, buildRepo, buildImageStore, profileRepo, profileImageStore, account, uploads)
+	registerTools(mcpServer, switchRepo, switchImageStore, ecPartRepo, ecPartImageStore, deskmatRepo, deskmatImageStore, keyboardRepo, keyboardImageStore, keycapSetRepo, imageStore, buildRepo, buildImageStore, profileRepo, profileImageStore, account, uploads)
 
 	streamable := sdkmcp.NewStreamableHTTPHandler(
 		func(*http.Request) *sdkmcp.Server { return mcpServer },

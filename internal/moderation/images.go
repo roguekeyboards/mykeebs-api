@@ -16,6 +16,7 @@ type Images struct {
 	Builds     repository.BuildRepository
 	Switches   repository.SwitchRepository
 	ECParts    repository.ECPartRepository
+	Deskmats   repository.DeskmatRepository
 	KeycapSets repository.KeycapSetRepository
 	Profiles   repository.ProfileRepository
 }
@@ -38,6 +39,13 @@ func (i *Images) Status(ctx context.Context, ref imagekey.Ref, key string) (stat
 			return absent(err)
 		}
 		e, ok := b.Images[ref.ImageID]
+		return e.Status.Effective(), ok && string(e.Path) == key, nil
+	case imagekey.Deskmat:
+		dm, err := i.Deskmats.Get(ctx, ref.OwnerID, ref.ItemID)
+		if err != nil {
+			return absent(err)
+		}
+		e, ok := dm.Images[ref.ImageID]
 		return e.Status.Effective(), ok && string(e.Path) == key, nil
 	case imagekey.Switch:
 		sw, err := i.Switches.Get(ctx, ref.OwnerID, ref.ItemID)
@@ -85,6 +93,8 @@ func (i *Images) SetStatus(ctx context.Context, ref imagekey.Ref, key string, fr
 		return i.Keyboards.SetImageStatus(ctx, ref.OwnerID, ref.ItemID, ref.ImageID, repository.KeyboardImageKey(key), from, to, reason)
 	case imagekey.Build:
 		return i.Builds.SetImageStatus(ctx, ref.OwnerID, ref.ItemID, ref.ImageID, repository.BuildImageKey(key), from, to, reason)
+	case imagekey.Deskmat:
+		return i.Deskmats.SetImageStatus(ctx, ref.OwnerID, ref.ItemID, ref.ImageID, repository.DeskmatImageKey(key), from, to, reason)
 	case imagekey.Switch:
 		return i.Switches.SetImageStatus(ctx, ref.OwnerID, ref.ItemID, repository.SwitchImageKey(key), from, to, reason)
 	case imagekey.ECPart:

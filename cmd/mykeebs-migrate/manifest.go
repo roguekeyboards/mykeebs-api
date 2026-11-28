@@ -39,6 +39,7 @@ type idMap struct {
 	Switches      map[string]*mappedEntity  `json:"switches"`
 	ECParts       map[string]*mappedEntity  `json:"ec_parts"`
 	KeycapSets    map[string]*mappedKeycaps `json:"keycap_sets"`
+	Deskmats      map[string]*mappedEntity  `json:"deskmats"`
 	Builds        map[string]*mappedEntity  `json:"builds"`
 
 	path string
@@ -70,6 +71,7 @@ func newIDMap(dir, targetSubject string) *idMap {
 		Switches:      map[string]*mappedEntity{},
 		ECParts:       map[string]*mappedEntity{},
 		KeycapSets:    map[string]*mappedKeycaps{},
+		Deskmats:      map[string]*mappedEntity{},
 		Builds:        map[string]*mappedEntity{},
 		path:          filepath.Join(dir, "id-map.json"),
 	}
@@ -113,6 +115,9 @@ func (m *idMap) ensureMaps() {
 	}
 	if m.KeycapSets == nil {
 		m.KeycapSets = map[string]*mappedKeycaps{}
+	}
+	if m.Deskmats == nil {
+		m.Deskmats = map[string]*mappedEntity{}
 	}
 	if m.Builds == nil {
 		m.Builds = map[string]*mappedEntity{}

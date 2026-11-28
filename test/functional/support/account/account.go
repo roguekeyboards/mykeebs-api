@@ -21,28 +21,30 @@ import (
 
 // Items is what Seed created.
 type Items struct {
-	KeyboardID, SwitchID, ECPartID, KeycapSetID, BuildID string
+	KeyboardID, SwitchID, ECPartID, KeycapSetID, DeskmatID, BuildID string
 
 	// StrayImageKeys are objects under the owner's prefixes that no record
 	// points to, so the moderation function skips them.
 	StrayImageKeys []string
 }
 
-// Seed creates a keyboard and a switch with images, an EC part, a keycap
-// set with a kit, a build referencing the keyboard, and three stray image
-// objects.
+// Seed creates a keyboard, a switch and a deskmat with images, an EC part,
+// a keycap set with a kit, a build referencing the keyboard, and four stray
+// image objects.
 func Seed(ctx context.Context, ownerID string) (Items, error) {
 	items := Items{
 		KeyboardID:  uuid.NewString(),
 		SwitchID:    uuid.NewString(),
 		ECPartID:    uuid.NewString(),
 		KeycapSetID: uuid.NewString(),
+		DeskmatID:   uuid.NewString(),
 		BuildID:     uuid.NewString(),
 	}
 	items.StrayImageKeys = []string{
 		"keyboards/" + ownerID + "/" + items.KeyboardID + "/images/" + uuid.NewString(),
 		"profiles/" + ownerID + "/avatar/" + uuid.NewString(),
 		"ec-parts/" + ownerID + "/" + items.ECPartID + "/image/" + uuid.NewString(),
+		"deskmats/" + ownerID + "/" + items.DeskmatID + "/images/" + uuid.NewString(),
 	}
 
 	err := errors.Join(
@@ -50,6 +52,7 @@ func Seed(ctx context.Context, ownerID string) (Items, error) {
 		db.SeedSwitchWithImage(ctx, ownerID, items.SwitchID, "public"),
 		db.SeedECPart(ctx, ownerID, items.ECPartID, "public"),
 		db.SeedKeycapSetWithKit(ctx, ownerID, items.KeycapSetID, uuid.NewString(), "private"),
+		db.SeedDeskmatWithImage(ctx, ownerID, items.DeskmatID, uuid.NewString(), "public"),
 		db.SeedBuild(ctx, ownerID, items.BuildID, items.KeyboardID, "public"),
 	)
 	if err != nil {
@@ -80,6 +83,7 @@ func (i Items) CleanUp(ctx context.Context, ownerID string) {
 	_ = db.DeleteSwitch(ctx, ownerID, i.SwitchID)
 	_ = db.DeleteECPart(ctx, ownerID, i.ECPartID)
 	_ = db.DeleteKeycapSet(ctx, ownerID, i.KeycapSetID)
+	_ = db.DeleteDeskmat(ctx, ownerID, i.DeskmatID)
 	if client, err := s3Client(ctx); err == nil {
 		for _, key := range i.StrayImageKeys {
 			_, _ = client.DeleteObject(ctx, &s3.DeleteObjectInput{

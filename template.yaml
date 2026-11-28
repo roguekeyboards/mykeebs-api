@@ -379,6 +379,27 @@ Resources:
         - AttributeName: id
           KeyType: RANGE
 
+  # User-owned deskmats. Same key schema/rationale as SwitchTable above.
+  DeskmatTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      DeletionProtectionEnabled: !If [HasDataProtection, true, !Ref AWS::NoValue]
+      PointInTimeRecoverySpecification: !If
+        - HasDataProtection
+        - PointInTimeRecoveryEnabled: true
+        - !Ref AWS::NoValue
+      AttributeDefinitions:
+        - AttributeName: user_id
+          AttributeType: S
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: user_id
+          KeyType: HASH
+        - AttributeName: id
+          KeyType: RANGE
+
   # User-owned keyboards. Same key schema/rationale as SwitchTable above.
   KeyboardTable:
     Type: AWS::DynamoDB::Table
@@ -616,6 +637,7 @@ Resources:
         Variables:
           SWITCH_TABLE_NAME: !Ref SwitchTable
           EC_PART_TABLE_NAME: !Ref ECPartTable
+          DESKMAT_TABLE_NAME: !Ref DeskmatTable
           KEYBOARD_TABLE_NAME: !Ref KeyboardTable
           KEYCAP_SET_TABLE_NAME: !Ref KeycapSetTable
           BUILD_TABLE_NAME: !Ref BuildTable
@@ -642,6 +664,7 @@ Resources:
               Resource:
                 - !GetAtt SwitchTable.Arn
                 - !GetAtt ECPartTable.Arn
+                - !GetAtt DeskmatTable.Arn
                 - !GetAtt KeyboardTable.Arn
                 - !GetAtt KeycapSetTable.Arn
                 - !GetAtt BuildTable.Arn
@@ -821,6 +844,7 @@ Resources:
           IMAGES_DISTRIBUTION_ID: !If [HasImageInvalidation, !Ref ImagesDistribution, '']
           SWITCH_TABLE_NAME: !Ref SwitchTable
           EC_PART_TABLE_NAME: !Ref ECPartTable
+          DESKMAT_TABLE_NAME: !Ref DeskmatTable
           KEYBOARD_TABLE_NAME: !Ref KeyboardTable
           KEYCAP_SET_TABLE_NAME: !Ref KeycapSetTable
           BUILD_TABLE_NAME: !Ref BuildTable
@@ -887,6 +911,15 @@ Resources:
                 - dynamodb:DeleteItem
                 - dynamodb:BatchWriteItem
               Resource: !GetAtt ECPartTable.Arn
+            - Effect: Allow
+              Action:
+                - dynamodb:Query
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+                - dynamodb:DeleteItem
+                - dynamodb:BatchWriteItem
+              Resource: !GetAtt DeskmatTable.Arn
             - Effect: Allow
               Action:
                 - dynamodb:Query
@@ -1067,6 +1100,9 @@ Outputs:
   ECPartTableName:
     Description: DynamoDB table backing GET /users/{userId}/ec-parts
     Value: !Ref ECPartTable
+  DeskmatTableName:
+    Description: DynamoDB table backing GET /users/{userId}/deskmats
+    Value: !Ref DeskmatTable
   KeyboardTableName:
     Description: DynamoDB table backing GET /users/{userId}/keyboards
     Value: !Ref KeyboardTable

@@ -26,6 +26,11 @@ func KeycapKitPurchase(p repository.KeycapKitPurchase) []FieldError {
 	return dates("purchase", p.OrderDate, p.DeliveryDate, p.EstimatedDeliveryDate)
 }
 
+// DeskmatPurchase validates a deskmat's purchase.
+func DeskmatPurchase(p repository.DeskmatPurchase) []FieldError {
+	return dates("purchase", p.OrderDate, p.DeliveryDate, p.EstimatedDeliveryDate)
+}
+
 // BulkPurchases validates every purchase of a switch or EC part.
 func BulkPurchases(ps repository.BulkPurchases) []FieldError {
 	var errs []FieldError

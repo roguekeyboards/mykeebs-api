@@ -33,6 +33,8 @@ tags:
     description: Keycap sets (and their individual kits) in a user's collection.
   - name: builds
     description: Builds combining a keyboard, switches, and keycap kits, in a user's collection.
+  - name: deskmats
+    description: Deskmats in a user's collection.
   - name: lookups
     description: Approved value lists for enum-like fields (vendors, materials, profiles, etc.) — non-sensitive global reference data, not owned by any user. Reads require no authentication at all; there are no write routes.
   - name: profiles
@@ -1649,6 +1651,197 @@ paths:
         default:
           $ref: "#/components/responses/ProblemResponse"
 
+  /v1/users/{userId}/deskmats:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      tags: [deskmats]
+      summary: List deskmats
+      operationId: listDeskmats
+      security:
+        - {}
+        - BearerAuth: []
+      description: >
+        Lists the deskmats in userId's collection that the caller can read: all of them for the owner, public and authenticated ones for any other signed-in caller, and only public ones for an anonymous caller (possibly empty).
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: A page of deskmats.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeskmatListPage"
+        "400":
+          $ref: "#/components/responses/ProblemResponse"
+        default:
+          $ref: "#/components/responses/ProblemResponse"
+    post:
+      tags: [deskmats]
+      summary: Create a deskmat
+      operationId: createDeskmat
+      description: >
+        userId must be the caller's own subject; creating in another user's collection always returns 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeskmatInput"
+      responses:
+        "201":
+          description: The created deskmat.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Deskmat"
+        "400":
+          $ref: "#/components/responses/ProblemResponse"
+        "404":
+          $ref: "#/components/responses/NotFoundResponse"
+        default:
+          $ref: "#/components/responses/ProblemResponse"
+
+  /v1/users/{userId}/deskmats/{deskmatId}:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+      - $ref: "#/components/parameters/DeskmatId"
+    get:
+      tags: [deskmats]
+      summary: Get a deskmat
+      operationId: getDeskmat
+      security:
+        - {}
+        - BearerAuth: []
+      description: >
+        Returns the deskmat if the caller can read it under its visibility. Returns 404 (not 403) if it doesn't exist or the caller can't read it, so an unreadable deskmat's existence isn't revealed.
+      responses:
+        "200":
+          description: The requested deskmat.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Deskmat"
+        "404":
+          $ref: "#/components/responses/NotFoundResponse"
+        default:
+          $ref: "#/components/responses/ProblemResponse"
+    put:
+      tags: [deskmats]
+      summary: Update a deskmat
+      operationId: updateDeskmat
+      description: >
+        userId must be the caller's own subject; updating another user's deskmat always returns 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeskmatInput"
+      responses:
+        "200":
+          description: The updated deskmat.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Deskmat"
+        "400":
+          $ref: "#/components/responses/ProblemResponse"
+        "404":
+          $ref: "#/components/responses/NotFoundResponse"
+        default:
+          $ref: "#/components/responses/ProblemResponse"
+    delete:
+      tags: [deskmats]
+      summary: Delete a deskmat
+      operationId: deleteDeskmat
+      description: >
+        userId must be the caller's own subject; deleting another user's deskmat always returns 404. Also deletes its images.
+      responses:
+        "204":
+          description: Deleted.
+        "404":
+          $ref: "#/components/responses/NotFoundResponse"
+        default:
+          $ref: "#/components/responses/ProblemResponse"
+
+  /v1/users/{userId}/deskmats/{deskmatId}/images:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+      - $ref: "#/components/parameters/DeskmatId"
+    post:
+      tags: [deskmats]
+      summary: Add an image to a deskmat
+      operationId: createDeskmatImage
+      description: >
+        userId must be the caller's own subject; adding an image to
+        another user's deskmat always returns 404. Images are not
+        settable via POST/PUT on the deskmat itself (see DeskmatInput)
+        — this is the only way to attach one. Does not upload the image
+        itself: the response is a presigned S3 PUT URL the client
+        uploads the actual image bytes to directly. The presigned URL
+        requires the exact content_type given here on the upload. A
+        deskmat holds at most 10 images.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImageUploadRequest"
+      responses:
+        "201":
+          description: >
+            An image slot has been allocated; upload the image bytes to
+            upload_url (HTTP PUT, with a Content-Type header matching the
+            content_type, an If-None-Match: * header, and a body of exactly
+            size_bytes given in the request) to complete it. upload_url is
+            for one upload: another PUT to it fails with 412 Precondition
+            Failed while that image is stored.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GalleryImageUpload"
+        "400":
+          $ref: "#/components/responses/ProblemResponse"
+        "404":
+          $ref: "#/components/responses/NotFoundResponse"
+        "409":
+          description: The deskmat already has 10 images, the maximum; delete one first.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/UploadsUnavailableResponse"
+        default:
+          $ref: "#/components/responses/ProblemResponse"
+
+  /v1/users/{userId}/deskmats/{deskmatId}/images/{imageId}:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+      - $ref: "#/components/parameters/DeskmatId"
+      - name: imageId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The image_id returned when the image was added.
+    delete:
+      tags: [deskmats]
+      summary: Remove an image from a deskmat
+      operationId: deleteDeskmatImage
+      description: >
+        userId must be the caller's own subject; removing an image from
+        another user's deskmat always returns 404.
+      responses:
+        "204":
+          description: Deleted.
+        "404":
+          $ref: "#/components/responses/NotFoundResponse"
+        default:
+          $ref: "#/components/responses/ProblemResponse"
+
   /v1/lookups:
     get:
       tags: [lookups]
@@ -1767,6 +1960,13 @@ components:
       schema:
         type: string
       description: Server-generated identifier for the build.
+    DeskmatId:
+      name: deskmatId
+      in: path
+      required: true
+      schema:
+        type: string
+      description: Server-generated identifier for the deskmat.
     ProfileIdentifier:
       name: identifier
       in: path
@@ -1915,8 +2115,9 @@ components:
     PurchaseInput:
       type: object
       description: >
-        Full purchase-lifecycle tracking, used by keyboards and keycap set
-        kits (which get separate order/delivery dates and status).
+        Full purchase-lifecycle tracking, used by keyboards, keycap set
+        kits and deskmats (which get separate order/delivery dates and
+        status).
       additionalProperties: false
       properties:
         vendor:
@@ -3194,12 +3395,10 @@ components:
           type: integer
           minimum: 1
 
-    BuildKeycapSetRef:
+    KeycapSetRef:
       type: object
-      description: >
-        A build's denormalized KeycapSet reference, holding the kits of
-        that set the build uses.
-      required: [id, brand, name, kits]
+      description: A denormalized KeycapSet reference.
+      required: [id, brand, name]
       properties:
         id:
           type: string
@@ -3209,11 +3408,21 @@ components:
           type: string
         profile:
           type: string
-        kits:
-          type: array
-          minItems: 1
-          items:
-            $ref: "#/components/schemas/BuildKeycapKitRef"
+
+    BuildKeycapSetRef:
+      description: >
+        A build's denormalized KeycapSet reference, holding the kits of
+        that set the build uses.
+      allOf:
+        - $ref: "#/components/schemas/KeycapSetRef"
+        - type: object
+          required: [kits]
+          properties:
+            kits:
+              type: array
+              minItems: 1
+              items:
+                $ref: "#/components/schemas/BuildKeycapKitRef"
 
     BuildKeycapKitRef:
       type: object
@@ -3421,6 +3630,110 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Build"
+        next_cursor:
+          type: string
+          description: Pass as cursor to fetch the next page. Omitted on the last page.
+
+    DeskmatInput:
+      type: object
+      required: [brand, name, visibility]
+      additionalProperties: false
+      properties:
+        brand:
+          type: string
+          minLength: 1
+          pattern: "\\S"
+        name:
+          type: string
+          minLength: 1
+          pattern: "\\S"
+        width_mm:
+          type: number
+          format: double
+          exclusiveMinimum: 0
+          maximum: 10000
+        height_mm:
+          type: number
+          format: double
+          exclusiveMinimum: 0
+          maximum: 10000
+        thickness_mm:
+          type: number
+          format: double
+          exclusiveMinimum: 0
+          maximum: 100
+        material:
+          type: string
+          description: Open vocabulary — validated against the "deskmat_material" lookup at request time.
+        stitched_edges:
+          type: boolean
+        keycap_set_id:
+          type: string
+          minLength: 1
+          description: >
+            One of the caller's keycap sets this deskmat goes with, e.g. one
+            from the same group buy.
+        purchase:
+          $ref: "#/components/schemas/PurchaseInput"
+        notes:
+          type: string
+        visibility:
+          $ref: "#/components/schemas/Visibility"
+
+    Deskmat:
+      type: object
+      required: [id, brand, name]
+      properties:
+        id:
+          type: string
+        brand:
+          type: string
+        name:
+          type: string
+        width_mm:
+          type: number
+          format: double
+        height_mm:
+          type: number
+          format: double
+        thickness_mm:
+          type: number
+          format: double
+        material:
+          type: string
+        stitched_edges:
+          type: boolean
+        keycap_set:
+          $ref: "#/components/schemas/KeycapSetRef"
+          description: >
+            The keycap set this deskmat goes with. Absent when none was
+            given or that set has since been deleted.
+        purchase:
+          $ref: "#/components/schemas/Purchase"
+        notes:
+          type: string
+        visibility:
+          $ref: "#/components/schemas/Visibility"
+          description: >
+            Who can read this deskmat. Only ever present for the
+            deskmat's owner - no preference can expose it to another
+            caller.
+        images:
+          type: array
+          items:
+            $ref: "#/components/schemas/GalleryImage"
+          description: >
+            Managed via the dedicated image endpoints, not via PUT on the
+            deskmat itself — see POST/DELETE
+            .../deskmats/{deskmatId}/images[/{imageId}].
+
+    DeskmatListPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Deskmat"
         next_cursor:
           type: string
           description: Pass as cursor to fetch the next page. Omitted on the last page.

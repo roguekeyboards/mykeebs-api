@@ -300,6 +300,7 @@ func (s *HandleDeleteProfileSuite) call() error {
 		Keyboards:  emptyItemStore{},
 		Switches:   emptyItemStore{},
 		ECParts:    emptyItemStore{},
+		Deskmats:   emptyItemStore{},
 		KeycapSets: emptyItemStore{},
 		Profiles:   s.mockRepo,
 	}

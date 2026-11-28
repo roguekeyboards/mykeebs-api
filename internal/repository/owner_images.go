@@ -9,6 +9,7 @@ import "context"
 func OwnerImagePrefixes(ownerID string) []string {
 	return []string{
 		"builds/" + ownerID + "/",
+		"deskmats/" + ownerID + "/",
 		"ec-parts/" + ownerID + "/",
 		"keyboards/" + ownerID + "/",
 		"keycap-sets/" + ownerID + "/",

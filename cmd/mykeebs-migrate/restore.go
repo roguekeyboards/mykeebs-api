@@ -59,6 +59,9 @@ func (c *RestoreCmd) Run(ctx context.Context) error {
 	if err := restoreKeycapSets(ctx, client, c.In, m); err != nil {
 		return err
 	}
+	if err := restoreDeskmats(ctx, client, c.In, m); err != nil {
+		return err
+	}
 	if err := restoreBuilds(ctx, client, c.In, m); err != nil {
 		return err
 	}
@@ -458,6 +461,84 @@ func restoreKeycapSets(ctx context.Context, client *apiClient, dumpDir string, m
 }
 
 // ---- builds ----
+
+// restoreDeskmats runs after restoreKeycapSets, so a deskmat's keycap set
+// can be pointed at its restored id.
+func restoreDeskmats(ctx context.Context, client *apiClient, dumpDir string, m *idMap) error {
+	oldIDs, err := itemDirs(dumpDir, "deskmats")
+	if err != nil {
+		return err
+	}
+	total := len(oldIDs)
+	if total > 0 {
+		fmt.Printf("deskmats (%d)...\n", total)
+	}
+	for i, oldID := range oldIDs {
+		itemDir := filepath.Join(dumpDir, "deskmats", oldID)
+
+		mapped := m.Deskmats[oldID]
+		if mapped == nil {
+			var full api.Deskmat
+			if err := readJSONFile(filepath.Join(itemDir, "item.json"), &full); err != nil {
+				return err
+			}
+			input, err := deskmatInput(full, m)
+			if err != nil {
+				return fmt.Errorf("deskmat %s: %w", oldID, err)
+			}
+			var created api.Deskmat
+			if err := client.doJSON(ctx, http.MethodPost, client.userPath("deskmats"), input, &created); err != nil {
+				return fmt.Errorf("creating deskmat (was %s): %w", oldID, err)
+			}
+			mapped = &mappedEntity{NewID: created.Id, Images: map[string]string{}}
+			m.Deskmats[oldID] = mapped
+			if err := m.save(); err != nil {
+				return err
+			}
+			progress("deskmats", i+1, total, oldID, created.Id)
+		} else {
+			skipResume("deskmats", i+1, total, oldID)
+		}
+
+		if err := restoreArrayImages(ctx, client, itemDir,
+			client.userPath("deskmats/"+mapped.NewID+"/images"),
+			client.userPath("deskmats/"+mapped.NewID),
+			mapped); err != nil {
+			return fmt.Errorf("deskmat %s images: %w", mapped.NewID, err)
+		}
+		if err := m.save(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func deskmatInput(full api.Deskmat, m *idMap) (api.DeskmatInput, error) {
+	visibility, err := dumpedVisibility(full.Visibility)
+	if err != nil {
+		return api.DeskmatInput{}, err
+	}
+	input := api.DeskmatInput{
+		Brand:         full.Brand,
+		HeightMm:      full.HeightMm,
+		Material:      full.Material,
+		Name:          full.Name,
+		Notes:         full.Notes,
+		Purchase:      purchaseInput(full.Purchase),
+		StitchedEdges: full.StitchedEdges,
+		ThicknessMm:   full.ThicknessMm,
+		Visibility:    visibility,
+		WidthMm:       full.WidthMm,
+	}
+	if full.KeycapSet != nil {
+		set, ok := m.KeycapSets[full.KeycapSet.Id]
+		if !ok {
+			return api.DeskmatInput{}, fmt.Errorf("keycap set %s was not restored", full.KeycapSet.Id)
+		}
+		input.KeycapSetId = &set.NewID
+	}
+	return input, nil
+}
 
 func restoreBuilds(ctx context.Context, client *apiClient, dumpDir string, m *idMap) error {
 	oldIDs, err := itemDirs(dumpDir, "builds")

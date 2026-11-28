@@ -453,6 +453,7 @@ func (s *DeleteProfileSuite) SetupTest() {
 		Keyboards:  emptyItemStore{},
 		Switches:   emptyItemStore{},
 		ECParts:    emptyItemStore{},
+		Deskmats:   emptyItemStore{},
 		KeycapSets: emptyItemStore{},
 		Profiles:   s.mockRepo,
 	})
