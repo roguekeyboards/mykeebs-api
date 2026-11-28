@@ -118,17 +118,9 @@ func (ks KeycapSet) KitToAPI(ctx context.Context, k repository.KeycapKit, isOwne
 		return api.KeycapKit{}, err
 	}
 
-	var image *api.KeycapKitImage
-	if k.ImagePath != nil && k.ImageStatus.VisibleTo(isOwner) {
-		image = &api.KeycapKitImage{}
-		image.Status, image.RejectionReason = imageStatusToAPI(k.ImageStatus, k.ImageRejectionReason, isOwner)
-		if k.ImageStatus.Downloadable() {
-			url, err := ks.Images.SignGet(ctx, *k.ImagePath)
-			if err != nil {
-				return api.KeycapKit{}, fmt.Errorf("signing kit image: %w", err)
-			}
-			image.Url = &url
-		}
+	image, err := imageToAPI(ctx, ks.Images, k.ImagePath, k.ImageStatus, k.ImageRejectionReason, isOwner)
+	if err != nil {
+		return api.KeycapKit{}, fmt.Errorf("signing kit image: %w", err)
 	}
 
 	return api.KeycapKit{

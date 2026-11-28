@@ -7,31 +7,24 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// Switches and EC parts share a purchase shape. These helpers work in
-// api.SwitchPurchase/api.SwitchPurchaseInput, which ECPart converts to and
-// from its identically-shaped api.ECPartPurchase/api.ECPartPurchaseInput.
-
-func bulkPurchasesToAPI[T any](
-	ps repository.BulkPurchases, isOwner bool, ownerPrefs repository.ProfilePreferences, conv func(api.SwitchPurchase) T,
-) (*[]T, error) {
+func bulkPurchasesToAPI(ps repository.BulkPurchases, isOwner bool, ownerPrefs repository.ProfilePreferences) (*[]api.BulkPurchase, error) {
 	if len(ps) == 0 {
 		return nil, nil //nolint:nilnil // no purchases is a valid, expected result
 	}
 
-	out := make([]T, len(ps))
+	out := make([]api.BulkPurchase, len(ps))
 	for i, p := range ps {
-		mapped, err := bulkPurchaseToAPI(p, isOwner, ownerPrefs)
-		if err != nil {
+		var err error
+		if out[i], err = bulkPurchaseToAPI(p, isOwner, ownerPrefs); err != nil {
 			return nil, fmt.Errorf("purchases[%d]: %w", i, err)
 		}
-		out[i] = conv(mapped)
 	}
 
 	return &out, nil
 }
 
-func bulkPurchaseToAPI(p repository.BulkPurchase, isOwner bool, ownerPrefs repository.ProfilePreferences) (api.SwitchPurchase, error) {
-	out := api.SwitchPurchase{
+func bulkPurchaseToAPI(p repository.BulkPurchase, isOwner bool, ownerPrefs repository.ProfilePreferences) (api.BulkPurchase, error) {
+	out := api.BulkPurchase{
 		Vendor:      p.Vendor,
 		OrderStatus: p.OrderStatus,
 		Quantity:    p.Quantity,
@@ -43,21 +36,21 @@ func bulkPurchaseToAPI(p repository.BulkPurchase, isOwner bool, ownerPrefs repos
 	if p.OrderDate != nil {
 		d, err := parseAPIDate(*p.OrderDate)
 		if err != nil {
-			return api.SwitchPurchase{}, fmt.Errorf("parsing order_date: %w", err)
+			return api.BulkPurchase{}, fmt.Errorf("parsing order_date: %w", err)
 		}
 		out.OrderDate = d
 	}
 	if p.DeliveryDate != nil {
 		d, err := parseAPIDate(*p.DeliveryDate)
 		if err != nil {
-			return api.SwitchPurchase{}, fmt.Errorf("parsing delivery_date: %w", err)
+			return api.BulkPurchase{}, fmt.Errorf("parsing delivery_date: %w", err)
 		}
 		out.DeliveryDate = d
 	}
 	if p.EstimatedDeliveryDate != nil {
 		d, err := parseAPIDate(*p.EstimatedDeliveryDate)
 		if err != nil {
-			return api.SwitchPurchase{}, fmt.Errorf("parsing estimated_delivery_date: %w", err)
+			return api.BulkPurchase{}, fmt.Errorf("parsing estimated_delivery_date: %w", err)
 		}
 		out.EstimatedDeliveryDate = d
 	}
@@ -65,18 +58,18 @@ func bulkPurchaseToAPI(p repository.BulkPurchase, isOwner bool, ownerPrefs repos
 	return out, nil
 }
 
-func bulkPurchasesToRepo[T any](purchases *[]T, conv func(T) api.SwitchPurchaseInput) repository.BulkPurchases {
+func bulkPurchasesToRepo(purchases *[]api.BulkPurchaseInput) repository.BulkPurchases {
 	if purchases == nil || len(*purchases) == 0 {
 		return nil
 	}
 	out := make(repository.BulkPurchases, len(*purchases))
 	for i, p := range *purchases {
-		out[i] = bulkPurchaseToRepo(conv(p))
+		out[i] = bulkPurchaseToRepo(p)
 	}
 	return out.WithoutEmpty()
 }
 
-func bulkPurchaseToRepo(p api.SwitchPurchaseInput) repository.BulkPurchase {
+func bulkPurchaseToRepo(p api.BulkPurchaseInput) repository.BulkPurchase {
 	out := repository.BulkPurchase{
 		Vendor:      p.Vendor,
 		Price:       p.Price,
@@ -101,16 +94,16 @@ func bulkPurchaseToRepo(p api.SwitchPurchaseInput) repository.BulkPurchase {
 
 // stripBulkPurchasePrices clears price and currency from every purchase,
 // dropping any left empty.
-func stripBulkPurchasePrices[T comparable](purchases *[]T, strip func(*T)) *[]T {
+func stripBulkPurchasePrices(purchases *[]api.BulkPurchase) *[]api.BulkPurchase {
 	if purchases == nil {
 		return nil
 	}
 
-	var zero T
-	kept := make([]T, 0, len(*purchases))
+	kept := make([]api.BulkPurchase, 0, len(*purchases))
 	for _, p := range *purchases {
-		strip(&p)
-		if p != zero {
+		p.Price = nil
+		p.Currency = nil
+		if p != (api.BulkPurchase{}) {
 			kept = append(kept, p)
 		}
 	}

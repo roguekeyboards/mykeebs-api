@@ -98,7 +98,7 @@ func (s *ListECPartsSuite) TestOwnerShowPriceToMeFalse_OmitsPrice() {
 	var got api.ECPartListPage
 	s.Require().NoError(json.Unmarshal(rec.Body.Bytes(), &got))
 	s.Require().Len(*got.Items, 1)
-	s.Equal(&[]api.ECPartPurchase{{Vendor: new("Omnitype")}}, (*got.Items)[0].Purchases)
+	s.Equal(&[]api.BulkPurchase{{Vendor: new("Omnitype")}}, (*got.Items)[0].Purchases)
 }
 
 func (s *ListECPartsSuite) TestInvalidCursor_Returns400() {
@@ -365,7 +365,7 @@ func (s *GetECPartSuite) TestApprovedImage_SignedURLIncluded() {
 	s.Equal(http.StatusOK, rec.Code)
 	var got api.ECPart
 	s.Require().NoError(json.Unmarshal(rec.Body.Bytes(), &got))
-	s.Equal(&api.ECPartImage{Url: new("https://images.example/p1")}, got.Image)
+	s.Equal(&api.Image{Url: new("https://images.example/p1")}, got.Image)
 }
 
 func (s *GetECPartSuite) TestPendingImage_HiddenFromOthers() {
@@ -429,7 +429,7 @@ func (s *SetECPartImageSuite) TestReplacingImage_PresignsThenDeletesPreviousThen
 	rec := s.post(apictx.WithUserID(s.T().Context(), "alice"), `{"content_type":"image/webp","size_bytes":524288}`)
 
 	s.Equal(http.StatusCreated, rec.Code)
-	var got api.ECPartImageUpload
+	var got api.ImageUpload
 	s.Require().NoError(json.Unmarshal(rec.Body.Bytes(), &got))
 	s.Equal("https://example.com/put", got.UploadUrl)
 }

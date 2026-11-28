@@ -18,22 +18,14 @@ type ECPart struct {
 // ownerPrefs.ShowPriceToOthers. Returns an error if a stored purchase date
 // doesn't match dateLayout, or the image fails to sign.
 func (e ECPart) ToAPI(ctx context.Context, p repository.ECPart, isOwner bool, ownerPrefs repository.ProfilePreferences) (api.ECPart, error) {
-	purchases, err := bulkPurchasesToAPI(p.Purchases, isOwner, ownerPrefs, func(p api.SwitchPurchase) api.ECPartPurchase { return api.ECPartPurchase(p) })
+	purchases, err := bulkPurchasesToAPI(p.Purchases, isOwner, ownerPrefs)
 	if err != nil {
 		return api.ECPart{}, err
 	}
 
-	var image *api.ECPartImage
-	if p.ImagePath != nil && p.ImageStatus.VisibleTo(isOwner) {
-		image = &api.ECPartImage{}
-		image.Status, image.RejectionReason = imageStatusToAPI(p.ImageStatus, p.ImageRejectionReason, isOwner)
-		if p.ImageStatus.Downloadable() {
-			url, err := e.Images.SignGet(ctx, *p.ImagePath)
-			if err != nil {
-				return api.ECPart{}, fmt.Errorf("signing EC part image: %w", err)
-			}
-			image.Url = &url
-		}
+	image, err := imageToAPI(ctx, e.Images, p.ImagePath, p.ImageStatus, p.ImageRejectionReason, isOwner)
+	if err != nil {
+		return api.ECPart{}, fmt.Errorf("signing EC part image: %w", err)
 	}
 
 	out := api.ECPart{
@@ -74,7 +66,7 @@ func (e ECPart) ToRepo(in api.ECPartInput) repository.ECPart {
 		Housings:   e.housingsToRepo(in.Housings),
 		Springs:    e.springsToRepo(in.Springs),
 		Rings:      e.ringsToRepo(in.Rings),
-		Purchases:  bulkPurchasesToRepo(in.Purchases, func(p api.ECPartPurchaseInput) api.SwitchPurchaseInput { return api.SwitchPurchaseInput(p) }),
+		Purchases:  bulkPurchasesToRepo(in.Purchases),
 		Notes:      in.Notes,
 		Visibility: repository.Visibility(in.Visibility),
 	}
@@ -84,10 +76,7 @@ func (e ECPart) ToRepo(in api.ECPartInput) repository.ECPart {
 func (e ECPart) StripPrices(out *api.ECPart) {
 	out.TotalCost = nil
 	out.Currency = nil
-	out.Purchases = stripBulkPurchasePrices(out.Purchases, func(p *api.ECPartPurchase) {
-		p.Price = nil
-		p.Currency = nil
-	})
+	out.Purchases = stripBulkPurchasePrices(out.Purchases)
 }
 
 func (e ECPart) domesToAPI(d *repository.ECDomes) *api.ECDomes {

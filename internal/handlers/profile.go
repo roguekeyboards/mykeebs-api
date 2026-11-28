@@ -329,7 +329,7 @@ func SetProfileImage(repo repository.ProfileRepository, images repository.Profil
 
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusCreated)
-		_ = json.NewEncoder(w).Encode(api.ProfileImageUpload{UploadUrl: uploadURL})
+		_ = json.NewEncoder(w).Encode(api.ImageUpload{UploadUrl: uploadURL})
 	}
 }
 
