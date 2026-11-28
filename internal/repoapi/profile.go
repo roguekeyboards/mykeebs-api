@@ -30,17 +30,11 @@ func (p Profile) ToAPI(ctx context.Context, prof repository.Profile, isOwner boo
 		out.Preferences = &prefs
 	}
 
-	if prof.AvatarPath != nil && prof.AvatarStatus.VisibleTo(isOwner) {
-		out.Avatar = &api.ProfileImage{}
-		out.Avatar.Status, out.Avatar.RejectionReason = imageStatusToAPI(prof.AvatarStatus, prof.AvatarRejectionReason, isOwner)
-		if prof.AvatarStatus.Downloadable() {
-			url, err := p.Images.SignGet(ctx, *prof.AvatarPath)
-			if err != nil {
-				return api.Profile{}, fmt.Errorf("signing profile avatar: %w", err)
-			}
-			out.Avatar.Url = &url
-		}
+	avatar, err := imageToAPI(ctx, p.Images, prof.AvatarPath, prof.AvatarStatus, prof.AvatarRejectionReason, isOwner)
+	if err != nil {
+		return api.Profile{}, fmt.Errorf("signing profile avatar: %w", err)
 	}
+	out.Avatar = avatar
 
 	return out, nil
 }

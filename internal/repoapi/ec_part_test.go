@@ -36,7 +36,7 @@ func (s *ECPartSuite) TestToAPI_MapsSubObjectAndPurchase() {
 
 	out, err := ECPart{}.ToAPI(s.T().Context(), p, true, repository.ProfilePreferences{Currency: "USD"})
 
-	purchase := api.ECPartPurchase{
+	purchase := api.BulkPurchase{
 		Vendor: new("Omnitype"), Price: new(20.0), Currency: new("USD"), Quantity: new(72),
 		OrderDate:    &openapi_types.Date{Time: time.Date(2026, 9, 21, 0, 0, 0, 0, time.UTC)},
 		DeliveryDate: &openapi_types.Date{Time: time.Date(2026, 9, 25, 0, 0, 0, 0, time.UTC)},
@@ -46,7 +46,7 @@ func (s *ECPartSuite) TestToAPI_MapsSubObjectAndPurchase() {
 	s.Equal(api.ECPart{
 		Id: "p1", Brand: "DynaCap", Name: "Sliders", PartType: api.ECPartTypeSliders,
 		Sliders:       &api.ECSliders{Size: new(api.ECPartSizeN2U), Stem: new(api.ECSliderStemOEM), Material: new("POM")},
-		Purchases:     &[]api.ECPartPurchase{purchase},
+		Purchases:     &[]api.BulkPurchase{purchase},
 		TotalQuantity: new(72),
 		OrderStatus:   new("Delivered"),
 		TotalCost:     new(20.0),
@@ -91,7 +91,7 @@ func (s *ECPartSuite) TestToRepo_MapsEveryField() {
 	in := api.ECPartInput{
 		Brand: "DynaCap", Name: "Rings", PartType: api.ECPartTypeRings,
 		Rings: &api.ECRings{Material: new("Silicone"), Thickness: new(0.5)},
-		Purchases: &[]api.ECPartPurchaseInput{
+		Purchases: &[]api.BulkPurchaseInput{
 			{
 				Vendor: new("Omnitype"), Price: new(6.0), Quantity: new(140),
 				OrderDate: &openapi_types.Date{Time: time.Date(2026, 9, 21, 0, 0, 0, 0, time.UTC)},
@@ -132,7 +132,7 @@ func (s *ECPartSuite) TestToRepo_EverySubObject() {
 }
 
 func (s *ECPartSuite) TestStripPrices_DropsPurchaseLeftEmpty() {
-	out := api.ECPart{Purchases: &[]api.ECPartPurchase{{Price: new(6.0), Currency: new("USD")}}}
+	out := api.ECPart{Purchases: &[]api.BulkPurchase{{Price: new(6.0), Currency: new("USD")}}}
 
 	ECPart{}.StripPrices(&out)
 
@@ -140,11 +140,11 @@ func (s *ECPartSuite) TestStripPrices_DropsPurchaseLeftEmpty() {
 }
 
 func (s *ECPartSuite) TestStripPrices_KeepsRestOfPurchase() {
-	out := api.ECPart{Purchases: &[]api.ECPartPurchase{{Price: new(6.0), Currency: new("USD"), Vendor: new("Omnitype")}}}
+	out := api.ECPart{Purchases: &[]api.BulkPurchase{{Price: new(6.0), Currency: new("USD"), Vendor: new("Omnitype")}}}
 
 	ECPart{}.StripPrices(&out)
 
-	s.Equal(&[]api.ECPartPurchase{{Vendor: new("Omnitype")}}, out.Purchases)
+	s.Equal(&[]api.BulkPurchase{{Vendor: new("Omnitype")}}, out.Purchases)
 }
 
 func (s *ECPartSuite) TestToAPI_RejectedImage_OwnerSeesReasonWithoutURL() {
@@ -153,7 +153,7 @@ func (s *ECPartSuite) TestToAPI_RejectedImage_OwnerSeesReasonWithoutURL() {
 
 	owner, err := ECPart{}.ToAPI(s.T().Context(), p, true, repository.ProfilePreferences{})
 	s.Require().NoError(err)
-	s.Equal(&api.ECPartImage{Status: new(api.ImageStatusRejected), RejectionReason: new("Explicit")}, owner.Image)
+	s.Equal(&api.Image{Status: new(api.ImageStatusRejected), RejectionReason: new("Explicit")}, owner.Image)
 
 	other, err := ECPart{}.ToAPI(s.T().Context(), p, false, repository.ProfilePreferences{})
 	s.Require().NoError(err)

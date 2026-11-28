@@ -45,9 +45,9 @@ func (b Build) ToAPI(ctx context.Context, build repository.Build, isOwner bool, 
 		return api.Build{}, err
 	}
 
-	imgs, err := b.imagesToAPI(ctx, repository.SortedBuildImages(build.Images), isOwner)
+	imgs, err := galleryImagesToAPI(ctx, repository.SortedBuildImages(build.Images), isOwner, b.galleryImage)
 	if err != nil {
-		return api.Build{}, err
+		return api.Build{}, fmt.Errorf("build images: %w", err)
 	}
 
 	keyboardRef, kb, err := b.keyboardRefToAPI(ctx, build.UserID, build.Keyboard, isOwner)
@@ -463,43 +463,15 @@ func (b Build) keycapSetRefToAPI(
 	return ref, costs, nil
 }
 
-// imagesToAPI keeps the images the caller may see and resolves a signed GET
-// URL for each one not rejected. images must already be ordered by Seq.
-func (b Build) imagesToAPI(ctx context.Context, images []repository.BuildImage, isOwner bool) (*[]api.BuildImage, error) {
-	images = visibleImages(images, func(img repository.BuildImage) repository.ImageStatus { return img.Status }, isOwner)
-	if len(images) == 0 {
-		return nil, nil //nolint:nilnil // no images is a valid, expected result
+func (b Build) galleryImage(img repository.BuildImage) galleryImage {
+	return galleryImage{
+		id:     img.ImageID,
+		status: img.Status,
+		reason: img.RejectionReason,
+		signGet: func(ctx context.Context) (string, error) {
+			return b.Images.SignGetBuildImage(ctx, img.Path)
+		},
 	}
-
-	out := make([]api.BuildImage, len(images))
-	errs := make([]error, len(images))
-
-	var wg sync.WaitGroup
-	for i, img := range images {
-		wg.Add(1)
-		go func(i int, img repository.BuildImage) {
-			defer wg.Done()
-
-			out[i] = api.BuildImage{ImageId: img.ImageID}
-			out[i].Status, out[i].RejectionReason = imageStatusToAPI(img.Status, img.RejectionReason, isOwner)
-			if !img.Status.Downloadable() {
-				return
-			}
-			url, err := b.Images.SignGetBuildImage(ctx, img.Path)
-			if err != nil {
-				errs[i] = fmt.Errorf("signing build image %q: %w", img.ImageID, err)
-				return
-			}
-			out[i].Url = &url
-		}(i, img)
-	}
-	wg.Wait()
-
-	if err := errors.Join(errs...); err != nil {
-		return nil, err
-	}
-
-	return &out, nil
 }
 
 // servedInRef reports whether a referenced item's image is shown in a

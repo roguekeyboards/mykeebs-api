@@ -319,7 +319,7 @@ func SetECPartImage(repo repository.ECPartRepository, images repository.ECPartIm
 
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusCreated)
-		_ = json.NewEncoder(w).Encode(api.ECPartImageUpload{UploadUrl: uploadURL})
+		_ = json.NewEncoder(w).Encode(api.ImageUpload{UploadUrl: uploadURL})
 	}
 }
 

@@ -54,7 +54,7 @@ func (s *ImageModerationSuite) TestKeyboard_Owner_SeesEveryImageWithStatus_NoURL
 	s.Require().NoError(err)
 
 	s.Require().NotNil(out.Images)
-	s.Equal([]api.KeyboardImage{
+	s.Equal([]api.GalleryImage{
 		{ImageId: "legacy", Url: strPtr("https://example.com/" + legacyKey), Status: statusPtr(api.ImageStatusApproved)},
 		{ImageId: "pending", Url: strPtr("https://example.com/" + pendingKey), Status: statusPtr(api.ImageStatusPending)},
 		{ImageId: "approved", Url: strPtr("https://example.com/" + approvedKey), Status: statusPtr(api.ImageStatusApproved)},
@@ -70,7 +70,7 @@ func (s *ImageModerationSuite) TestKeyboard_NonOwner_SeesApprovedOnly_WithoutSta
 	s.Require().NoError(err)
 
 	s.Require().NotNil(out.Images)
-	s.Equal([]api.KeyboardImage{
+	s.Equal([]api.GalleryImage{
 		{ImageId: "legacy", Url: strPtr("https://example.com/" + legacyKey)},
 		{ImageId: "approved", Url: strPtr("https://example.com/" + approvedKey)},
 	}, *out.Images)
@@ -104,10 +104,10 @@ func (s *ImageModerationSuite) buildImages() []repository.BuildImage {
 }
 
 func (s *ImageModerationSuite) TestBuild_Owner_SeesEveryImageWithStatus() {
-	out, err := s.buildMapper(pendingKey, approvedKey).imagesToAPI(s.T().Context(), s.buildImages(), true)
+	out, err := galleryImagesToAPI(s.T().Context(), s.buildImages(), true, s.buildMapper(pendingKey, approvedKey).galleryImage)
 	s.Require().NoError(err)
 
-	s.Equal([]api.BuildImage{
+	s.Equal([]api.GalleryImage{
 		{ImageId: "pending", Url: strPtr("https://example.com/" + pendingKey), Status: statusPtr(api.ImageStatusPending)},
 		{ImageId: "approved", Url: strPtr("https://example.com/" + approvedKey), Status: statusPtr(api.ImageStatusApproved)},
 		{ImageId: "rejected", Status: statusPtr(api.ImageStatusRejected), RejectionReason: strPtr("unprocessable")},
@@ -115,10 +115,10 @@ func (s *ImageModerationSuite) TestBuild_Owner_SeesEveryImageWithStatus() {
 }
 
 func (s *ImageModerationSuite) TestBuild_NonOwner_SeesApprovedOnly() {
-	out, err := s.buildMapper(approvedKey).imagesToAPI(s.T().Context(), s.buildImages(), false)
+	out, err := galleryImagesToAPI(s.T().Context(), s.buildImages(), false, s.buildMapper(approvedKey).galleryImage)
 	s.Require().NoError(err)
 
-	s.Equal([]api.BuildImage{{ImageId: "approved", Url: strPtr("https://example.com/" + approvedKey)}}, *out)
+	s.Equal([]api.GalleryImage{{ImageId: "approved", Url: strPtr("https://example.com/" + approvedKey)}}, *out)
 }
 
 func (s *ImageModerationSuite) buildWithKeyboard(signed ...repository.KeyboardImageKey) Build {
@@ -173,13 +173,13 @@ func (s *ImageModerationSuite) switchWith(key string, status repository.ImageSta
 func (s *ImageModerationSuite) TestSwitch_Owner_Pending_URLAndStatus() {
 	out, err := s.switchMapper(pendingKey).ToAPI(s.T().Context(), s.switchWith(pendingKey, repository.ImageStatusPending, nil), true, repository.ProfilePreferences{}, availability.Usage{})
 	s.Require().NoError(err)
-	s.Equal(&api.SwitchImage{Url: strPtr("https://example.com/" + pendingKey), Status: statusPtr(api.ImageStatusPending)}, out.Image)
+	s.Equal(&api.Image{Url: strPtr("https://example.com/" + pendingKey), Status: statusPtr(api.ImageStatusPending)}, out.Image)
 }
 
 func (s *ImageModerationSuite) TestSwitch_Owner_Rejected_ReasonNoURL() {
 	out, err := s.switchMapper().ToAPI(s.T().Context(), s.switchWith(rejectedKey, repository.ImageStatusRejected, strPtr("Violence")), true, repository.ProfilePreferences{}, availability.Usage{})
 	s.Require().NoError(err)
-	s.Equal(&api.SwitchImage{Status: statusPtr(api.ImageStatusRejected), RejectionReason: strPtr("Violence")}, out.Image)
+	s.Equal(&api.Image{Status: statusPtr(api.ImageStatusRejected), RejectionReason: strPtr("Violence")}, out.Image)
 }
 
 func (s *ImageModerationSuite) TestSwitch_NonOwner_Pending_NoImage() {
@@ -191,7 +191,7 @@ func (s *ImageModerationSuite) TestSwitch_NonOwner_Pending_NoImage() {
 func (s *ImageModerationSuite) TestSwitch_NonOwner_Approved_URLOnly() {
 	out, err := s.switchMapper(approvedKey).ToAPI(s.T().Context(), s.switchWith(approvedKey, repository.ImageStatusApproved, nil), false, repository.ProfilePreferences{}, availability.Usage{})
 	s.Require().NoError(err)
-	s.Equal(&api.SwitchImage{Url: strPtr("https://example.com/" + approvedKey)}, out.Image)
+	s.Equal(&api.Image{Url: strPtr("https://example.com/" + approvedKey)}, out.Image)
 }
 
 func (s *ImageModerationSuite) kitWith(key string, status repository.ImageStatus, reason *string) repository.KeycapKit {
@@ -203,7 +203,7 @@ func (s *ImageModerationSuite) TestKit_Owner_Rejected_ReasonNoURL() {
 	ks := KeycapSet{Images: mocks.NewMockKeycapKitImageStore(s.T())}
 	out, err := ks.KitToAPI(s.T().Context(), s.kitWith(rejectedKey, repository.ImageStatusRejected, strPtr("Hate Symbols")), true, repository.ProfilePreferences{})
 	s.Require().NoError(err)
-	s.Equal(&api.KeycapKitImage{Status: statusPtr(api.ImageStatusRejected), RejectionReason: strPtr("Hate Symbols")}, out.Image)
+	s.Equal(&api.Image{Status: statusPtr(api.ImageStatusRejected), RejectionReason: strPtr("Hate Symbols")}, out.Image)
 }
 
 func (s *ImageModerationSuite) TestKit_NonOwner_Rejected_NoImage() {
@@ -222,7 +222,7 @@ func (s *ImageModerationSuite) TestProfile_Owner_Rejected_ReasonNoURL() {
 	p := Profile{Images: mocks.NewMockProfileImageStore(s.T())}
 	out, err := p.ToAPI(s.T().Context(), s.profileWith(rejectedKey, repository.ImageStatusRejected, strPtr("unprocessable")), true)
 	s.Require().NoError(err)
-	s.Equal(&api.ProfileImage{Status: statusPtr(api.ImageStatusRejected), RejectionReason: strPtr("unprocessable")}, out.Avatar)
+	s.Equal(&api.Image{Status: statusPtr(api.ImageStatusRejected), RejectionReason: strPtr("unprocessable")}, out.Avatar)
 }
 
 func (s *ImageModerationSuite) TestProfile_NonOwner_Pending_NoAvatar() {

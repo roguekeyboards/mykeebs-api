@@ -439,7 +439,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/KeyboardImageUpload"
+                $ref: "#/components/schemas/GalleryImageUpload"
         "400":
           $ref: "#/components/responses/ProblemResponse"
         "404":
@@ -656,7 +656,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SwitchImageUpload"
+                $ref: "#/components/schemas/ImageUpload"
         "400":
           $ref: "#/components/responses/ProblemResponse"
         "404":
@@ -855,7 +855,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ECPartImageUpload"
+                $ref: "#/components/schemas/ImageUpload"
         "400":
           $ref: "#/components/responses/ProblemResponse"
         "404":
@@ -1104,7 +1104,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ProfileImageUpload"
+                $ref: "#/components/schemas/ImageUpload"
         "400":
           $ref: "#/components/responses/ProblemResponse"
         "404":
@@ -1425,7 +1425,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/KeycapKitImageUpload"
+                $ref: "#/components/schemas/ImageUpload"
         "400":
           $ref: "#/components/responses/ProblemResponse"
         "404":
@@ -1608,7 +1608,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BuildImageUpload"
+                $ref: "#/components/schemas/GalleryImageUpload"
         "400":
           $ref: "#/components/responses/ProblemResponse"
         "404":
@@ -2153,16 +2153,12 @@ components:
         one has no URL and still counts toward the item's image limit
         until it's deleted.
 
-    KeyboardImage:
+    Image:
       type: object
       description: >
-        Its owner sees every image with its status; anyone else sees only
-        approved images.
-      required: [image_id]
+        An image and its moderation status. Its owner sees it whatever its
+        status; anyone else sees it only once approved.
       properties:
-        image_id:
-          type: string
-          description: Server-generated identifier for this image, unique within the keyboard.
         url:
           type: string
           format: uri
@@ -2181,18 +2177,38 @@ components:
             `too_large` when its longest side is over 2560px; or
             `unprocessable` when the file couldn't be checked at all.
 
-    KeyboardImageUpload:
+    GalleryImage:
+      description: >
+        One of an item's several images. Its owner sees every image with its
+        status; anyone else sees only approved images.
+      allOf:
+        - $ref: "#/components/schemas/Image"
+        - type: object
+          required: [image_id]
+          properties:
+            image_id:
+              type: string
+              description: Server-generated identifier for this image, unique within its item.
+
+    ImageUpload:
       type: object
-      required: [image_id, upload_url]
+      required: [upload_url]
       properties:
-        image_id:
-          type: string
-          description: Server-generated identifier for the newly-created image.
         upload_url:
           type: string
           format: uri
           description: >
             Presigned S3 PUT URL. Short-lived — upload promptly.
+
+    GalleryImageUpload:
+      allOf:
+        - $ref: "#/components/schemas/ImageUpload"
+        - type: object
+          required: [image_id]
+          properties:
+            image_id:
+              type: string
+              description: Server-generated identifier for the newly-created image.
 
     Keyboard:
       type: object
@@ -2242,7 +2258,7 @@ components:
         images:
           type: array
           items:
-            $ref: "#/components/schemas/KeyboardImage"
+            $ref: "#/components/schemas/GalleryImage"
           description: >
             Managed via the dedicated image endpoints below, not via
             PUT on the keyboard itself — see POST/DELETE
@@ -2322,11 +2338,11 @@ components:
           minimum: 0
           description: Length of the stock spring in mm.
 
-    SwitchPurchaseInput:
+    BulkPurchaseInput:
       type: object
       description: >
-        Same purchase-lifecycle tracking as PurchaseInput, plus a quantity
-        field since switches are bought in bulk.
+        Same purchase-lifecycle tracking as PurchaseInput, plus a quantity,
+        for things bought in bulk: switches and EC parts.
       additionalProperties: false
       properties:
         vendor:
@@ -2335,7 +2351,7 @@ components:
         price:
           $ref: "#/components/schemas/Money"
           description: >
-            The total paid for quantity switches, not the per-switch price.
+            The total paid for quantity items, not the per-item price.
         order_date:
           type: string
           format: date
@@ -2356,42 +2372,26 @@ components:
           type: integer
           minimum: 1
           description: >
-            How many switches price paid for. Needed for this purchase's
-            cost to count toward a build's total_cost.
+            How many items price paid for. Needed for this purchase's cost
+            to count toward a build's total_cost.
 
-    SwitchPurchase:
-      type: object
+    BulkPurchase:
       description: >
-        The read form of SwitchPurchaseInput.
-      properties:
-        vendor:
-          type: string
-        price:
-          $ref: "#/components/schemas/Money"
-          description: >
-            The total paid for quantity switches, not the per-switch price.
-        currency:
-          $ref: "#/components/schemas/Currency"
-          description: >
-            The owner's display currency, for labelling price.
-            Present exactly when price is.
-        order_date:
-          type: string
-          format: date
-        delivery_date:
-          type: string
-          format: date
-        estimated_delivery_date:
-          type: string
-          format: date
-        order_status:
-          type: string
-        quantity:
-          type: integer
-          minimum: 1
-          description: >
-            How many switches price paid for. Needed for this purchase's
-            cost to count toward a build's total_cost.
+        The read form of BulkPurchaseInput.
+      allOf:
+        - $ref: "#/components/schemas/Purchase"
+        - type: object
+          properties:
+            price:
+              $ref: "#/components/schemas/Money"
+              description: >
+                The total paid for quantity items, not the per-item price.
+            quantity:
+              type: integer
+              minimum: 1
+              description: >
+                How many items price paid for. Needed for this purchase's cost
+                to count toward a build's total_cost.
 
     SwitchInput:
       type: object
@@ -2427,48 +2427,13 @@ components:
         purchases:
           type: array
           items:
-            $ref: "#/components/schemas/SwitchPurchaseInput"
+            $ref: "#/components/schemas/BulkPurchaseInput"
           description: >
             Every order of this switch, e.g. a restock bought later. An empty purchase is dropped.
         notes:
           type: string
         visibility:
           $ref: "#/components/schemas/Visibility"
-
-    SwitchImage:
-      type: object
-      description: >
-        A switch has at most one image (its vendor render/product shot) —
-        see POST/DELETE .../switches/{switchId}/image. Its owner sees it
-        whatever its status; anyone else sees it only once approved.
-      properties:
-        url:
-          type: string
-          format: uri
-          description: >
-            A signed URL for the image, valid for 12 to 24 hours and
-            unchanged for up to 12. Don't persist it; fetch the item again
-            for a new one once it expires. Absent when the image was
-            rejected.
-        status:
-          $ref: "#/components/schemas/ImageStatus"
-        rejection_reason:
-          type: string
-          description: >
-            Only on a rejected image, and only for its owner: the moderation
-            label that rejected it; `not_webp` when the file isn't a WebP;
-            `too_large` when its longest side is over 2560px; or
-            `unprocessable` when the file couldn't be checked at all.
-
-    SwitchImageUpload:
-      type: object
-      required: [upload_url]
-      properties:
-        upload_url:
-          type: string
-          format: uri
-          description: >
-            Presigned S3 PUT URL. Short-lived — upload promptly.
 
     Switch:
       type: object
@@ -2500,7 +2465,7 @@ components:
         purchases:
           type: array
           items:
-            $ref: "#/components/schemas/SwitchPurchase"
+            $ref: "#/components/schemas/BulkPurchase"
           description: >
             Every order of this switch. A build's switches are costed at
             the average price per switch across those not Cancelled.
@@ -2548,7 +2513,7 @@ components:
             switch's owner - no preference can expose it to another
             caller.
         image:
-          $ref: "#/components/schemas/SwitchImage"
+          $ref: "#/components/schemas/Image"
           description: >
             Managed via the dedicated image endpoint, not via PUT on
             the switch itself — see POST/DELETE
@@ -2642,73 +2607,6 @@ components:
           minimum: 0
           description: Ring thickness in mm.
 
-    ECPartPurchaseInput:
-      type: object
-      description: >
-        Same purchase-lifecycle tracking as PurchaseInput, plus a quantity
-        field since EC parts are bought in packs.
-      additionalProperties: false
-      properties:
-        vendor:
-          type: string
-          description: Open vocabulary — validated against the "vendor" lookup at request time.
-        price:
-          $ref: "#/components/schemas/Money"
-          description: >
-            The total paid for quantity parts, not the per-part price.
-        order_date:
-          type: string
-          format: date
-        delivery_date:
-          type: string
-          format: date
-          description: Can't be before order_date.
-        estimated_delivery_date:
-          type: string
-          format: date
-          description: >
-            When it's expected to arrive, e.g. the last day of the quarter a
-            group buy lists. Can't be before order_date.
-        order_status:
-          type: string
-          description: Open vocabulary — validated against the "order_status" lookup at request time.
-        quantity:
-          type: integer
-          minimum: 1
-          description: How many parts price paid for.
-
-    ECPartPurchase:
-      type: object
-      description: >
-        The read form of ECPartPurchaseInput.
-      properties:
-        vendor:
-          type: string
-        price:
-          $ref: "#/components/schemas/Money"
-          description: >
-            The total paid for quantity parts, not the per-part price.
-        currency:
-          $ref: "#/components/schemas/Currency"
-          description: >
-            The owner's display currency, for labelling price.
-            Present exactly when price is.
-        order_date:
-          type: string
-          format: date
-        delivery_date:
-          type: string
-          format: date
-        estimated_delivery_date:
-          type: string
-          format: date
-        order_status:
-          type: string
-        quantity:
-          type: integer
-          minimum: 1
-          description: How many parts price paid for.
-
     ECPartInput:
       type: object
       required: [brand, name, part_type, visibility]
@@ -2740,48 +2638,13 @@ components:
         purchases:
           type: array
           items:
-            $ref: "#/components/schemas/ECPartPurchaseInput"
+            $ref: "#/components/schemas/BulkPurchaseInput"
           description: >
             Every order of this part, e.g. a second kit bought later. An empty purchase is dropped.
         notes:
           type: string
         visibility:
           $ref: "#/components/schemas/Visibility"
-
-    ECPartImage:
-      type: object
-      description: >
-        An EC part has at most one image — see POST/DELETE
-        .../ec-parts/{ecPartId}/image. Its owner sees it whatever its
-        status; anyone else sees it only once approved.
-      properties:
-        url:
-          type: string
-          format: uri
-          description: >
-            A signed URL for the image, valid for 12 to 24 hours and
-            unchanged for up to 12. Don't persist it; fetch the item again
-            for a new one once it expires. Absent when the image was
-            rejected.
-        status:
-          $ref: "#/components/schemas/ImageStatus"
-        rejection_reason:
-          type: string
-          description: >
-            Only on a rejected image, and only for its owner: the moderation
-            label that rejected it; `not_webp` when the file isn't a WebP;
-            `too_large` when its longest side is over 2560px; or
-            `unprocessable` when the file couldn't be checked at all.
-
-    ECPartImageUpload:
-      type: object
-      required: [upload_url]
-      properties:
-        upload_url:
-          type: string
-          format: uri
-          description: >
-            Presigned S3 PUT URL. Short-lived — upload promptly.
 
     ECPart:
       type: object
@@ -2808,7 +2671,7 @@ components:
         purchases:
           type: array
           items:
-            $ref: "#/components/schemas/ECPartPurchase"
+            $ref: "#/components/schemas/BulkPurchase"
           description: >
             Every order of this part. A build's EC parts are costed at the
             average price per part across those not Cancelled.
@@ -2846,7 +2709,7 @@ components:
             Who can read this EC part. Only ever present for the part's
             owner - no preference can expose it to another caller.
         image:
-          $ref: "#/components/schemas/ECPartImage"
+          $ref: "#/components/schemas/Image"
           description: >
             Managed via the dedicated image endpoint, not via PUT on the
             part itself — see POST/DELETE .../ec-parts/{ecPartId}/image.
@@ -2879,42 +2742,6 @@ components:
             An https URL. http, scheme-relative, and non-http(s) schemes
             are rejected. Enforced by the handler (not a schema pattern) so
             the rejection names the exact links[i].url that failed.
-
-    ProfileImage:
-      type: object
-      description: >
-        The profile's avatar, managed via POST/DELETE
-        .../profile/{identifier}/image, not via a body PUT. Its owner sees
-        it whatever its status; anyone else sees it only once approved.
-      properties:
-        url:
-          type: string
-          format: uri
-          description: >
-            A signed URL for the avatar, valid for 12 to 24 hours and
-            unchanged for up to 12. Don't persist it; fetch the item again
-            for a new one once it expires. Absent when the avatar was
-            rejected.
-        status:
-          $ref: "#/components/schemas/ImageStatus"
-        rejection_reason:
-          type: string
-          description: >
-            Only on a rejected image, and only for its owner: the moderation
-            label that rejected it; `not_webp` when the file isn't a WebP;
-            `too_large` when its longest side is over 2560px; or
-            `unprocessable` when the file couldn't be checked at all.
-
-    ProfileImageUpload:
-      type: object
-      required: [upload_url]
-      properties:
-        upload_url:
-          type: string
-          format: uri
-          description: >
-            Presigned S3 PUT URL for the avatar. Short-lived — upload
-            promptly.
 
     ProfilePreferences:
       type: object
@@ -3029,7 +2856,7 @@ components:
           description: >
             Only ever present for the profile's owner.
         avatar:
-          $ref: "#/components/schemas/ProfileImage"
+          $ref: "#/components/schemas/Image"
           description: >
             Managed via the dedicated image endpoints, not via a body
             PUT — see POST/DELETE .../profile/{identifier}/image.
@@ -3067,41 +2894,6 @@ components:
             otherwise it's a no-op. Deliberately has no default: a missing
             field must stay distinguishable from an explicit false.
 
-    KeycapKitImage:
-      type: object
-      description: >
-        A kit has at most one image (its vendor render/product shot) — see
-        POST/DELETE .../kits/{kitId}/image. Its owner sees it whatever its
-        status; anyone else sees it only once approved.
-      properties:
-        url:
-          type: string
-          format: uri
-          description: >
-            A signed URL for the image, valid for 12 to 24 hours and
-            unchanged for up to 12. Don't persist it; fetch the item again
-            for a new one once it expires. Absent when the image was
-            rejected.
-        status:
-          $ref: "#/components/schemas/ImageStatus"
-        rejection_reason:
-          type: string
-          description: >
-            Only on a rejected image, and only for its owner: the moderation
-            label that rejected it; `not_webp` when the file isn't a WebP;
-            `too_large` when its longest side is over 2560px; or
-            `unprocessable` when the file couldn't be checked at all.
-
-    KeycapKitImageUpload:
-      type: object
-      required: [upload_url]
-      properties:
-        upload_url:
-          type: string
-          format: uri
-          description: >
-            Presigned S3 PUT URL. Short-lived — upload promptly.
-
     KeycapKit:
       type: object
       required: [kit_id, name]
@@ -3114,7 +2906,7 @@ components:
         purchase:
           $ref: "#/components/schemas/Purchase"
         image:
-          $ref: "#/components/schemas/KeycapKitImage"
+          $ref: "#/components/schemas/Image"
           description: >
             Managed via the dedicated image endpoint, not via PUT on
             the kit itself — see POST/DELETE
@@ -3545,47 +3337,6 @@ components:
         visibility:
           $ref: "#/components/schemas/Visibility"
 
-    BuildImage:
-      type: object
-      description: >
-        Its owner sees every image with its status; anyone else sees only
-        approved images.
-      required: [image_id]
-      properties:
-        image_id:
-          type: string
-          description: Server-generated identifier for this image, unique within the build.
-        url:
-          type: string
-          format: uri
-          description: >
-            A signed URL for the image, valid for 12 to 24 hours and
-            unchanged for up to 12. Don't persist it; fetch the item again
-            for a new one once it expires. Absent when the image was
-            rejected.
-        status:
-          $ref: "#/components/schemas/ImageStatus"
-        rejection_reason:
-          type: string
-          description: >
-            Only on a rejected image, and only for its owner: the moderation
-            label that rejected it; `not_webp` when the file isn't a WebP;
-            `too_large` when its longest side is over 2560px; or
-            `unprocessable` when the file couldn't be checked at all.
-
-    BuildImageUpload:
-      type: object
-      required: [image_id, upload_url]
-      properties:
-        image_id:
-          type: string
-          description: Server-generated identifier for the newly-created image.
-        upload_url:
-          type: string
-          format: uri
-          description: >
-            Presigned S3 PUT URL. Short-lived — upload promptly.
-
     Build:
       type: object
       description: >
@@ -3644,7 +3395,7 @@ components:
         images:
           type: array
           items:
-            $ref: "#/components/schemas/BuildImage"
+            $ref: "#/components/schemas/GalleryImage"
           description: >
             Managed via the dedicated image endpoints below, not via
             PUT on the build itself — see POST/DELETE

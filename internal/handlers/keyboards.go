@@ -378,7 +378,7 @@ func AddKeyboardImage(keyboardRepo repository.KeyboardRepository, images reposit
 
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusCreated)
-		_ = json.NewEncoder(w).Encode(api.KeyboardImageUpload{ImageId: imageID, UploadUrl: uploadURL})
+		_ = json.NewEncoder(w).Encode(api.GalleryImageUpload{ImageId: imageID, UploadUrl: uploadURL})
 	}
 }
 

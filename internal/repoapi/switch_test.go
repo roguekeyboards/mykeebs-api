@@ -308,7 +308,7 @@ func (s *SwitchToRepoSuite) TestFullRoundTrip_PreservesEveryField() {
 			TotalTravel: floatPtr(4),
 			Length:      floatPtr(22),
 		},
-		Purchases: &[]api.SwitchPurchaseInput{{
+		Purchases: &[]api.BulkPurchaseInput{{
 			Vendor:                strPtr("CannonKeys"),
 			Price:                 floatPtr(0.35),
 			OrderDate:             &orderDate,
@@ -377,7 +377,7 @@ func (s *SwitchToAPISuite) TestStripPrices_NoPurchase_NoOp() {
 func (s *SwitchToRepoSuite) TestEmptyPurchasesSent_ClearsPurchases() {
 	in := api.SwitchInput{
 		Brand: "Gateron", Name: "Yellow", Type: "Linear", Visibility: api.VisibilityPrivate,
-		Purchases: &[]api.SwitchPurchaseInput{},
+		Purchases: &[]api.BulkPurchaseInput{},
 	}
 
 	s.Nil(Switch{}.ToRepo(in).Purchases)
@@ -400,18 +400,18 @@ func (s *SwitchToAPISuite) TestPurchases_KeepsOrderAndTotalsQuantity() {
 }
 
 func (s *SwitchToAPISuite) TestStripPrices_ClearsEveryPurchaseDroppingEmptyOnes() {
-	out := api.Switch{Purchases: &[]api.SwitchPurchase{
+	out := api.Switch{Purchases: &[]api.BulkPurchase{
 		{Price: floatPtr(8.5), Currency: strPtr("EUR"), Vendor: strPtr("CannonKeys")},
 		{Price: floatPtr(4.0), Currency: strPtr("EUR")},
 	}}
 
 	Switch{}.StripPrices(&out)
 
-	s.Equal(&[]api.SwitchPurchase{{Vendor: strPtr("CannonKeys")}}, out.Purchases)
+	s.Equal(&[]api.BulkPurchase{{Vendor: strPtr("CannonKeys")}}, out.Purchases)
 }
 
 func (s *SwitchToAPISuite) TestStripPrices_EveryPurchaseOnlyPriced_DropsPurchases() {
-	out := api.Switch{Purchases: &[]api.SwitchPurchase{{Price: floatPtr(8.5), Currency: strPtr("EUR")}}}
+	out := api.Switch{Purchases: &[]api.BulkPurchase{{Price: floatPtr(8.5), Currency: strPtr("EUR")}}}
 
 	Switch{}.StripPrices(&out)
 
@@ -457,7 +457,7 @@ func (s *SwitchToAPISuite) TestStripPrices_ClearsTotalCost() {
 func (s *SwitchToRepoSuite) TestEmptyPurchaseObjects_Dropped() {
 	in := api.SwitchInput{
 		Brand: "Gateron", Name: "Yellow", Type: "Linear", Visibility: api.VisibilityPrivate,
-		Purchases: &[]api.SwitchPurchaseInput{{}, {Vendor: strPtr("CannonKeys")}},
+		Purchases: &[]api.BulkPurchaseInput{{}, {Vendor: strPtr("CannonKeys")}},
 	}
 
 	s.Equal(repository.BulkPurchases{{Vendor: strPtr("CannonKeys")}}, Switch{}.ToRepo(in).Purchases)

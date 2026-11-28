@@ -371,7 +371,7 @@ func AddBuildImage(buildRepo repository.BuildRepository, images repository.Build
 
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusCreated)
-		_ = json.NewEncoder(w).Encode(api.BuildImageUpload{ImageId: imageID, UploadUrl: uploadURL})
+		_ = json.NewEncoder(w).Encode(api.GalleryImageUpload{ImageId: imageID, UploadUrl: uploadURL})
 	}
 }
 

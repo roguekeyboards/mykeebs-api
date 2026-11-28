@@ -584,7 +584,7 @@ func SetKeycapKitImage(keycapSetRepo repository.KeycapSetRepository, images repo
 
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusCreated)
-		_ = json.NewEncoder(w).Encode(api.KeycapKitImageUpload{UploadUrl: uploadURL})
+		_ = json.NewEncoder(w).Encode(api.ImageUpload{UploadUrl: uploadURL})
 	}
 }
 

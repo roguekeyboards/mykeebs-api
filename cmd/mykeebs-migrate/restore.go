@@ -265,7 +265,7 @@ func restoreSwitches(ctx context.Context, client *apiClient, dumpDir string, m *
 			Name:         full.Name,
 			Notes:        full.Notes,
 			Pins:         full.Pins,
-			Purchases:    switchPurchasesInput(full.Purchases),
+			Purchases:    bulkPurchasesInput(full.Purchases),
 			Spring:       full.Spring,
 			Type:         full.Type,
 			Visibility:   visibility,
@@ -323,7 +323,7 @@ func restoreECParts(ctx context.Context, client *apiClient, dumpDir string, m *i
 			Name:       full.Name,
 			Notes:      full.Notes,
 			PartType:   full.PartType,
-			Purchases:  ecPartPurchasesInput(full.Purchases),
+			Purchases:  bulkPurchasesInput(full.Purchases),
 			Rings:      full.Rings,
 			Sliders:    full.Sliders,
 			Springs:    full.Springs,
@@ -521,32 +521,13 @@ func purchaseInput(p *api.Purchase) *api.PurchaseInput {
 	}
 }
 
-func switchPurchasesInput(ps *[]api.SwitchPurchase) *[]api.SwitchPurchaseInput {
+func bulkPurchasesInput(ps *[]api.BulkPurchase) *[]api.BulkPurchaseInput {
 	if ps == nil {
 		return nil
 	}
-	out := make([]api.SwitchPurchaseInput, len(*ps))
+	out := make([]api.BulkPurchaseInput, len(*ps))
 	for i, p := range *ps {
-		out[i] = api.SwitchPurchaseInput{
-			Vendor:                p.Vendor,
-			Price:                 p.Price,
-			OrderDate:             p.OrderDate,
-			DeliveryDate:          p.DeliveryDate,
-			EstimatedDeliveryDate: p.EstimatedDeliveryDate,
-			OrderStatus:           p.OrderStatus,
-			Quantity:              p.Quantity,
-		}
-	}
-	return &out
-}
-
-func ecPartPurchasesInput(ps *[]api.ECPartPurchase) *[]api.ECPartPurchaseInput {
-	if ps == nil {
-		return nil
-	}
-	out := make([]api.ECPartPurchaseInput, len(*ps))
-	for i, p := range *ps {
-		out[i] = api.ECPartPurchaseInput{
+		out[i] = api.BulkPurchaseInput{
 			Vendor:                p.Vendor,
 			Price:                 p.Price,
 			OrderDate:             p.OrderDate,
@@ -694,7 +675,7 @@ func restoreArrayImages(ctx context.Context, client *apiClient, itemDir, imagesP
 		}
 
 		req := api.ImageUploadRequest{ContentType: entry.ContentType, SizeBytes: int64(len(data))}
-		var upload api.KeyboardImageUpload // {image_id, upload_url} — same shape for builds.
+		var upload api.GalleryImageUpload
 		if err := client.doJSON(ctx, http.MethodPost, imagesPath, req, &upload); err != nil {
 			return fmt.Errorf("allocating image slot: %w", err)
 		}
@@ -728,12 +709,11 @@ func loadSingleImageManifest(dir, name string) (entry imageManifestEntry, data [
 	return entry, data, true, nil
 }
 
-// uploadSingleSlot POSTs an ImageUploadRequest to imagePath, expecting a
-// {upload_url} response (the shape switch/EC part/kit/avatar all share), then
-// PUTs the bytes.
+// uploadSingleSlot POSTs an ImageUploadRequest to imagePath, then PUTs the
+// bytes to the upload URL it returns.
 func uploadSingleSlot(ctx context.Context, client *apiClient, imagePath string, entry imageManifestEntry, data []byte) error {
 	req := api.ImageUploadRequest{ContentType: entry.ContentType, SizeBytes: int64(len(data))}
-	var upload api.SwitchImageUpload
+	var upload api.ImageUpload
 	if err := client.doJSON(ctx, http.MethodPost, imagePath, req, &upload); err != nil {
 		return fmt.Errorf("allocating image slot: %w", err)
 	}

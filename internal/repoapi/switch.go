@@ -20,22 +20,14 @@ type Switch struct {
 // use. Returns an error if a stored purchase date doesn't match dateLayout,
 // or an image fails to sign.
 func (s Switch) ToAPI(ctx context.Context, sw repository.Switch, isOwner bool, ownerPrefs repository.ProfilePreferences, usage availability.Usage) (api.Switch, error) {
-	purchases, err := bulkPurchasesToAPI(sw.Purchases, isOwner, ownerPrefs, func(p api.SwitchPurchase) api.SwitchPurchase { return p })
+	purchases, err := bulkPurchasesToAPI(sw.Purchases, isOwner, ownerPrefs)
 	if err != nil {
 		return api.Switch{}, err
 	}
 
-	var image *api.SwitchImage
-	if sw.ImagePath != nil && sw.ImageStatus.VisibleTo(isOwner) {
-		image = &api.SwitchImage{}
-		image.Status, image.RejectionReason = imageStatusToAPI(sw.ImageStatus, sw.ImageRejectionReason, isOwner)
-		if sw.ImageStatus.Downloadable() {
-			url, err := s.Images.SignGet(ctx, *sw.ImagePath)
-			if err != nil {
-				return api.Switch{}, fmt.Errorf("signing switch image: %w", err)
-			}
-			image.Url = &url
-		}
+	image, err := imageToAPI(ctx, s.Images, sw.ImagePath, sw.ImageStatus, sw.ImageRejectionReason, isOwner)
+	if err != nil {
+		return api.Switch{}, fmt.Errorf("signing switch image: %w", err)
 	}
 
 	out := api.Switch{
@@ -80,7 +72,7 @@ func (s Switch) ToRepo(in api.SwitchInput) repository.Switch {
 		Material:     s.materialToRepo(in.Material),
 		Force:        s.forceToRepo(in.Force),
 		Spring:       s.springToRepo(in.Spring),
-		Purchases:    bulkPurchasesToRepo(in.Purchases, func(p api.SwitchPurchaseInput) api.SwitchPurchaseInput { return p }),
+		Purchases:    bulkPurchasesToRepo(in.Purchases),
 		Notes:        in.Notes,
 		Visibility:   repository.Visibility(in.Visibility),
 	}
@@ -90,10 +82,7 @@ func (s Switch) ToRepo(in api.SwitchInput) repository.Switch {
 func (s Switch) StripPrices(out *api.Switch) {
 	out.TotalCost = nil
 	out.Currency = nil
-	out.Purchases = stripBulkPurchasePrices(out.Purchases, func(p *api.SwitchPurchase) {
-		p.Price = nil
-		p.Currency = nil
-	})
+	out.Purchases = stripBulkPurchasePrices(out.Purchases)
 }
 
 func (s Switch) materialToAPI(m repository.SwitchMaterial) *api.SwitchMaterial {
