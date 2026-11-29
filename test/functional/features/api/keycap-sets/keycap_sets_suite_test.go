@@ -7,11 +7,12 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-// approvedProfile/approvedMaterial/approvedImageContentType are real values
-// from internal/lookup/data/.
+// approvedProfile/approvedMaterial/approvedLegendMethod/approvedImageContentType
+// are real values from internal/lookup/data/.
 const (
 	approvedProfile          = "Cherry/CYL"
-	approvedMaterial         = "DyeSub PBT"
+	approvedMaterial         = "PBT"
+	approvedLegendMethod     = "Dye-Sublimation"
 	approvedImageContentType = "image/webp"
 )
 

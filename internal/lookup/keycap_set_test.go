@@ -34,6 +34,26 @@ func (s *ValidateKeycapSetSuite) TestInvalidProfile_ReturnsFieldError() {
 	}, errs)
 }
 
+func (s *ValidateKeycapSetSuite) TestValidFields_ReturnsNoErrors() {
+	profile := "Cherry/CYL"
+	material := "PBT"
+	legendMethod := "Dye-Sublimation"
+	ks := repository.KeycapSet{Profile: &profile, Material: &material, LegendMethod: &legendMethod}
+
+	errs := lookup.ValidateKeycapSet(s.T().Context(), ks)
+	s.Empty(errs)
+}
+
+func (s *ValidateKeycapSetSuite) TestInvalidLegendMethod_ReturnsFieldError() {
+	legendMethod := "DyeSub PBT"
+	ks := repository.KeycapSet{LegendMethod: &legendMethod}
+
+	errs := lookup.ValidateKeycapSet(s.T().Context(), ks)
+	s.Equal([]lookup.FieldError{
+		{Field: "legend_method", Value: "DyeSub PBT", Reason: `"DyeSub PBT" is not an approved keycap_legend_method value`},
+	}, errs)
+}
+
 type ValidateKeycapKitSuite struct {
 	suite.Suite
 }

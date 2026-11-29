@@ -71,19 +71,31 @@ var _ = Describe("Creating a keycap set over MCP", func() {
 			When("the create_keycap_set tool is called", func() {
 				BeforeEach(func(ctx SpecContext) {
 					result, err = client.CallTool(ctx, "create_keycap_set", map[string]any{
-						"brand":      "GMK",
-						"name":       "Laser",
-						"visibility": "private",
-						"profile":    approvedProfile,
-						"material":   approvedMaterial,
+						"brand":         "GMK",
+						"name":          "Laser",
+						"visibility":    "private",
+						"profile":       approvedProfile,
+						"material":      approvedMaterial,
+						"legend_method": approvedLegendMethod,
 					})
 					captureCreatedID(result)
 				})
 
-				It("creates the keycap set", func() {
+				It("creates the keycap set", func(ctx SpecContext) {
+					By("returning the created keycap set")
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
-					Expect(decodeKeycapSetOutput(result).KeycapSet.ID).NotTo(BeEmpty())
+					id := decodeKeycapSetOutput(result).KeycapSet.ID
+					Expect(id).NotTo(BeEmpty())
+
+					By("storing each lookup field")
+					getResult, getErr := client.CallTool(ctx, "get_keycap_set", map[string]any{"keycap_set_id": id})
+					Expect(getErr).NotTo(HaveOccurred())
+					Expect(getResult.IsError).To(BeFalse())
+					got := decodeKeycapSetOutput(getResult).KeycapSet
+					Expect(got.Profile).To(HaveValue(Equal(approvedProfile)))
+					Expect(got.Material).To(HaveValue(Equal(approvedMaterial)))
+					Expect(got.LegendMethod).To(HaveValue(Equal(approvedLegendMethod)))
 				})
 			})
 		})

@@ -20,6 +20,7 @@ func ValidateKeycapSet(ctx context.Context, ks repository.KeycapSet) []FieldErro
 
 	add("profile", ks.Profile, CategoryKeycapProfile)
 	add("material", ks.Material, CategoryKeycapMaterial)
+	add("legend_method", ks.LegendMethod, CategoryKeycapLegendMethod)
 
 	return validateFields(ctx, checks)
 }

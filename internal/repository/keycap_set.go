@@ -44,14 +44,15 @@ type KeycapKit struct {
 // user ID); ID is the sort key. Only Brand, Name, and Visibility are
 // required, per api/openapi.yaml's KeycapSetInput schema.
 type KeycapSet struct {
-	UserID     string     `dynamodbav:"user_id" json:"-"`
-	ID         string     `dynamodbav:"id" json:"id"`
-	Brand      string     `dynamodbav:"brand" json:"brand"`
-	Name       string     `dynamodbav:"name" json:"name"`
-	Profile    *string    `dynamodbav:"profile,omitempty" json:"profile,omitempty"`
-	Material   *string    `dynamodbav:"material,omitempty" json:"material,omitempty"`
-	Notes      *string    `dynamodbav:"notes,omitempty" json:"notes,omitempty"`
-	Visibility Visibility `dynamodbav:"visibility" json:"visibility"`
+	UserID       string     `dynamodbav:"user_id" json:"-"`
+	ID           string     `dynamodbav:"id" json:"id"`
+	Brand        string     `dynamodbav:"brand" json:"brand"`
+	Name         string     `dynamodbav:"name" json:"name"`
+	Profile      *string    `dynamodbav:"profile,omitempty" json:"profile,omitempty"`
+	Material     *string    `dynamodbav:"material,omitempty" json:"material,omitempty"`
+	LegendMethod *string    `dynamodbav:"legend_method,omitempty" json:"legend_method,omitempty"`
+	Notes        *string    `dynamodbav:"notes,omitempty" json:"notes,omitempty"`
+	Visibility   Visibility `dynamodbav:"visibility" json:"visibility"`
 	// Keyed by KitID, so a single kit is addressable via UpdateItem
 	// (kits.<kit_id>) without a whole-item read-modify-write.
 	Kits map[string]KeycapKit `dynamodbav:"kits,omitempty" json:"kits,omitempty"`
@@ -175,7 +176,7 @@ type KeycapSetRepository interface {
 	Create(ctx context.Context, ks KeycapSet) (*KeycapSet, error)
 
 	// Update replaces the keycap set's own fields (Brand, Name, Profile,
-	// Material, Notes, Visibility) with ks's (UserID is set from ctx, ks.ID
+	// Material, LegendMethod, Notes, Visibility) with ks's (UserID is set from ctx, ks.ID
 	// must already be set to the keycap set being updated); Kits and
 	// PrimaryKitID are left untouched. Returns ErrNotFound if no keycap set
 	// with that ID exists for the owner.

@@ -65,6 +65,7 @@ var _ = Describe("Listing lookup categories", func() {
 					"keyboard_plate_material",
 					"keyboard_size",
 					"keyboard_weight_material",
+					"keycap_legend_method",
 					"keycap_material",
 					"keycap_profile",
 					"order_status",

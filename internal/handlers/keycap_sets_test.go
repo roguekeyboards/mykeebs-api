@@ -697,6 +697,7 @@ func (s *CreateKeycapSetSuite) TestCreateKeycapSet_ValidatesOpenVocabularyFields
 	}{
 		{"profile", `{"brand":"GMK","name":"Laser","visibility":"private","profile":"NotApproved"}`},
 		{"material", `{"brand":"GMK","name":"Laser","visibility":"private","material":"NotApproved"}`},
+		{"legend_method", `{"brand":"GMK","name":"Laser","visibility":"private","legend_method":"NotApproved"}`},
 	}
 
 	for _, tt := range tests {
@@ -904,6 +905,7 @@ func (s *UpdateKeycapSetSuite) TestUpdateKeycapSet_ValidatesOpenVocabularyFields
 	}{
 		{"profile", `{"brand":"GMK","name":"Laser","visibility":"private","profile":"NotApproved"}`},
 		{"material", `{"brand":"GMK","name":"Laser","visibility":"private","material":"NotApproved"}`},
+		{"legend_method", `{"brand":"GMK","name":"Laser","visibility":"private","legend_method":"NotApproved"}`},
 	}
 
 	for _, tt := range tests {

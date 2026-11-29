@@ -15,13 +15,14 @@ func TestKeycapSets(t *testing.T) {
 	RunSpecs(t, "MCP Keycap Sets Suite")
 }
 
-// approvedProfile/approvedMaterial/approvedImageContentType/approvedVendor/
-// approvedOrderStatus are real values from internal/lookup/data/, matching
+// approvedProfile/approvedMaterial/approvedLegendMethod/approvedImageContentType/
+// approvedVendor/approvedOrderStatus are real values from internal/lookup/data/, matching
 // what the REST keycap-sets suite and the MCP keyboards suite already use
 // for the same lookup categories.
 const (
 	approvedProfile          = "Cherry/CYL"
-	approvedMaterial         = "DyeSub PBT"
+	approvedMaterial         = "PBT"
+	approvedLegendMethod     = "Dye-Sublimation"
 	approvedImageContentType = "image/webp"
 	approvedVendor           = "Amazon"
 	approvedOrderStatus      = "Ordered"
@@ -46,6 +47,7 @@ type keycapSet struct {
 	Name         string      `json:"name"`
 	Profile      *string     `json:"profile"`
 	Material     *string     `json:"material"`
+	LegendMethod *string     `json:"legend_method"`
 	Notes        *string     `json:"notes"`
 	Visibility   string      `json:"visibility"`
 	Kits         []keycapKit `json:"kits"`

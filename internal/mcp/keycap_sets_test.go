@@ -524,6 +524,18 @@ func (s *HandleCreateKeycapSetSuite) TestUnapprovedMaterial_ReturnsError() {
 	s.Require().ErrorContains(err, "not an approved")
 }
 
+func (s *HandleCreateKeycapSetSuite) TestUnapprovedLegendMethod_ReturnsError() {
+	legendMethod := "NotALegendMethod"
+	in := validKeycapSetInput()
+	in.LegendMethod = &legendMethod
+
+	handler := handleCreateKeycapSet(s.mockKeycapSets, s.mockPrefs)
+	_, _, err := handler(callerContext(s.T()), nil, schema.CreateKeycapSetInput{KeycapSetInput: in})
+
+	s.Require().ErrorContains(err, "legend_method")
+	s.Require().ErrorContains(err, "not an approved")
+}
+
 func (s *HandleCreateKeycapSetSuite) TestAlreadyExists_ReturnsAlreadyExists() {
 	s.mockKeycapSets.EXPECT().
 		Create(mock.Anything, mock.Anything).

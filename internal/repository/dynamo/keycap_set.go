@@ -164,6 +164,7 @@ func (r *KeycapSetRepository) Update(ctx context.Context, ks repository.KeycapSe
 		Set(expression.Name("visibility"), expression.Value(ks.Visibility))
 	update = setOrRemovePtr(update, "profile", ks.Profile)
 	update = setOrRemovePtr(update, "material", ks.Material)
+	update = setOrRemovePtr(update, "legend_method", ks.LegendMethod)
 	update = setOrRemovePtr(update, "notes", ks.Notes)
 
 	expr, err := expression.NewBuilder().

@@ -78,16 +78,32 @@ var _ = Describe("Creating a keycap set", func() {
 					var err error
 					resp, err = client.Create(ctx, ownerID, ownerToken,
 						`{"brand":"GMK","name":"Laser","visibility":"private",`+
-							`"profile":"`+approvedProfile+`","material":"`+approvedMaterial+`"}`)
+							`"profile":"`+approvedProfile+`","material":"`+approvedMaterial+`","legend_method":"`+approvedLegendMethod+`"}`)
 					Expect(err).NotTo(HaveOccurred())
 					if resp.StatusCode == http.StatusCreated {
 						captureCreatedID(resp)
 					}
 				})
 
-				It("creates the keycap set", func() {
+				It("creates the keycap set", func(ctx SpecContext) {
+					By("returning 201 Created")
 					Expect(resp.StatusCode).To(Equal(http.StatusCreated))
 					Expect(createdID).NotTo(BeEmpty())
+
+					By("storing each lookup field")
+					getResp, err := client.Get(ctx, ownerID, createdID, ownerToken)
+					Expect(err).NotTo(HaveOccurred())
+					defer func() { _ = getResp.Body.Close() }()
+					Expect(getResp.StatusCode).To(Equal(http.StatusOK))
+					var got struct {
+						Profile      string `json:"profile"`
+						Material     string `json:"material"`
+						LegendMethod string `json:"legend_method"`
+					}
+					Expect(json.NewDecoder(getResp.Body).Decode(&got)).To(Succeed())
+					Expect(got.Profile).To(Equal(approvedProfile))
+					Expect(got.Material).To(Equal(approvedMaterial))
+					Expect(got.LegendMethod).To(Equal(approvedLegendMethod))
 				})
 			})
 		})
