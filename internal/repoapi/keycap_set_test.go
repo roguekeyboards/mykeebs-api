@@ -18,14 +18,15 @@ import (
 
 func fullRepoKeycapSet() repository.KeycapSet {
 	return repository.KeycapSet{
-		UserID:     "alice",
-		ID:         "ks1",
-		Brand:      "GMK",
-		Name:       "Laser",
-		Profile:    strPtr("Cherry"),
-		Material:   strPtr("ABS"),
-		Notes:      strPtr("group buy"),
-		Visibility: repository.VisibilityPrivate,
+		UserID:       "alice",
+		ID:           "ks1",
+		Brand:        "GMK",
+		Name:         "Laser",
+		Profile:      strPtr("Cherry"),
+		Material:     strPtr("ABS"),
+		LegendMethod: strPtr("Doubleshot"),
+		Notes:        strPtr("group buy"),
+		Visibility:   repository.VisibilityPrivate,
 	}
 }
 
@@ -48,6 +49,7 @@ func (s *KeycapSetToAPISuite) TestFullRoundTrip_PreservesEveryField() {
 	s.Equal(ks.Name, out.Name)
 	s.Equal(ks.Profile, out.Profile)
 	s.Equal(ks.Material, out.Material)
+	s.Equal(ks.LegendMethod, out.LegendMethod)
 	s.Equal(ks.Notes, out.Notes)
 	s.Require().NotNil(out.Visibility)
 	s.Equal(api.Visibility(ks.Visibility), *out.Visibility)
@@ -72,6 +74,7 @@ func (s *KeycapSetToAPISuite) TestAllOptionalFieldsNil_OmittedNotZeroValue() {
 
 	s.Nil(out.Profile)
 	s.Nil(out.Material)
+	s.Nil(out.LegendMethod)
 	s.Nil(out.Notes)
 	s.Nil(out.Kits)
 }
@@ -196,12 +199,13 @@ func (s *KeycapSetToAPISuite) TestOwner_AlwaysIncludesKitPriceRegardlessOfShowPr
 
 func fullAPIKeycapSetInput() api.KeycapSetInput {
 	return api.KeycapSetInput{
-		Brand:      "GMK",
-		Name:       "Laser",
-		Profile:    strPtr("Cherry"),
-		Material:   strPtr("ABS"),
-		Notes:      strPtr("group buy"),
-		Visibility: api.Visibility(repository.VisibilityPrivate),
+		Brand:        "GMK",
+		Name:         "Laser",
+		Profile:      strPtr("Cherry"),
+		Material:     strPtr("ABS"),
+		LegendMethod: strPtr("Doubleshot"),
+		Notes:        strPtr("group buy"),
+		Visibility:   api.Visibility(repository.VisibilityPrivate),
 	}
 }
 
@@ -312,6 +316,7 @@ func (s *KeycapSetToRepoSuite) TestFullRoundTrip_PreservesEveryField() {
 	s.Equal(in.Name, out.Name)
 	s.Equal(in.Profile, out.Profile)
 	s.Equal(in.Material, out.Material)
+	s.Equal(in.LegendMethod, out.LegendMethod)
 	s.Equal(in.Notes, out.Notes)
 	s.Equal(repository.Visibility(in.Visibility), out.Visibility)
 	s.Empty(out.UserID)
@@ -325,6 +330,7 @@ func (s *KeycapSetToRepoSuite) TestAllOptionalFieldsNil_MapsToNil() {
 
 	s.Nil(out.Profile)
 	s.Nil(out.Material)
+	s.Nil(out.LegendMethod)
 	s.Nil(out.Notes)
 }
 

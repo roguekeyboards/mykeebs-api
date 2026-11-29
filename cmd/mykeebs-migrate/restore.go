@@ -378,12 +378,13 @@ func restoreKeycapSets(ctx context.Context, client *apiClient, dumpDir string, m
 				return fmt.Errorf("keycap set %s: %w", oldSetID, err)
 			}
 			input := api.KeycapSetInput{
-				Brand:      full.Brand,
-				Material:   full.Material,
-				Name:       full.Name,
-				Notes:      full.Notes,
-				Profile:    full.Profile,
-				Visibility: visibility,
+				Brand:        full.Brand,
+				Material:     full.Material,
+				LegendMethod: full.LegendMethod,
+				Name:         full.Name,
+				Notes:        full.Notes,
+				Profile:      full.Profile,
+				Visibility:   visibility,
 			}
 			var createdSet api.KeycapSet
 			if err := client.doJSON(ctx, http.MethodPost, client.userPath("keycap-sets"), input, &createdSet); err != nil {

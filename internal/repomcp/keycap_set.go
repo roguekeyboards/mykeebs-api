@@ -33,6 +33,7 @@ func (ks KeycapSet) ToMCP(set repository.KeycapSet, isOwner bool, ownerPrefs rep
 		Name:         set.Name,
 		Profile:      set.Profile,
 		Material:     set.Material,
+		LegendMethod: set.LegendMethod,
 		Notes:        set.Notes,
 		Visibility:   ownerVisibility(set.Visibility, isOwner),
 		Kits:         kits,
@@ -88,12 +89,13 @@ func (ks KeycapSet) ToMCPSummary(set repository.KeycapSet, isOwner bool, ownerPr
 // their own tools.
 func (ks KeycapSet) FromMCP(in schema.KeycapSetInput) repository.KeycapSet {
 	return repository.KeycapSet{
-		Brand:      in.Brand,
-		Name:       in.Name,
-		Profile:    in.Profile,
-		Material:   in.Material,
-		Notes:      in.Notes,
-		Visibility: repository.Visibility(in.Visibility),
+		Brand:        in.Brand,
+		Name:         in.Name,
+		Profile:      in.Profile,
+		Material:     in.Material,
+		LegendMethod: in.LegendMethod,
+		Notes:        in.Notes,
+		Visibility:   repository.Visibility(in.Visibility),
 	}
 }
 

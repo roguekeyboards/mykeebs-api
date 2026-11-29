@@ -37,7 +37,7 @@ var getKeycapSetTool = &mcp.Tool{
 
 var createKeycapSetTool = &mcp.Tool{
 	Name:        "create_keycap_set",
-	Description: "Adds a keycap set to your own collection. profile and material must be approved lookup values - call list_lookups and get_lookup to see them. Kits aren't set here - add them afterward with create_keycap_kit.",
+	Description: "Adds a keycap set to your own collection. profile, material and legend_method must be approved lookup values - call list_lookups and get_lookup to see them. Kits aren't set here - add them afterward with create_keycap_kit.",
 }
 
 var updateKeycapSetTool = &mcp.Tool{

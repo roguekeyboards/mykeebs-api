@@ -21,18 +21,20 @@ func TestKeycapSetToMCPSuite(t *testing.T) {
 func (s *KeycapSetToMCPSuite) TestMapsAllFields() {
 	profile := "Cherry"
 	material := "ABS"
+	legendMethod := "Doubleshot"
 	notes := "grail set"
 	imagePath := repository.KeycapKitImageKey("keycap-sets/u-1/ks-1/kits/kit-1/image/up1")
 	vendor := "Amazon"
 
 	out := KeycapSet{}.ToMCP(repository.KeycapSet{
-		ID:         "ks-1",
-		Brand:      "GMK",
-		Name:       "Olivia",
-		Profile:    &profile,
-		Material:   &material,
-		Notes:      &notes,
-		Visibility: repository.VisibilityPublic,
+		ID:           "ks-1",
+		Brand:        "GMK",
+		Name:         "Olivia",
+		Profile:      &profile,
+		Material:     &material,
+		LegendMethod: &legendMethod,
+		Notes:        &notes,
+		Visibility:   repository.VisibilityPublic,
 		Kits: map[string]repository.KeycapKit{
 			"kit-1": {
 				KitID:     "kit-1",
@@ -48,6 +50,8 @@ func (s *KeycapSetToMCPSuite) TestMapsAllFields() {
 	s.Equal("GMK", out.Brand)
 	s.Require().NotNil(out.Profile)
 	s.Equal("Cherry", *out.Profile)
+	s.Require().NotNil(out.LegendMethod)
+	s.Equal("Doubleshot", *out.LegendMethod)
 	s.Require().NotNil(out.Visibility)
 	s.Equal("public", *out.Visibility)
 	s.Require().Len(out.Kits, 2)
@@ -363,21 +367,25 @@ func (s *KeycapSetToMCPSuite) TestKeycapKitToMCP_Owner_IncludesPrice() {
 func (s *KeycapSetToMCPSuite) TestKeycapSetFromMCP_MapsAllFields() {
 	profile := "Cherry"
 	material := "ABS"
+	legendMethod := "Doubleshot"
 	notes := "grail set"
 
 	out := KeycapSet{}.FromMCP(schema.KeycapSetInput{
-		Brand:      "GMK",
-		Name:       "Olivia",
-		Profile:    &profile,
-		Material:   &material,
-		Notes:      &notes,
-		Visibility: "public",
+		Brand:        "GMK",
+		Name:         "Olivia",
+		Profile:      &profile,
+		Material:     &material,
+		LegendMethod: &legendMethod,
+		Notes:        &notes,
+		Visibility:   "public",
 	})
 
 	s.Equal("GMK", out.Brand)
 	s.Equal("Olivia", out.Name)
 	s.Require().NotNil(out.Profile)
 	s.Equal("Cherry", *out.Profile)
+	s.Require().NotNil(out.LegendMethod)
+	s.Equal("Doubleshot", *out.LegendMethod)
 	s.Equal(repository.VisibilityPublic, out.Visibility)
 	s.Empty(out.ID, "ID is the caller's responsibility, not this mapping's")
 	s.Nil(out.Kits, "a set write never carries kits")

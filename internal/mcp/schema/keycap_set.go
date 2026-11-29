@@ -50,6 +50,7 @@ type KeycapSet struct {
 	Name         string      `json:"name" jsonschema:"the keycap set's name"`
 	Profile      *string     `json:"profile,omitempty" jsonschema:"the keycap set's profile, e.g. Cherry or OEM"`
 	Material     *string     `json:"material,omitempty" jsonschema:"what the keycaps are made of"`
+	LegendMethod *string     `json:"legend_method,omitempty" jsonschema:"how the legends are applied, e.g. Doubleshot or Dye-Sublimation"`
 	Notes        *string     `json:"notes,omitempty" jsonschema:"free-form notes"`
 	Visibility   *string     `json:"visibility,omitempty" jsonschema:"who can read this keycap set; one of \"public\", \"authenticated\", \"private\"; only ever present for the set's owner"`
 	Kits         []KeycapKit `json:"kits,omitempty" jsonschema:"the kits purchased as part of this set"`
@@ -102,12 +103,13 @@ type KeycapKitPurchaseInput struct {
 // managed one at a time via their own tools, never resent as part of a set
 // edit.
 type KeycapSetInput struct {
-	Brand      string  `json:"brand" jsonschema:"the keycap set's brand/designer, not where it was bought - see purchase.vendor on each kit for that"`
-	Name       string  `json:"name" jsonschema:"the keycap set's name"`
-	Profile    *string `json:"profile,omitempty" jsonschema:"the keycap set's profile; must be an approved keycap_profile lookup value"`
-	Material   *string `json:"material,omitempty" jsonschema:"what the keycaps are made of; must be an approved keycap_material lookup value"`
-	Notes      *string `json:"notes,omitempty" jsonschema:"free-form notes"`
-	Visibility string  `json:"visibility" jsonschema:"who can read this keycap set; one of \"public\", \"authenticated\", \"private\""`
+	Brand        string  `json:"brand" jsonschema:"the keycap set's brand/designer, not where it was bought - see purchase.vendor on each kit for that"`
+	Name         string  `json:"name" jsonschema:"the keycap set's name"`
+	Profile      *string `json:"profile,omitempty" jsonschema:"the keycap set's profile; must be an approved keycap_profile lookup value"`
+	Material     *string `json:"material,omitempty" jsonschema:"what the keycaps are made of; must be an approved keycap_material lookup value"`
+	LegendMethod *string `json:"legend_method,omitempty" jsonschema:"how the legends are applied; must be an approved keycap_legend_method lookup value"`
+	Notes        *string `json:"notes,omitempty" jsonschema:"free-form notes"`
+	Visibility   string  `json:"visibility" jsonschema:"who can read this keycap set; one of \"public\", \"authenticated\", \"private\""`
 }
 
 // CreateKeycapSetInput is the create_keycap_set tool input.

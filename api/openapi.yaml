@@ -3132,6 +3132,9 @@ components:
         material:
           type: string
           description: Open vocabulary — validated against the "keycap_material" lookup at request time.
+        legend_method:
+          type: string
+          description: Open vocabulary — validated against the "keycap_legend_method" lookup at request time.
         notes:
           type: string
         visibility:
@@ -3150,6 +3153,8 @@ components:
         profile:
           type: string
         material:
+          type: string
+        legend_method:
           type: string
         notes:
           type: string

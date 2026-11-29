@@ -29,6 +29,7 @@ const (
 	CategorySwitchSpringMaterial        Category = "switch_spring_material"
 	CategoryKeycapProfile               Category = "keycap_profile"
 	CategoryKeycapMaterial              Category = "keycap_material"
+	CategoryKeycapLegendMethod          Category = "keycap_legend_method"
 	CategoryDeskmatMaterial             Category = "deskmat_material"
 	CategoryVendor                      Category = "vendor"
 	CategoryOrderStatus                 Category = "order_status"
