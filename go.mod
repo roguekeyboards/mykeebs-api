@@ -12,13 +12,13 @@ require (
 	github.com/aws/aws-sdk-go-v2/feature/cloudfront/sign v1.12.14
 	github.com/aws/aws-sdk-go-v2/feature/dynamodb/attributevalue v1.21.25
 	github.com/aws/aws-sdk-go-v2/feature/dynamodb/expression v1.10.13
-	github.com/aws/aws-sdk-go-v2/service/cloudformation v1.86.2
+	github.com/aws/aws-sdk-go-v2/service/cloudformation v1.87.0
 	github.com/aws/aws-sdk-go-v2/service/cloudfront v1.78.2
 	github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs v1.92.4
 	github.com/aws/aws-sdk-go-v2/service/dynamodb v1.74.3
 	github.com/aws/aws-sdk-go-v2/service/lambda v1.118.2
 	github.com/aws/aws-sdk-go-v2/service/rekognition v1.62.8
-	github.com/aws/aws-sdk-go-v2/service/s3 v1.116.2
+	github.com/aws/aws-sdk-go-v2/service/s3 v1.117.0
 	github.com/aws/aws-sdk-go-v2/service/sns v1.48.2
 	github.com/aws/aws-sdk-go-v2/service/sqs v1.53.2
 	github.com/aws/aws-sdk-go-v2/service/ssm v1.84.2
