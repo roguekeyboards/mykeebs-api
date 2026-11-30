@@ -9,6 +9,11 @@ version = 0.1
 [default.global.parameters]
 region = "us-east-2"
 
+# The legacy builder keeps every build step as an untagged image, about 1 GB
+# per build; BuildKit keeps them in a build cache that prune can cap.
+[default.build.parameters]
+use_buildkit = true
+
 [dev-jay.deploy.parameters]
 stack_name = "mykeebs-api-dev-jay"
 s3_bucket = "mykeebs-sam-artifacts-992234857260"
@@ -66,6 +71,9 @@ parameter_overrides = """\
 # image_repositories and parameter_overrides are deliberately NOT set here -
 # all are supplied per-run on the command line (--stack-name mykeebs-api-pr-<N>,
 # computed by .github/actions/mykeebs-api-pr-stack).
+[ci.build.parameters]
+use_buildkit = true
+
 [ci.deploy.parameters]
 s3_bucket = "mykeebs-sam-artifacts-475976462467"
 region = "us-east-2"

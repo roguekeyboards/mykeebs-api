@@ -1,1 +1,7 @@
 **/node_modules
+# .git stays in: functions/api/Dockerfile runs git describe for the version.
+.aws-sam/
+bin/
+ts-client/
+.floci-certs/
+.env*
