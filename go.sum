@@ -34,8 +34,8 @@ github.com/aws/aws-sdk-go-v2/internal/endpoints/v2 v2.8.14 h1:JxqxML276jtkfjQxKg
 github.com/aws/aws-sdk-go-v2/internal/endpoints/v2 v2.8.14/go.mod h1:w22QsiUhclV6A0d6unKN6TpwWFWTRBMa1Rt/B3gs7b8=
 github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.14 h1:yp9x98m1JqB3V/pQkfa+0uzyu9CUIfqNm5IVlFqXaZE=
 github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.14/go.mod h1:OWqBN2lc37Pd1XDcBtl2l+vfgKrnfVM2vStOSCCI608=
-github.com/aws/aws-sdk-go-v2/service/cloudformation v1.86.2 h1:Z8u6eXTEc9NNV0xPikp8BVwQgNlz45vDVQVf49I7Kjc=
-github.com/aws/aws-sdk-go-v2/service/cloudformation v1.86.2/go.mod h1:hTbn+IS677x+hj1VUv7tT3qyWDorcBb0ZTw0G8OpKVc=
+github.com/aws/aws-sdk-go-v2/service/cloudformation v1.87.0 h1:BkQeqLj6ClnqRAM/ufrwGcXrRW3mNiHuw30ehCxznbg=
+github.com/aws/aws-sdk-go-v2/service/cloudformation v1.87.0/go.mod h1:hTbn+IS677x+hj1VUv7tT3qyWDorcBb0ZTw0G8OpKVc=
 github.com/aws/aws-sdk-go-v2/service/cloudfront v1.78.2 h1:mgEU1mggYFOITEv8RsbpSyQzVmdl7uE+DrVhfz5nQYU=
 github.com/aws/aws-sdk-go-v2/service/cloudfront v1.78.2/go.mod h1:gPVvGDJnwfn9O/gdxiCwne5y+d35syPHGsYdvwsNwGE=
 github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs v1.92.4 h1:8nd0CNeZIyU1OwjELV2TwWx8SFASU6BYnA5aVqq4BZo=
@@ -58,8 +58,8 @@ github.com/aws/aws-sdk-go-v2/service/lambda v1.118.2 h1:CYDIykgGQuGilO8kBUaRWl95
 github.com/aws/aws-sdk-go-v2/service/lambda v1.118.2/go.mod h1:fIIFjKMFQ58p7lVFIHBpZxZsxgnEg6byeO5FDJvu4Ak=
 github.com/aws/aws-sdk-go-v2/service/rekognition v1.62.8 h1:0utfTBD9i66TN6g0n6r4E2r9TBcwkM/Ui5geC+mRd4o=
 github.com/aws/aws-sdk-go-v2/service/rekognition v1.62.8/go.mod h1:QNRMXf+ovLg4JCJahUtQPfvU08PUDiXWWFixIR0zarY=
-github.com/aws/aws-sdk-go-v2/service/s3 v1.116.2 h1:ueJDp7iBzU4PPo+kRHdkgAXWQ0MNELoebDHSnPinVWg=
-github.com/aws/aws-sdk-go-v2/service/s3 v1.116.2/go.mod h1:AJxrBhiUkirKaX6X4SwyQQYcYy66zrcpAKrhvevekWY=
+github.com/aws/aws-sdk-go-v2/service/s3 v1.117.0 h1:NFkhhMGBWcXIG/WbJh9rH/aEf0fr6F4ZvG3kfKQiQ5I=
+github.com/aws/aws-sdk-go-v2/service/s3 v1.117.0/go.mod h1:AJxrBhiUkirKaX6X4SwyQQYcYy66zrcpAKrhvevekWY=
 github.com/aws/aws-sdk-go-v2/service/signin v1.14.2 h1:jY6/9VqXDU4CBpd4RkG12VvbOWKEP3jNo5wZnz1rFSE=
 github.com/aws/aws-sdk-go-v2/service/signin v1.14.2/go.mod h1:InhTMDzNCNRSILLyYU2jepaIzKRK/Oj0QaKwJeCVWcA=
 github.com/aws/aws-sdk-go-v2/service/sns v1.48.2 h1:yF/5ANAPi91FamqNYkxZSG79WX0GIAPxiq/4/Uwisqk=
