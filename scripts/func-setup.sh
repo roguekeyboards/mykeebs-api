@@ -147,6 +147,8 @@ sam deploy \
     "ImagesBaseUrl=https://images.$ENDPOINT_HOST" \
     "ApiReservedConcurrency=50"
 
+scripts/docker-cleanup.sh
+
 out() {
   aws cloudformation describe-stacks --stack-name "$STACK" \
     --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text

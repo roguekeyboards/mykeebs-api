@@ -8,3 +8,4 @@ source "$(dirname "$0")/samconfig-env.sh"
 # parameter_overrides wholesale rather than merging.
 sam build
 sam deploy --config-env "$MYKEEBS_ENV"
+"$(dirname "$0")/docker-cleanup.sh"
