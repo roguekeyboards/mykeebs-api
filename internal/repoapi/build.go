@@ -352,6 +352,7 @@ func (b Build) switchEntriesResolvedToAPI(
 					Manufacturer: sw.Manufacturer,
 					Name:         sw.Name,
 					Type:         sw.Type,
+					Modded:       !sw.Mods.IsZero(),
 				},
 			}
 

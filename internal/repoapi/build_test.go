@@ -147,6 +147,7 @@ func (s *BuildToAPISuite) TestFullRoundTrip_PreservesEveryField() {
 	s.Require().Len(*out.Switches, 1)
 	s.Equal("sw1", (*out.Switches)[0].Switch.Id)
 	s.Equal("Oil King", (*out.Switches)[0].Switch.Name)
+	s.False((*out.Switches)[0].Switch.Modded)
 	s.Equal(70, (*out.Switches)[0].Count)
 	s.Require().NotNil(out.KeycapSets)
 	s.Require().Len(*out.KeycapSets, 1)
@@ -516,6 +517,28 @@ func (s *BuildToAPISuite) TestSwitchWithImage_SignsURL() {
 	s.Require().NotNil((*out.Switches)[0].Switch)
 	s.Require().NotNil((*out.Switches)[0].Switch.ImageUrl)
 	s.Equal("https://example.com/sw1.png", *(*out.Switches)[0].Switch.ImageUrl)
+}
+
+func (s *BuildToAPISuite) TestModdedSwitch_IsModded() {
+	b := fullRepoBuild()
+
+	d := newBuildToAPIDeps(s.T())
+	d.keyboardRepo.EXPECT().Get(mock.Anything, "alice", "kb1").
+		Return(&repository.Keyboard{UserID: "alice", ID: "kb1", Brand: "Keychron", Name: "Q1"}, nil)
+	d.switchRepo.EXPECT().Get(mock.Anything, "alice", "sw1").
+		Return(&repository.Switch{
+			UserID: "alice", ID: "sw1", Brand: "Gateron", Name: "Oil King", Type: "Linear",
+			Mods: repository.SwitchMods{Stem: repository.SwitchStemMod{Lube: new("Krytox 205g0")}},
+		}, nil)
+	d.keycapSetRepo.EXPECT().Get(mock.Anything, "alice", "ks1").
+		Return(&repository.KeycapSet{UserID: "alice", ID: "ks1", Brand: "GMK", Name: "Olivia", Kits: map[string]repository.KeycapKit{"kit1": {KitID: "kit1", Name: "Base"}}}, nil)
+
+	out, err := d.call(context.Background(), b)
+	s.Require().NoError(err)
+
+	s.Require().NotNil(out.Switches)
+	s.Require().Len(*out.Switches, 1)
+	s.True((*out.Switches)[0].Switch.Modded)
 }
 
 func (s *BuildToAPISuite) TestSwitchWithoutImage_OmitsImageUrl() {

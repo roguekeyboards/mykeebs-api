@@ -355,9 +355,10 @@ var _ = Describe("Getting a build", func() {
 				var got struct {
 					Switches []struct {
 						Switch *struct {
-							ID    string `json:"id"`
-							Brand string `json:"brand"`
-							Name  string `json:"name"`
+							ID     string `json:"id"`
+							Brand  string `json:"brand"`
+							Name   string `json:"name"`
+							Modded *bool  `json:"modded"`
 						} `json:"switch"`
 						Count int `json:"count"`
 					} `json:"switches"`
@@ -368,7 +369,50 @@ var _ = Describe("Getting a build", func() {
 				Expect(got.Switches[0].Switch.ID).To(Equal(switchID))
 				Expect(got.Switches[0].Switch.Brand).To(Equal("Gateron"))
 				Expect(got.Switches[0].Switch.Name).To(Equal("Yellow"))
+				Expect(got.Switches[0].Switch.Modded).To(HaveValue(BeFalse()))
 				Expect(got.Switches[0].Count).To(Equal(1))
+			})
+		})
+	})
+
+	Context("given a build referencing a modded switch", func() {
+		var (
+			buildID  string
+			switchID string
+		)
+
+		BeforeEach(func(ctx SpecContext) {
+			switchID = "build-fixture-modded-switch-" + uuid.NewString()
+			buildID = "private-build-" + uuid.NewString()
+			Expect(db.SeedModdedSwitch(ctx, ownerID, switchID, "private")).To(Succeed())
+			Expect(db.SeedBuildWithSwitchAndKeyboard(ctx, ownerID, buildID, keyboardID, switchID, "private")).To(Succeed())
+		})
+
+		AfterEach(func(ctx SpecContext) {
+			Expect(db.DeleteBuildWithSwitchAndKeyboard(ctx, ownerID, buildID, keyboardID, switchID)).To(Succeed())
+			Expect(db.DeleteSwitch(ctx, ownerID, switchID)).To(Succeed())
+		})
+
+		When("getting the build", func() {
+			BeforeEach(func(ctx SpecContext) {
+				var err error
+				resp, err = client.Get(ctx, ownerID, buildID, ownerToken)
+				Expect(err).NotTo(HaveOccurred())
+			})
+
+			It("marks the switch as modded", func() {
+				Expect(resp.StatusCode).To(Equal(http.StatusOK))
+
+				var got struct {
+					Switches []struct {
+						Switch struct {
+							Modded bool `json:"modded"`
+						} `json:"switch"`
+					} `json:"switches"`
+				}
+				Expect(json.NewDecoder(resp.Body).Decode(&got)).To(Succeed())
+				Expect(got.Switches).To(HaveLen(1))
+				Expect(got.Switches[0].Switch.Modded).To(BeTrue())
 			})
 		})
 	})

@@ -88,7 +88,7 @@ func Split(
 
 func validate(ctx context.Context, purchases repository.BulkPurchases, req Request) []FieldError {
 	var errs []FieldError
-	if req.Mods == (repository.SwitchMods{}) {
+	if req.Mods.IsZero() {
 		errs = append(errs, FieldError{Field: "mods", Reason: "must set at least one mod"})
 	}
 	for _, fe := range lookup.ValidateSwitchMods(ctx, req.Mods) {
