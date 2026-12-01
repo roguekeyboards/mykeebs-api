@@ -16,7 +16,19 @@ import (
 // version mismatch.
 func SeedSwitch(ctx context.Context, ownerID, id, visibility string) error {
 	table := NewDynamoTable(ctx, support.SwitchTableName())
-	return table.PutItem(ctx, map[string]any{
+	return table.PutItem(ctx, plainSwitch(ownerID, id, visibility))
+}
+
+// SeedModdedSwitch is [SeedSwitch] with a lubed stem.
+func SeedModdedSwitch(ctx context.Context, ownerID, id, visibility string) error {
+	item := plainSwitch(ownerID, id, visibility)
+	item["mods"] = map[string]any{"stem": map[string]any{"lube": "Krytox 205g0"}}
+	table := NewDynamoTable(ctx, support.SwitchTableName())
+	return table.PutItem(ctx, item)
+}
+
+func plainSwitch(ownerID, id, visibility string) map[string]any {
+	return map[string]any{
 		"user_id":    ownerID,
 		"id":         id,
 		"brand":      "Gateron",
@@ -29,7 +41,7 @@ func SeedSwitch(ctx context.Context, ownerID, id, visibility string) error {
 			"price":        0.35,
 			"order_status": "Delivered",
 		}},
-	})
+	}
 }
 
 // SeedSwitchWithImage is [SeedSwitch] plus an ImagePath with no S3 object

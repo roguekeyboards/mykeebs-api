@@ -37,6 +37,11 @@ type SwitchMods struct {
 	Spring SwitchSpringMod `dynamodbav:"spring" json:"spring"`
 }
 
+// IsZero reports whether m records no mods.
+func (m SwitchMods) IsZero() bool {
+	return m == SwitchMods{}
+}
+
 // SwitchFilm is the film added between a switch's housings. Thickness is
 // in mm.
 type SwitchFilm struct {

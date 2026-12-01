@@ -116,7 +116,7 @@ func (s Switch) springToMCP(sp repository.SwitchSpring) *schema.SwitchSpring {
 }
 
 func (s Switch) modsToMCP(m repository.SwitchMods) *schema.SwitchMods {
-	if m == (repository.SwitchMods{}) {
+	if m.IsZero() {
 		return nil
 	}
 

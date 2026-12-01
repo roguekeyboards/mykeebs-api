@@ -3494,7 +3494,7 @@ components:
     BuildSwitchRef:
       type: object
       description: A build's denormalized Switch reference.
-      required: [id, brand, name, type]
+      required: [id, brand, name, type, modded]
       properties:
         id:
           type: string
@@ -3506,6 +3506,9 @@ components:
           type: string
         type:
           type: string
+        modded:
+          type: boolean
+          description: Whether the switch has any mods recorded (see Switch.mods).
         image_url:
           type: string
           format: uri

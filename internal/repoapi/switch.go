@@ -171,7 +171,7 @@ func (s Switch) springToRepo(sp *api.SwitchSpring) repository.SwitchSpring {
 }
 
 func (s Switch) modsToAPI(m repository.SwitchMods) *api.SwitchMods {
-	if m == (repository.SwitchMods{}) {
+	if m.IsZero() {
 		return nil
 	}
 
