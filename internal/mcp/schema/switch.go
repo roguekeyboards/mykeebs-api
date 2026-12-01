@@ -211,6 +211,24 @@ type SwitchPurchaseInput struct {
 	Quantity              *int     `json:"quantity,omitempty" jsonschema:"how many were bought"`
 }
 
+// SplitSwitchInput is the split_switch tool's input.
+type SplitSwitchInput struct {
+	SwitchID  string                `json:"switch_id" jsonschema:"the id of the switch to split modded switches off"`
+	Purchases []SwitchSplitPurchase `json:"purchases" jsonschema:"the Delivered purchases to take switches from, each at most once"`
+	Mods      SwitchMods            `json:"mods" jsonschema:"the new switch's full mods, replacing any the original has; at least one must be set"`
+}
+
+// SwitchSplitPurchase takes count switches from one purchase.
+type SwitchSplitPurchase struct {
+	Purchase int `json:"purchase" jsonschema:"the index of a Delivered purchase in the switch's purchases"`
+	Count    int `json:"count" jsonschema:"how many to take, at least 1 and at most the purchase's quantity"`
+}
+
+// SplitSwitchOutput is the split_switch tool result.
+type SplitSwitchOutput struct {
+	Switch Switch `json:"switch" jsonschema:"the new switch"`
+}
+
 // SetSwitchImageInput is the set_switch_image tool's input. It doesn't
 // carry the image bytes themselves - see UploadURL on the output.
 type SetSwitchImageInput struct {

@@ -200,6 +200,98 @@ func (r *SwitchRepository) Update(ctx context.Context, sw repository.Switch) (*r
 	return &updated, nil
 }
 
+// Split implements repository.SwitchRepository. It puts copied and
+// updates only the split purchases of switch id in one transaction, the
+// update conditioned on the purchase count and each split purchase's
+// quantity still being as read. Taking every purchase removes the
+// attribute rather than leaving an empty list.
+func (r *SwitchRepository) Split(ctx context.Context, id string, copied repository.Switch, changes repository.SplitChanges) error {
+	ownerID, ok := apictx.UserID(ctx)
+	if !ok {
+		return fmt.Errorf("splitting switch %q: %w", id, repository.ErrNoUserID)
+	}
+	copied.UserID = ownerID
+
+	item, err := attributevalue.MarshalMap(copied)
+	if err != nil {
+		return fmt.Errorf("marshalling switch %q split from %q: %w", copied.ID, id, err)
+	}
+
+	cond := expression.AttributeExists(expression.Name("id")).
+		And(expression.Name("purchases").Size().Equal(expression.Value(changes.Count)))
+	var update expression.UpdateBuilder
+	removed := 0
+	for _, p := range changes.Purchases {
+		name := fmt.Sprintf("purchases[%d]", p.Index)
+		cond = cond.And(expression.Name(name + ".quantity").Equal(expression.Value(p.Quantity)))
+		if p.Rest == nil {
+			update = update.Remove(expression.Name(name))
+			removed++
+			continue
+		}
+		update = update.Set(expression.Name(name), expression.Value(*p.Rest))
+	}
+	if removed == changes.Count {
+		update = expression.Remove(expression.Name("purchases"))
+	}
+
+	expr, err := expression.NewBuilder().WithUpdate(update).WithCondition(cond).Build()
+	if err != nil {
+		return fmt.Errorf("building split expression for switch %q: %w", id, err)
+	}
+
+	_, err = r.client.TransactWriteItems(ctx, &dynamodb.TransactWriteItemsInput{
+		TransactItems: []types.TransactWriteItem{
+			{Put: &types.Put{
+				TableName:           &r.tableName,
+				Item:                item,
+				ConditionExpression: aws.String("attribute_not_exists(id)"),
+			}},
+			{Update: &types.Update{
+				TableName:                 &r.tableName,
+				Key:                       switchKey(ownerID, id),
+				UpdateExpression:          expr.Update(),
+				ConditionExpression:       expr.Condition(),
+				ExpressionAttributeNames:  expr.Names(),
+				ExpressionAttributeValues: expr.Values(),
+			}},
+		},
+	})
+	if err != nil {
+		if sentinel := mapSplitConflict(err); sentinel != nil {
+			return sentinel
+		}
+		return fmt.Errorf("splitting switch %q into %q for owner %q: %w", id, copied.ID, ownerID, err)
+	}
+
+	return nil
+}
+
+// mapSplitConflict maps a Split TransactWriteItems cancellation to a
+// sentinel. Items are [copyPut, originalUpdate]. Returns nil if err isn't
+// a transaction cancellation.
+func mapSplitConflict(err error) error {
+	txErr, ok := errors.AsType[*types.TransactionCanceledException](err)
+	if !ok {
+		return nil
+	}
+
+	failed := func(i int) bool {
+		return i < len(txErr.CancellationReasons) &&
+			txErr.CancellationReasons[i].Code != nil &&
+			*txErr.CancellationReasons[i].Code == "ConditionalCheckFailed"
+	}
+
+	switch {
+	case failed(0):
+		return repository.ErrAlreadyExists
+	case failed(1), hasCancellationReason(err, "TransactionConflict"):
+		return repository.ErrMutationConflict
+	default:
+		return nil
+	}
+}
+
 // Delete implements repository.SwitchRepository. Idempotent: a nonexistent
 // id is not an error.
 func (r *SwitchRepository) Delete(ctx context.Context, id string) error {

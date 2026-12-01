@@ -68,6 +68,39 @@ func switchWithImage(ownerID, id, visibility string) map[string]any {
 	}
 }
 
+// SeedDeliveredSwitch PutItems a switch with one Delivered purchase of 70
+// for 45.00, for split specs.
+func SeedDeliveredSwitch(ctx context.Context, ownerID, id string) error {
+	return NewDynamoTable(ctx, support.SwitchTableName()).PutItem(ctx, deliveredSwitch(ownerID, id))
+}
+
+// SeedDeliveredSwitchWithApprovedImage is [SeedDeliveredSwitch] plus an
+// approved image at the returned key, with no object behind it.
+func SeedDeliveredSwitchWithApprovedImage(ctx context.Context, ownerID, id string) (string, error) {
+	key := fmt.Sprintf("switches/%s/%s/image/up1", ownerID, id)
+	item := deliveredSwitch(ownerID, id)
+	item["image_path"] = key
+	item["image_status"] = "approved"
+	return key, NewDynamoTable(ctx, support.SwitchTableName()).PutItem(ctx, item)
+}
+
+func deliveredSwitch(ownerID, id string) map[string]any {
+	return map[string]any{
+		"user_id":    ownerID,
+		"id":         id,
+		"brand":      "Gateron",
+		"name":       "Yellow",
+		"type":       "Linear",
+		"visibility": "private",
+		"purchases": []map[string]any{{
+			"vendor":       "NovelKeys",
+			"price":        45.0,
+			"order_status": "Delivered",
+			"quantity":     70,
+		}},
+	}
+}
+
 // DeleteSwitch removes a switch seeded by SeedSwitch, or one created via the
 // API during a spec.
 func DeleteSwitch(ctx context.Context, ownerID, id string) error {

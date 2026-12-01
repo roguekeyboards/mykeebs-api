@@ -622,6 +622,54 @@ paths:
         default:
           $ref: "#/components/responses/ProblemResponse"
 
+  /v1/users/{userId}/switches/{switchId}/split:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+      - $ref: "#/components/parameters/SwitchId"
+    post:
+      tags: [switches]
+      summary: Split modded switches off into a new switch
+      operationId: splitSwitch
+      description: >
+        userId must be the caller's own subject; splitting another user's
+        switch always returns 404. Creates a copy of the switch with the
+        given mods and count switches from each listed Delivered purchase.
+        Each copied purchase keeps its vendor, dates and status, with
+        quantity count and its share of the price (price × count /
+        quantity, rounded to cents). The original's purchase keeps the
+        rest of the quantity and price, or is removed if all of it was
+        taken. An approved image is copied to the new switch. Counts
+        aren't checked against available_quantity, so the original's can
+        drop to 0 until its builds use the new switch instead.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SwitchSplitInput"
+      responses:
+        "201":
+          description: The new switch.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Switch"
+        "400":
+          $ref: "#/components/responses/ProblemResponse"
+        "404":
+          $ref: "#/components/responses/NotFoundResponse"
+        "409":
+          description: >
+            The switch's purchases changed while it was being split. Re-read
+            the switch before trying again: the split may already have
+            happened.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          $ref: "#/components/responses/ProblemResponse"
+
   /v1/users/{userId}/switches/{switchId}/image:
     parameters:
       - $ref: "#/components/parameters/UserId"
@@ -2612,6 +2660,37 @@ components:
         lube:
           type: string
           description: Open vocabulary — validated against the "switch_lube" lookup at request time.
+
+    SwitchSplitInput:
+      type: object
+      required: [purchases, mods]
+      additionalProperties: false
+      properties:
+        purchases:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/SwitchSplitPurchase"
+          description: The purchases to take switches from, each at most once.
+        mods:
+          $ref: "#/components/schemas/SwitchMods"
+          description: >
+            The new switch's full mods, replacing any the original has. At
+            least one must be set.
+
+    SwitchSplitPurchase:
+      type: object
+      required: [purchase, count]
+      additionalProperties: false
+      properties:
+        purchase:
+          type: integer
+          minimum: 0
+          description: The index of a Delivered purchase in the switch's purchases.
+        count:
+          type: integer
+          minimum: 1
+          description: How many to take, at most the purchase's quantity.
 
     BulkPurchaseInput:
       type: object

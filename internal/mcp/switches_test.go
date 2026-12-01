@@ -1018,3 +1018,81 @@ func (s *HandleSetSwitchImageSuite) TestReserveError_ReturnsFailed() {
 
 	s.Require().ErrorIs(err, errMutationFailed)
 }
+
+type HandleSplitSwitchSuite struct {
+	suite.Suite
+
+	mockPrefs    *mocks.MockPreferencesReader
+	mockSwitches *mocks.MockSwitchRepository
+	mockImages   *mocks.MockSwitchImageStore
+}
+
+func TestHandleSplitSwitchSuite(t *testing.T) {
+	suite.Run(t, new(HandleSplitSwitchSuite))
+}
+
+func (s *HandleSplitSwitchSuite) SetupTest() {
+	s.mockPrefs = mocks.NewMockPreferencesReader(s.T())
+	s.mockPrefs.EXPECT().GetPreferences(mock.Anything, callerID).
+		Return(repository.ProfilePreferences{}, nil).Maybe()
+	s.mockSwitches = mocks.NewMockSwitchRepository(s.T())
+	s.mockImages = mocks.NewMockSwitchImageStore(s.T())
+}
+
+func (s *HandleSplitSwitchSuite) split(in schema.SplitSwitchInput) (schema.SplitSwitchOutput, error) {
+	_, out, err := handleSplitSwitch(s.mockSwitches, s.mockImages, s.mockPrefs)(callerContext(s.T()), nil, in)
+	return out, err
+}
+
+func splitInput(count int) schema.SplitSwitchInput {
+	return schema.SplitSwitchInput{
+		SwitchID:  "sw1",
+		Purchases: []schema.SwitchSplitPurchase{{Purchase: 0, Count: count}},
+		Mods:      schema.SwitchMods{Stem: &schema.SwitchStemMod{Lube: new("Krytox 205g0")}},
+	}
+}
+
+func (s *HandleSplitSwitchSuite) withSwitch() {
+	s.mockSwitches.EXPECT().Get(mock.Anything, callerID, "sw1").Return(&repository.Switch{
+		ID: "sw1", Brand: "Gateron", Visibility: repository.VisibilityPrivate,
+		Purchases: repository.BulkPurchases{{OrderStatus: new("Delivered"), Quantity: new(70)}},
+	}, nil)
+}
+
+func (s *HandleSplitSwitchSuite) TestSucceeds() {
+	s.withSwitch()
+	s.mockSwitches.EXPECT().Split(mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
+
+	out, err := s.split(splitInput(20))
+
+	s.Require().NoError(err)
+	s.NotEqual("sw1", out.Switch.ID)
+	s.Equal("Gateron", out.Switch.Brand)
+	s.Equal(&schema.SwitchMods{Stem: &schema.SwitchStemMod{Lube: new("Krytox 205g0")}}, out.Switch.Mods)
+	s.Equal(20, out.Switch.AvailableQuantity)
+}
+
+func (s *HandleSplitSwitchSuite) TestBrokenRule_ReturnsTheField() {
+	s.withSwitch()
+
+	_, err := s.split(splitInput(71))
+
+	s.Require().ErrorContains(err, "purchases[0].count: must be between 1 and purchase 0's quantity, 70")
+}
+
+func (s *HandleSplitSwitchSuite) TestNotFound_ReturnsNotFound() {
+	s.mockSwitches.EXPECT().Get(mock.Anything, callerID, "sw1").Return(nil, repository.ErrNotFound)
+
+	_, err := s.split(splitInput(20))
+
+	s.Require().ErrorIs(err, errSwitchNotFound)
+}
+
+func (s *HandleSplitSwitchSuite) TestPurchasesChanged_SaysToReRead() {
+	s.withSwitch()
+	s.mockSwitches.EXPECT().Split(mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(repository.ErrMutationConflict)
+
+	_, err := s.split(splitInput(20))
+
+	s.Require().ErrorContains(err, "get_switch before trying again")
+}

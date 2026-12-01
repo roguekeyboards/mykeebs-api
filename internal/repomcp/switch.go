@@ -4,6 +4,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/availability"
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
+	"github.com/roguekeyboards/mykeebs-api/internal/switchsplit"
 )
 
 // Switch maps repository.Switch to and from its MCP tool shape. It has no
@@ -137,6 +138,15 @@ func (s Switch) modsToMCP(m repository.SwitchMods) *schema.SwitchMods {
 		}
 	}
 	return out
+}
+
+// SplitFromMCP maps a split_switch tool argument to a switchsplit.Request.
+func (s Switch) SplitFromMCP(in schema.SplitSwitchInput) switchsplit.Request {
+	entries := make([]switchsplit.Entry, len(in.Purchases))
+	for i, p := range in.Purchases {
+		entries[i] = switchsplit.Entry{Purchase: p.Purchase, Count: p.Count}
+	}
+	return switchsplit.Request{Entries: entries, Mods: s.modsFromMCP(&in.Mods)}
 }
 
 // FromMCP maps a create_switch/update_switch tool argument to its

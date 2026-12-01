@@ -47,6 +47,89 @@ func (_m *MockS3API) EXPECT() *MockS3API_Expecter {
 	return &MockS3API_Expecter{mock: &_m.Mock}
 }
 
+// CopyObject provides a mock function for the type MockS3API
+func (_mock *MockS3API) CopyObject(ctx context.Context, params *s3.CopyObjectInput, optFns ...func(*s3.Options)) (*s3.CopyObjectOutput, error) {
+	var tmpRet mock.Arguments
+	if len(optFns) > 0 {
+		tmpRet = _mock.Called(ctx, params, optFns)
+	} else {
+		tmpRet = _mock.Called(ctx, params)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for CopyObject")
+	}
+
+	var r0 *s3.CopyObjectOutput
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *s3.CopyObjectInput, ...func(*s3.Options)) (*s3.CopyObjectOutput, error)); ok {
+		return returnFunc(ctx, params, optFns...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *s3.CopyObjectInput, ...func(*s3.Options)) *s3.CopyObjectOutput); ok {
+		r0 = returnFunc(ctx, params, optFns...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*s3.CopyObjectOutput)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *s3.CopyObjectInput, ...func(*s3.Options)) error); ok {
+		r1 = returnFunc(ctx, params, optFns...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockS3API_CopyObject_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CopyObject'
+type MockS3API_CopyObject_Call struct {
+	*mock.Call
+}
+
+// CopyObject is a helper method to define mock.On call
+//   - ctx context.Context
+//   - params *s3.CopyObjectInput
+//   - optFns ...func(*s3.Options)
+func (_e *MockS3API_Expecter) CopyObject(ctx any, params any, optFns ...any) *MockS3API_CopyObject_Call {
+	return &MockS3API_CopyObject_Call{Call: _e.mock.On("CopyObject",
+		append([]any{ctx, params}, optFns...)...)}
+}
+
+func (_c *MockS3API_CopyObject_Call) Run(run func(ctx context.Context, params *s3.CopyObjectInput, optFns ...func(*s3.Options))) *MockS3API_CopyObject_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *s3.CopyObjectInput
+		if args[1] != nil {
+			arg1 = args[1].(*s3.CopyObjectInput)
+		}
+		var arg2 []func(*s3.Options)
+		var variadicArgs []func(*s3.Options)
+		if len(args) > 2 {
+			variadicArgs = args[2].([]func(*s3.Options))
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockS3API_CopyObject_Call) Return(copyObjectOutput *s3.CopyObjectOutput, err error) *MockS3API_CopyObject_Call {
+	_c.Call.Return(copyObjectOutput, err)
+	return _c
+}
+
+func (_c *MockS3API_CopyObject_Call) RunAndReturn(run func(ctx context.Context, params *s3.CopyObjectInput, optFns ...func(*s3.Options)) (*s3.CopyObjectOutput, error)) *MockS3API_CopyObject_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // DeleteObject provides a mock function for the type MockS3API
 func (_mock *MockS3API) DeleteObject(ctx context.Context, params *s3.DeleteObjectInput, optFns ...func(*s3.Options)) (*s3.DeleteObjectOutput, error) {
 	var tmpRet mock.Arguments

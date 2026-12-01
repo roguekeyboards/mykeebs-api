@@ -24,7 +24,8 @@ var ErrUsernameTaken = errors.New("username taken")
 // ErrMutationConflict is returned when a repository method that writes a
 // transaction (BuildRepository's and ProfileRepository's create, update and
 // delete) loses a bounded number of retries in a row - concurrent writers
-// keep winning the race. Handlers check for it via
+// keep winning the race - or when SwitchRepository.Split finds the switch
+// changed since it was read. Handlers check for it via
 // errors.Is to return 409 instead of a generic 500: the client's fix is to
 // retry the whole request, not to change anything about it.
 var ErrMutationConflict = errors.New("mutation conflict: too many concurrent writers")

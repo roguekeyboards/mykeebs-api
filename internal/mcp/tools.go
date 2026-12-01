@@ -45,6 +45,7 @@ func registerTools(
 	addTool(s, getSwitchTool, handleGetSwitch(switchRepo, buildRepo, profileRepo))
 	addTool(s, createSwitchTool, handleCreateSwitch(switchRepo, profileRepo))
 	addTool(s, updateSwitchTool, handleUpdateSwitch(switchRepo, buildRepo, profileRepo))
+	addTool(s, splitSwitchTool, handleSplitSwitch(switchRepo, switchImageStore, profileRepo))
 	addTool(s, deleteSwitchTool, handleDeleteSwitch(switchRepo, buildRepo, buildImageStore, switchImageStore))
 	addTool(s, setSwitchImageTool, handleSetSwitchImage(switchRepo, switchImageStore, uploads))
 	addTool(s, deleteSwitchImageTool, handleDeleteSwitchImage(switchRepo, switchImageStore))

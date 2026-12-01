@@ -222,7 +222,8 @@ func (c *RejectCmd) Run(ctx context.Context, st *stack) error {
 	if err != nil {
 		return err
 	}
-	already, gone, err := st.overrides().Reject(ctx, key, c.Reason)
+	overrides := st.overrides()
+	already, gone, err := overrides.Reject(ctx, key, c.Reason)
 	if err != nil {
 		return err
 	}
@@ -234,7 +235,12 @@ func (c *RejectCmd) Run(ctx context.Context, st *stack) error {
 	default:
 		fmt.Printf("Rejected %s (%s). Links already handed out stop working within seconds, except in a browser that has already loaded the image.\n", key, c.Reason)
 	}
-	return nil
+
+	copies, err := overrides.RejectCopies(ctx, key, c.Reason)
+	for _, k := range copies {
+		fmt.Printf("Also rejected %s, a copy made by splitting the switch.\n", k)
+	}
+	return err
 }
 
 // keyArg returns the object key an argument names: the key itself, or an

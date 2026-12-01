@@ -865,6 +865,8 @@ Resources:
       # extra actions we don't need). Presigned upload URLs inherit this
       # role's permissions, hence PutObject; downloads go through
       # ImagesDistribution instead. Delete is for the DELETE-image endpoints.
+      # GetObject is CopyObject's read of the source, when a switch split
+      # copies the switch's image.
       # ListBucket and BatchWriteItem are for an account delete
       # (internal/accountdelete), which removes a user's images by key prefix
       # and their items by partition.
@@ -873,6 +875,7 @@ Resources:
           Statement:
             - Effect: Allow
               Action:
+                - s3:GetObject
                 - s3:PutObject
                 - s3:DeleteObject
               Resource: !Sub "${ImagesBucket.Arn}/*"

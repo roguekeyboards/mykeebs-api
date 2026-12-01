@@ -1623,3 +1623,99 @@ func (s *SetSwitchImageSuite) TestSetSwitchImage_ReserveError_Returns500() {
 
 	s.Equal(http.StatusInternalServerError, rec.Code)
 }
+
+type SplitSwitchSuite struct {
+	suite.Suite
+
+	mockSwitchRepo *mocks.MockSwitchRepository
+	mockImages     *mocks.MockSwitchImageStore
+	handler        http.HandlerFunc
+}
+
+func TestSplitSwitchSuite(t *testing.T) {
+	suite.Run(t, new(SplitSwitchSuite))
+}
+
+func (s *SplitSwitchSuite) SetupTest() {
+	s.mockSwitchRepo = mocks.NewMockSwitchRepository(s.T())
+	s.mockImages = mocks.NewMockSwitchImageStore(s.T())
+	s.handler = SplitSwitch(s.mockSwitchRepo, s.mockImages, repoapi.Switch{Images: s.mockImages})
+}
+
+const splitBody = `{"purchases":[{"purchase":0,"count":20}],"mods":{"stem":{"lube":"Krytox 205g0"}}}`
+
+func (s *SplitSwitchSuite) newRequest(ctx context.Context, body string) *http.Request {
+	ctx = ownerprefs.WithPreferences(ctx, repository.ProfilePreferences{})
+	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/users/alice/switches/sw1/split", strings.NewReader(body))
+	req.SetPathValue("userId", "alice")
+	req.SetPathValue("switchId", "sw1")
+	return req
+}
+
+func (s *SplitSwitchSuite) ownerCtx() context.Context {
+	return apictx.WithUserID(s.T().Context(), "alice")
+}
+
+func (s *SplitSwitchSuite) withSwitch() {
+	s.mockSwitchRepo.EXPECT().Get(mock.Anything, "alice", "sw1").Return(&repository.Switch{
+		ID: "sw1", Brand: "Gateron", Name: "Yellow", Type: "Linear", Visibility: repository.VisibilityPrivate,
+		Purchases: repository.BulkPurchases{{OrderStatus: new("Delivered"), Quantity: new(70), Price: new(45.0)}},
+	}, nil)
+}
+
+func (s *SplitSwitchSuite) TestSplitSwitch_ReturnsTheNewSwitch() {
+	s.withSwitch()
+	s.mockSwitchRepo.EXPECT().Split(mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
+
+	rec := httptest.NewRecorder()
+	s.handler(rec, s.newRequest(s.ownerCtx(), splitBody))
+
+	s.Equal(http.StatusCreated, rec.Code)
+	var got api.Switch
+	s.Require().NoError(json.Unmarshal(rec.Body.Bytes(), &got))
+	s.NotEqual("sw1", got.Id)
+	s.Equal(&api.SwitchMods{Stem: &api.SwitchStemMod{Lube: new("Krytox 205g0")}}, got.Mods)
+	s.Require().NotNil(got.Purchases)
+	s.Equal(new(20), (*got.Purchases)[0].Quantity)
+	s.Equal(20, got.AvailableQuantity)
+}
+
+func (s *SplitSwitchSuite) TestSplitSwitch_NotOwner_Returns404() {
+	rec := httptest.NewRecorder()
+	s.handler(rec, s.newRequest(apictx.WithUserID(s.T().Context(), "bob"), splitBody))
+
+	s.Equal(http.StatusNotFound, rec.Code)
+}
+
+func (s *SplitSwitchSuite) TestSplitSwitch_Missing_Returns404() {
+	s.mockSwitchRepo.EXPECT().Get(mock.Anything, "alice", "sw1").Return(nil, repository.ErrNotFound)
+
+	rec := httptest.NewRecorder()
+	s.handler(rec, s.newRequest(s.ownerCtx(), splitBody))
+
+	s.Equal(http.StatusNotFound, rec.Code)
+}
+
+func (s *SplitSwitchSuite) TestSplitSwitch_BrokenRule_Returns400WithTheField() {
+	s.withSwitch()
+
+	rec := httptest.NewRecorder()
+	s.handler(rec, s.newRequest(s.ownerCtx(), `{"purchases":[{"purchase":0,"count":71}],"mods":{"stem":{"lube":"Krytox 205g0"}}}`))
+
+	s.Equal(http.StatusBadRequest, rec.Code)
+	var got struct {
+		InvalidParams []problem.InvalidParam `json:"invalid_params"`
+	}
+	s.Require().NoError(json.Unmarshal(rec.Body.Bytes(), &got))
+	s.Equal([]problem.InvalidParam{{Name: "purchases[0].count", Reason: "must be between 1 and purchase 0's quantity, 70"}}, got.InvalidParams)
+}
+
+func (s *SplitSwitchSuite) TestSplitSwitch_PurchasesChanged_Returns409() {
+	s.withSwitch()
+	s.mockSwitchRepo.EXPECT().Split(mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(repository.ErrMutationConflict)
+
+	rec := httptest.NewRecorder()
+	s.handler(rec, s.newRequest(s.ownerCtx(), splitBody))
+
+	s.Equal(http.StatusConflict, rec.Code)
+}

@@ -119,6 +119,8 @@ func New(
 		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.UpdateSwitch(switchRepo, buildRepo, sr)))))
 	mux.Handle("DELETE /v1/users/{userId}/switches/{switchId}",
 		middleware.RequireAuthorizerIdentity(validate(handlers.DeleteSwitch(switchRepo, buildRepo, buildImageStore, switchImageStore))))
+	mux.Handle("POST /v1/users/{userId}/switches/{switchId}/split",
+		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.SplitSwitch(switchRepo, switchImageStore, sr)))))
 	mux.Handle("POST /v1/users/{userId}/switches/{switchId}/image",
 		middleware.RequireAuthorizerIdentity(validate(handlers.SetSwitchImage(switchRepo, switchImageStore, uploads))))
 	mux.Handle("DELETE /v1/users/{userId}/switches/{switchId}/image",

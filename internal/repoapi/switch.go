@@ -7,6 +7,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/availability"
 	"github.com/roguekeyboards/mykeebs-api/internal/handlers/api"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
+	"github.com/roguekeyboards/mykeebs-api/internal/switchsplit"
 )
 
 // Switch maps repository.Switch to and from its wire representations.
@@ -78,6 +79,16 @@ func (s Switch) ToRepo(in api.SwitchInput) repository.Switch {
 		Notes:        in.Notes,
 		Visibility:   repository.Visibility(in.Visibility),
 	}
+}
+
+// SplitToRequest maps a generated SwitchSplitInput (already
+// schema-validated) to a switchsplit.Request.
+func (s Switch) SplitToRequest(in api.SwitchSplitInput) switchsplit.Request {
+	entries := make([]switchsplit.Entry, len(in.Purchases))
+	for i, p := range in.Purchases {
+		entries[i] = switchsplit.Entry{Purchase: p.Purchase, Count: p.Count}
+	}
+	return switchsplit.Request{Entries: entries, Mods: s.modsToRepo(&in.Mods)}
 }
 
 // StripPrices clears the prices [Switch.ToAPI] sets on out.

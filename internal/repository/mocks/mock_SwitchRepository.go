@@ -616,6 +616,75 @@ func (_c *MockSwitchRepository_SetImageStatus_Call) RunAndReturn(run func(ctx co
 	return _c
 }
 
+// Split provides a mock function for the type MockSwitchRepository
+func (_mock *MockSwitchRepository) Split(ctx context.Context, id string, copied repository.Switch, changes repository.SplitChanges) error {
+	ret := _mock.Called(ctx, id, copied, changes)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Split")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, repository.Switch, repository.SplitChanges) error); ok {
+		r0 = returnFunc(ctx, id, copied, changes)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockSwitchRepository_Split_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Split'
+type MockSwitchRepository_Split_Call struct {
+	*mock.Call
+}
+
+// Split is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id string
+//   - copied repository.Switch
+//   - changes repository.SplitChanges
+func (_e *MockSwitchRepository_Expecter) Split(ctx any, id any, copied any, changes any) *MockSwitchRepository_Split_Call {
+	return &MockSwitchRepository_Split_Call{Call: _e.mock.On("Split", ctx, id, copied, changes)}
+}
+
+func (_c *MockSwitchRepository_Split_Call) Run(run func(ctx context.Context, id string, copied repository.Switch, changes repository.SplitChanges)) *MockSwitchRepository_Split_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 repository.Switch
+		if args[2] != nil {
+			arg2 = args[2].(repository.Switch)
+		}
+		var arg3 repository.SplitChanges
+		if args[3] != nil {
+			arg3 = args[3].(repository.SplitChanges)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSwitchRepository_Split_Call) Return(err error) *MockSwitchRepository_Split_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockSwitchRepository_Split_Call) RunAndReturn(run func(ctx context.Context, id string, copied repository.Switch, changes repository.SplitChanges) error) *MockSwitchRepository_Split_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Update provides a mock function for the type MockSwitchRepository
 func (_mock *MockSwitchRepository) Update(ctx context.Context, sw repository.Switch) (*repository.Switch, error) {
 	ret := _mock.Called(ctx, sw)

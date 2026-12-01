@@ -3,6 +3,7 @@ package s3
 import (
 	"context"
 	"fmt"
+	"net/url"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
@@ -67,6 +68,20 @@ func (s *SwitchImageStore) Delete(ctx context.Context, key repository.SwitchImag
 
 	if err := s.cdn.Invalidate(ctx, "/"+string(key)); err != nil {
 		log.FromContext(ctx).Error("invalidating a deleted image", log.Error, err)
+	}
+
+	return nil
+}
+
+// Copy implements repository.SwitchImageStore.
+func (s *SwitchImageStore) Copy(ctx context.Context, from, to repository.SwitchImageKey) error {
+	_, err := s.client.CopyObject(ctx, &s3.CopyObjectInput{
+		Bucket:     aws.String(s.bucket),
+		Key:        aws.String(string(to)),
+		CopySource: aws.String((&url.URL{Path: s.bucket + "/" + string(from)}).EscapedPath()),
+	})
+	if err != nil {
+		return fmt.Errorf("copying s3://%s/%s to %s: %w", s.bucket, from, to, err)
 	}
 
 	return nil

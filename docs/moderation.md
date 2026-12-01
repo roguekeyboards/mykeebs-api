@@ -56,6 +56,8 @@ When someone reports an image on the site:
 
 The image is rejected at once. The owner sees the placeholder with the reason you gave (`manual` if you gave none), and nobody else sees the image. Links the site already handed out stop working within seconds, except in a browser that has already loaded the image. If the command fails after rejecting, run it again: a rerun finishes the takedown.
 
+Splitting a switch copies its approved image to the new switch. A takedown of a switch image also takes down every approved copy of it among the owner's switches, matched by file content, and prints each one: `Also rejected <key>, a copy made by splitting the switch.`
+
 A takedown is final once its file is deleted. The lifecycle rule counts from **upload**, so a takedown of an image older than 30 days is deleted at the rule's next nightly run (midnight UTC). If you might want to undo it, do so the same day.
 
 ## Undoing a decision

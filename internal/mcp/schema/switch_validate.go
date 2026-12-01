@@ -81,6 +81,22 @@ func (in DeleteSwitchInput) Validate(v *validate.V) {
 }
 
 // Validate implements [validate.Validatable].
+func (in SplitSwitchInput) Validate(v *validate.V) {
+	v.NotBlank("switch_id", in.SwitchID)
+	if len(in.Purchases) == 0 {
+		v.Fail("purchases", "must take from at least one purchase")
+	}
+	for i, p := range in.Purchases {
+		pv := v.Index("purchases", i)
+		if p.Purchase < 0 {
+			pv.Fail("purchase", "must be at least 0")
+		}
+		pv.Positive("count", &p.Count)
+	}
+	in.Mods.Validate(v.At("mods"))
+}
+
+// Validate implements [validate.Validatable].
 func (in SetSwitchImageInput) Validate(v *validate.V) {
 	v.NotBlank("switch_id", in.SwitchID)
 	checkImageSize(v, in.SizeBytes)

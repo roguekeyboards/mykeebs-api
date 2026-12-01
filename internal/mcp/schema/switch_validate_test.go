@@ -102,3 +102,19 @@ func (s *SwitchValidateSuite) TestList_RejectsMinAvailableQuantityBelowOne() {
 	s.Equal([]validate.FieldError{{Field: "min_available_quantity", Reason: "must be at least 1"}},
 		validate.Check(schema.ListSwitchesInput{MinAvailableQuantity: new(0)}))
 }
+
+func (s *SwitchValidateSuite) TestSplit_ValidatesTheSpecRules() {
+	s.Empty(validate.Check(schema.SplitSwitchInput{
+		SwitchID:  "sw1",
+		Purchases: []schema.SwitchSplitPurchase{{Purchase: 0, Count: 1}},
+	}))
+	s.Equal([]validate.FieldError{
+		{Field: "switch_id", Reason: "must not be blank"},
+		{Field: "purchases", Reason: "must take from at least one purchase"},
+		{Field: "mods.film.thickness", Reason: "must be at least 0"},
+	}, validate.Check(schema.SplitSwitchInput{Mods: schema.SwitchMods{Film: &schema.SwitchFilm{Thickness: new(-1.0)}}}))
+	s.Equal([]validate.FieldError{
+		{Field: "purchases[0].purchase", Reason: "must be at least 0"},
+		{Field: "purchases[0].count", Reason: "must be at least 1"},
+	}, validate.Check(schema.SplitSwitchInput{SwitchID: "sw1", Purchases: []schema.SwitchSplitPurchase{{Purchase: -1}}}))
+}

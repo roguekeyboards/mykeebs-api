@@ -93,3 +93,9 @@ func (c *SwitchesClient) SetImage(ctx context.Context, ownerID, id, token, body 
 func (c *SwitchesClient) DeleteImage(ctx context.Context, ownerID, id, token string) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodDelete, "/v1/users/"+ownerID+"/switches/"+id+"/image", token, nil)
 }
+
+// Split calls POST /v1/users/{ownerID}/switches/{switchId}/split with body
+// as the raw JSON request body. The caller owns closing resp.Body.
+func (c *SwitchesClient) Split(ctx context.Context, ownerID, id, token, body string) (*http.Response, error) {
+	return c.client.Do(ctx, http.MethodPost, "/v1/users/"+ownerID+"/switches/"+id+"/split", token, bytes.NewBufferString(body))
+}
