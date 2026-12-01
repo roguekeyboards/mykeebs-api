@@ -171,6 +171,74 @@ func (o *Overrides) Reject(ctx context.Context, key, reason string) (already, go
 	return already, gone, nil
 }
 
+// RejectCopies takes down, with reason, every approved image of the same
+// owner's switches whose file is identical to key's, and returns their
+// keys. A switch split copies its approved image to the new switch, and
+// the copy keeps the file's ETag, so taking down one image would otherwise
+// leave its copies served. It does nothing for a key that isn't a switch
+// image, or whose file is already gone.
+func (o *Overrides) RejectCopies(ctx context.Context, key, reason string) ([]string, error) {
+	ref, err := imagekey.Parse(key)
+	if err != nil {
+		return nil, err
+	}
+	if ref.Entity != imagekey.Switch {
+		return nil, nil
+	}
+
+	head, err := o.s3.HeadObject(ctx, &s3.HeadObjectInput{Bucket: &o.bucket, Key: &key})
+	if _, ok := errors.AsType[*s3types.NotFound](err); ok {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("reading %q's metadata: %w", key, err)
+	}
+
+	var copies []string
+	paginator := s3.NewListObjectsV2Paginator(o.s3, &s3.ListObjectsV2Input{
+		Bucket: &o.bucket,
+		Prefix: aws.String(fmt.Sprintf("switches/%s/", ref.OwnerID)),
+	})
+	for paginator.HasMorePages() {
+		page, err := paginator.NextPage(ctx)
+		if err != nil {
+			return copies, fmt.Errorf("listing %s's switch images: %w", ref.OwnerID, err)
+		}
+		for _, obj := range page.Contents {
+			copyKey := aws.ToString(obj.Key)
+			if copyKey == key || aws.ToString(obj.ETag) != aws.ToString(head.ETag) {
+				continue
+			}
+			rejected, err := o.rejectIfApproved(ctx, copyKey, reason)
+			if err != nil {
+				return copies, err
+			}
+			if rejected {
+				copies = append(copies, copyKey)
+			}
+		}
+	}
+	return copies, nil
+}
+
+func (o *Overrides) rejectIfApproved(ctx context.Context, key, reason string) (bool, error) {
+	ref, err := imagekey.Parse(key)
+	if err != nil {
+		return false, nil //nolint:nilerr // an object that isn't an image isn't a copy
+	}
+	status, current, err := o.images.Status(ctx, ref, key)
+	if err != nil {
+		return false, fmt.Errorf("reading the status of %q: %w", key, err)
+	}
+	if !current || status != repository.ImageStatusApproved {
+		return false, nil
+	}
+	if _, _, err := o.Reject(ctx, key, reason); err != nil {
+		return false, fmt.Errorf("taking down copy %q: %w", key, err)
+	}
+	return true, nil
+}
+
 // addRejectedTag adds the rejected tag to key's tags. added reports that
 // it wasn't there already, gone that the file no longer exists.
 func (o *Overrides) addRejectedTag(ctx context.Context, key string) (added, gone bool, err error) {

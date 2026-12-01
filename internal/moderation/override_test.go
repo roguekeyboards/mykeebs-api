@@ -386,3 +386,101 @@ func (s *OverridesSuite) TestReject_WriteFails() {
 	_, _, err := s.overrides.Reject(s.T().Context(), testKey, reason)
 	s.Require().ErrorContains(err, "boom")
 }
+
+const copyKey = "switches/alice/sw2/image/up9"
+
+func (s *OverridesSuite) listed(objs ...s3types.Object) {
+	s.s3.EXPECT().ListObjectsV2(mock.Anything, mock.MatchedBy(func(in *s3.ListObjectsV2Input) bool {
+		return aws.ToString(in.Bucket) == testBucket && aws.ToString(in.Prefix) == "switches/alice/"
+	}), mock.Anything).Return(&s3.ListObjectsV2Output{Contents: objs}, nil)
+}
+
+func object(key, etag string) s3types.Object {
+	return s3types.Object{Key: aws.String(key), ETag: aws.String(etag)}
+}
+
+func (s *OverridesSuite) withETag(etag string) {
+	s.s3.EXPECT().HeadObject(mock.Anything, mock.MatchedBy(func(in *s3.HeadObjectInput) bool {
+		return aws.ToString(in.Key) == testKey
+	})).Return(&s3.HeadObjectOutput{ETag: aws.String(etag)}, nil)
+}
+
+func (s *OverridesSuite) storedCopy(status repository.ImageStatus) {
+	p := repository.SwitchImageKey(copyKey)
+	s.switches.EXPECT().Get(mock.Anything, "alice", "sw2").
+		Return(&repository.Switch{ID: "sw2", ImagePath: &p, ImageStatus: status}, nil).Once()
+}
+
+func (s *OverridesSuite) copyTakenDown(reason string) {
+	s.switches.EXPECT().
+		SetImageStatus(mock.Anything, "alice", "sw2", repository.SwitchImageKey(copyKey), repository.ImageStatusApproved, repository.ImageStatusRejected, &reason).
+		Return(true, nil)
+	s.s3.EXPECT().GetObjectTagging(mock.Anything, mock.MatchedBy(func(in *s3.GetObjectTaggingInput) bool {
+		return aws.ToString(in.Key) == copyKey
+	})).Return(&s3.GetObjectTaggingOutput{}, nil)
+	s.s3.EXPECT().PutObjectTagging(mock.Anything, mock.MatchedBy(func(in *s3.PutObjectTaggingInput) bool {
+		return aws.ToString(in.Key) == copyKey
+	})).Return(&s3.PutObjectTaggingOutput{}, nil)
+	s.logs.EXPECT().CreateLogStream(mock.Anything, mock.Anything).Return(&cloudwatchlogs.CreateLogStreamOutput{}, nil)
+	s.logs.EXPECT().PutLogEvents(mock.Anything, mock.MatchedBy(func(in *cloudwatchlogs.PutLogEventsInput) bool {
+		var r Review
+		s.Require().NoError(json.Unmarshal([]byte(aws.ToString(in.LogEvents[0].Message)), &r))
+		return r.Key == copyKey && r.Action == ActionRejected && r.Reason == reason
+	})).Return(&cloudwatchlogs.PutLogEventsOutput{}, nil)
+	s.cdn.EXPECT().Invalidate(mock.Anything, []string{"/" + copyKey}).Return(nil)
+}
+
+func (s *OverridesSuite) TestRejectCopies_TakesDownApprovedCopies() {
+	s.withETag(`"abc"`)
+	s.listed(object(testKey, `"abc"`), object(copyKey, `"abc"`), object("switches/alice/sw3/image/up3", `"other"`))
+	s.storedCopy(repository.ImageStatusApproved)
+	s.copyTakenDown("spam")
+
+	copies, err := s.overrides.RejectCopies(s.T().Context(), testKey, "spam")
+
+	s.Require().NoError(err)
+	s.Equal([]string{copyKey}, copies)
+}
+
+func (s *OverridesSuite) TestRejectCopies_SkipsCopiesNotApproved() {
+	for _, status := range []repository.ImageStatus{repository.ImageStatusRejected, repository.ImageStatusPending} {
+		s.Run(string(status), func() {
+			s.SetupTest()
+			s.withETag(`"abc"`)
+			s.listed(object(copyKey, `"abc"`))
+			s.storedCopy(status)
+
+			copies, err := s.overrides.RejectCopies(s.T().Context(), testKey, "spam")
+
+			s.Require().NoError(err)
+			s.Empty(copies)
+		})
+	}
+}
+
+func (s *OverridesSuite) TestRejectCopies_SkipsACopyNoSwitchHolds() {
+	s.withETag(`"abc"`)
+	s.listed(object(copyKey, `"abc"`))
+	s.switches.EXPECT().Get(mock.Anything, "alice", "sw2").Return(nil, repository.ErrNotFound)
+
+	copies, err := s.overrides.RejectCopies(s.T().Context(), testKey, "spam")
+
+	s.Require().NoError(err)
+	s.Empty(copies)
+}
+
+func (s *OverridesSuite) TestRejectCopies_FileGone_DoesNothing() {
+	s.s3.EXPECT().HeadObject(mock.Anything, mock.Anything).Return(nil, &s3types.NotFound{})
+
+	copies, err := s.overrides.RejectCopies(s.T().Context(), testKey, "spam")
+
+	s.Require().NoError(err)
+	s.Empty(copies)
+}
+
+func (s *OverridesSuite) TestRejectCopies_NotASwitchImage_DoesNothing() {
+	copies, err := s.overrides.RejectCopies(s.T().Context(), "keyboards/alice/kb1/images/img1", "spam")
+
+	s.Require().NoError(err)
+	s.Empty(copies)
+}

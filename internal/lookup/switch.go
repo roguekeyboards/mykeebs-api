@@ -23,16 +23,35 @@ func ValidateSwitch(ctx context.Context, sw repository.Switch) []FieldError {
 	add("material.bottom_housing", sw.Material.BottomHousing, CategorySwitchMaterial)
 	add("material.stem", sw.Material.Stem, CategorySwitchMaterial)
 	add("spring.material", sw.Spring.Material, CategorySwitchSpringMaterial)
-	add("mods.film.brand", sw.Mods.Film.Brand, CategorySwitchFilmBrand)
-	add("mods.film.material", sw.Mods.Film.Material, CategorySwitchFilmMaterial)
-	add("mods.stem.material", sw.Mods.Stem.Material, CategorySwitchMaterial)
-	add("mods.stem.lube", sw.Mods.Stem.Lube, CategorySwitchLube)
-	add("mods.spring.material", sw.Mods.Spring.Material, CategorySwitchSpringMaterial)
-	add("mods.spring.lube", sw.Mods.Spring.Lube, CategorySwitchLube)
+	checks = append(checks, modsChecks(sw.Mods)...)
 	for i, pu := range sw.Purchases {
 		add(fmt.Sprintf("purchases[%d].vendor", i), pu.Vendor, CategoryVendor)
 		add(fmt.Sprintf("purchases[%d].order_status", i), pu.OrderStatus, CategoryOrderStatus)
 	}
 
 	return validateFields(ctx, checks)
+}
+
+// ValidateSwitchMods is [ValidateSwitch] for mods alone, with the same
+// "mods." field names.
+func ValidateSwitchMods(ctx context.Context, mods repository.SwitchMods) []FieldError {
+	return validateFields(ctx, modsChecks(mods))
+}
+
+func modsChecks(mods repository.SwitchMods) []fieldCheck {
+	var checks []fieldCheck
+	add := func(field string, value *string, category Category) {
+		if value == nil {
+			return
+		}
+		checks = append(checks, fieldCheck{Field: field, Value: *value, Category: category})
+	}
+
+	add("mods.film.brand", mods.Film.Brand, CategorySwitchFilmBrand)
+	add("mods.film.material", mods.Film.Material, CategorySwitchFilmMaterial)
+	add("mods.stem.material", mods.Stem.Material, CategorySwitchMaterial)
+	add("mods.stem.lube", mods.Stem.Lube, CategorySwitchLube)
+	add("mods.spring.material", mods.Spring.Material, CategorySwitchSpringMaterial)
+	add("mods.spring.lube", mods.Spring.Lube, CategorySwitchLube)
+	return checks
 }

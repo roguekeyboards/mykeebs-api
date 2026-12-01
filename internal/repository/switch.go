@@ -129,6 +129,14 @@ type SwitchRepository interface {
 	// Delete. Idempotent: a nonexistent id is not an error.
 	Delete(ctx context.Context, id string) error
 
+	// Split writes copied, a new switch, and changes to the caller's
+	// switch id's purchases, together or not at all. Only the purchases
+	// changes names are written, so concurrent changes to the others
+	// survive. Returns ErrMutationConflict if the purchase count or a
+	// changed purchase's quantity differs from what changes read, or the
+	// switch is gone, and ErrAlreadyExists on a copy ID collision.
+	Split(ctx context.Context, id string, copied Switch, changes SplitChanges) error
+
 	// DeleteAll removes every switch the caller owns. Callers clean
 	// up images themselves, before calling DeleteAll. Idempotent.
 	DeleteAll(ctx context.Context) error
@@ -149,6 +157,22 @@ type SwitchRepository interface {
 	// missing status counts as approved). Returns ok=false (not an error) if
 	// that condition fails or the item doesn't exist.
 	SetImageStatus(ctx context.Context, ownerID, id string, forPath SwitchImageKey, from, to ImageStatus, reason *string) (ok bool, err error)
+}
+
+// SplitChanges is what a split does to the original switch's purchases.
+// Count is how many purchases it had when the split read it.
+type SplitChanges struct {
+	Count     int
+	Purchases []PurchaseSplit
+}
+
+// PurchaseSplit is one purchase a split took from. Quantity is its
+// quantity when read; Rest is what's left of it, or nil if all of it was
+// taken.
+type PurchaseSplit struct {
+	Index    int
+	Quantity int
+	Rest     *BulkPurchase
 }
 
 // SwitchImageKey is the object key a switch's image is stored under in a
@@ -186,4 +210,7 @@ type SwitchImageStore interface {
 	// Delete removes the object at key. Idempotent: a nonexistent key is
 	// not an error, matching S3's own DeleteObject semantics.
 	Delete(ctx context.Context, key SwitchImageKey) error
+
+	// Copy copies the object at from to to.
+	Copy(ctx context.Context, from, to SwitchImageKey) error
 }

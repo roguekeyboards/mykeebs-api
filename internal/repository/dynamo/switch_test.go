@@ -1,6 +1,7 @@
 package dynamo
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -575,4 +576,97 @@ func (s *SwitchRepositorySuite) TestSetImageStatus_UpdateItemError_Propagates() 
 
 	s.Require().Error(err)
 	s.False(ok)
+}
+
+func (s *SwitchRepositorySuite) captureTransaction() **dynamodb.TransactWriteItemsInput {
+	var in *dynamodb.TransactWriteItemsInput
+	s.mockClient.EXPECT().TransactWriteItems(mock.Anything, mock.Anything).
+		RunAndReturn(func(_ context.Context, i *dynamodb.TransactWriteItemsInput, _ ...func(*dynamodb.Options)) (*dynamodb.TransactWriteItemsOutput, error) {
+			in = i
+			return &dynamodb.TransactWriteItemsOutput{}, nil
+		})
+	return &in
+}
+
+func (s *SwitchRepositorySuite) split(changes repository.SplitChanges) error {
+	return s.repo.Split(apictx.WithUserID(s.T().Context(), "alice"), "sw1", repository.Switch{ID: "sw2", Brand: "Gateron"}, changes)
+}
+
+func (s *SwitchRepositorySuite) TestSplit_PutsCopyAndUpdatesOnlyTheSplitPurchases() {
+	in := s.captureTransaction()
+
+	err := s.split(repository.SplitChanges{Count: 3, Purchases: []repository.PurchaseSplit{
+		{Index: 0, Quantity: 70, Rest: &repository.BulkPurchase{Quantity: new(50)}},
+		{Index: 2, Quantity: 35},
+	}})
+
+	s.Require().NoError(err)
+	s.Require().Len((*in).TransactItems, 2)
+
+	put := (*in).TransactItems[0].Put
+	s.Equal("attribute_not_exists(id)", *put.ConditionExpression)
+	s.Equal(&types.AttributeValueMemberS{Value: "alice"}, put.Item["user_id"])
+	s.Equal(&types.AttributeValueMemberS{Value: "sw2"}, put.Item["id"])
+
+	update := (*in).TransactItems[1].Update
+	s.Equal(switchKey("alice", "sw1"), update.Key)
+	s.Equal("REMOVE purchases[2]\nSET purchases[0] = :3\n", resolve(*update.UpdateExpression, update.ExpressionAttributeNames))
+	s.Equal("(((attribute_exists (id)) AND (size (purchases) = :0)) AND (purchases[0].quantity = :1)) AND (purchases[2].quantity = :2)",
+		resolve(*update.ConditionExpression, update.ExpressionAttributeNames))
+	s.Equal(&types.AttributeValueMemberN{Value: "3"}, update.ExpressionAttributeValues[":0"])
+	s.Equal(&types.AttributeValueMemberN{Value: "70"}, update.ExpressionAttributeValues[":1"])
+	s.Equal(&types.AttributeValueMemberN{Value: "35"}, update.ExpressionAttributeValues[":2"])
+}
+
+func (s *SwitchRepositorySuite) TestSplit_EveryPurchaseTaken_RemovesPurchases() {
+	in := s.captureTransaction()
+
+	err := s.split(repository.SplitChanges{Count: 2, Purchases: []repository.PurchaseSplit{
+		{Index: 0, Quantity: 70},
+		{Index: 1, Quantity: 35},
+	}})
+
+	s.Require().NoError(err)
+	update := (*in).TransactItems[1].Update
+	s.Equal("REMOVE purchases\n", resolve(*update.UpdateExpression, update.ExpressionAttributeNames))
+}
+
+func resolve(expr string, names map[string]string) string {
+	for k, v := range names {
+		expr = strings.ReplaceAll(expr, k, v)
+	}
+	return expr
+}
+
+func (s *SwitchRepositorySuite) TestSplit_MapsCancellations() {
+	cancelled := func(codes ...string) error {
+		reasons := make([]types.CancellationReason, len(codes))
+		for i, c := range codes {
+			reasons[i] = types.CancellationReason{Code: new(c)}
+		}
+		return &types.TransactionCanceledException{CancellationReasons: reasons}
+	}
+	for name, tt := range map[string]struct {
+		err  error
+		want error
+	}{
+		"copy exists":         {cancelled("ConditionalCheckFailed", "None"), repository.ErrAlreadyExists},
+		"purchases changed":   {cancelled("None", "ConditionalCheckFailed"), repository.ErrMutationConflict},
+		"transaction clashed": {cancelled("TransactionConflict", "None"), repository.ErrMutationConflict},
+	} {
+		s.Run(name, func() {
+			s.SetupTest()
+			s.mockClient.EXPECT().TransactWriteItems(mock.Anything, mock.Anything).Return(nil, tt.err)
+
+			err := s.split(repository.SplitChanges{Count: 1, Purchases: []repository.PurchaseSplit{{Index: 0, Quantity: 70}}})
+
+			s.Require().ErrorIs(err, tt.want)
+		})
+	}
+}
+
+func (s *SwitchRepositorySuite) TestSplit_NoUserID_ReturnsError() {
+	err := s.repo.Split(s.T().Context(), "sw1", repository.Switch{ID: "sw2"}, repository.SplitChanges{})
+
+	s.Require().ErrorIs(err, repository.ErrNoUserID)
 }

@@ -115,3 +115,24 @@ func (s *SwitchImageStoreSuite) TestDelete_SDKError_Propagates() {
 
 	s.Require().ErrorContains(err, "s3: access denied")
 }
+
+func (s *SwitchImageStoreSuite) TestCopy_CopiesWithinTheBucket() {
+	s.mockClient.EXPECT().
+		CopyObject(mock.Anything, mock.MatchedBy(func(in *s3.CopyObjectInput) bool {
+			return *in.Bucket == "images-bucket" && *in.Key == "switches/alice/sw2/image/up2" &&
+				*in.CopySource == "images-bucket/switches/alice/sw1/image/up1"
+		})).
+		Return(&s3.CopyObjectOutput{}, nil)
+
+	err := s.store.Copy(s.T().Context(), "switches/alice/sw1/image/up1", "switches/alice/sw2/image/up2")
+
+	s.Require().NoError(err)
+}
+
+func (s *SwitchImageStoreSuite) TestCopy_SDKError_Propagates() {
+	s.mockClient.EXPECT().CopyObject(mock.Anything, mock.Anything).Return(nil, errors.New("s3: access denied"))
+
+	err := s.store.Copy(s.T().Context(), "switches/alice/sw1/image/up1", "switches/alice/sw2/image/up2")
+
+	s.Require().ErrorContains(err, "s3: access denied")
+}

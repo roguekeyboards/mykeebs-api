@@ -18,6 +18,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/purchasevalidate"
 	"github.com/roguekeyboards/mykeebs-api/internal/repomcp"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
+	"github.com/roguekeyboards/mykeebs-api/internal/switchsplit"
 	"github.com/roguekeyboards/mykeebs-api/internal/uploadlimit"
 )
 
@@ -38,6 +39,11 @@ var getSwitchTool = &mcp.Tool{
 var createSwitchTool = &mcp.Tool{
 	Name:        "create_switch",
 	Description: "Adds a switch to your own collection. type, material, spring.material, purchase vendor/status, and mods film brand/material, stem material/lube and spring material/lube must be approved lookup values - call list_lookups and get_lookup to see them.",
+}
+
+var splitSwitchTool = &mcp.Tool{
+	Name:        "split_switch",
+	Description: "Splits modded switches off one of your switches into a new switch: a copy with the given mods and count switches from each listed Delivered purchase, taking that share of the purchase's price. The original keeps the rest of each purchase, or loses it if all of it was taken. Its approved image is copied. The mods' lookup fields must be approved lookup values, as in create_switch. If it fails because the switch changed, get_switch before retrying: the split may already have happened.",
 }
 
 var updateSwitchTool = &mcp.Tool{
@@ -344,4 +350,39 @@ func validatedSwitch(
 	}
 
 	return sw, nil
+}
+
+func handleSplitSwitch(
+	switchRepo repository.SwitchRepository,
+	images repository.SwitchImageStore,
+	prefs repository.PreferencesReader,
+) mcp.ToolHandlerFor[schema.SplitSwitchInput, schema.SplitSwitchOutput] {
+	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.SplitSwitchInput) (*mcp.CallToolResult, schema.SplitSwitchOutput, error) {
+		ownerID, err := resolveOwnerID(ctx, "")
+		if err != nil {
+			return nil, schema.SplitSwitchOutput{}, err
+		}
+
+		ownerPrefs, err := callerPreferences(ctx, prefs)
+		if err != nil {
+			log.FromContext(ctx).Error("getting owner preferences", log.Error, err, log.SwitchID, in.SwitchID)
+			return nil, schema.SplitSwitchOutput{}, errors.New("failed to split switch")
+		}
+
+		created, fieldErrs, err := switchsplit.Split(ctx, switchRepo, images, ownerID, in.SwitchID, repomcp.Switch{}.SplitFromMCP(in))
+		switch {
+		case errors.Is(err, repository.ErrNotFound):
+			return nil, schema.SplitSwitchOutput{}, errSwitchNotFound
+		case errors.Is(err, repository.ErrMutationConflict):
+			return nil, schema.SplitSwitchOutput{}, errors.New("the switch's purchases changed while it was being split; get_switch before trying again")
+		case err != nil:
+			log.FromContext(ctx).Error("splitting switch", log.Error, err, log.SwitchID, in.SwitchID)
+			return nil, schema.SplitSwitchOutput{}, errors.New("failed to split switch")
+		case len(fieldErrs) > 0:
+			return nil, schema.SplitSwitchOutput{}, splitErrors(fieldErrs)
+		}
+
+		// No build can use a switch that didn't exist until now.
+		return nil, schema.SplitSwitchOutput{Switch: repomcp.Switch{}.ToMCP(*created, true, ownerPrefs, availability.Usage{})}, nil
+	}
 }

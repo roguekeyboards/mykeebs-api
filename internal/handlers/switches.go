@@ -21,6 +21,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/purchasevalidate"
 	"github.com/roguekeyboards/mykeebs-api/internal/repoapi"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
+	"github.com/roguekeyboards/mykeebs-api/internal/switchsplit"
 	"github.com/roguekeyboards/mykeebs-api/internal/uploadlimit"
 )
 
@@ -351,6 +352,69 @@ func DeleteSwitch(
 		}
 
 		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// SplitSwitch reads the {userId} and {switchId} path values and requires
+// an authenticated caller. userId must be the caller's own subject;
+// splitting another user's switch, or one that doesn't exist, both return
+// 404, to avoid revealing it exists. See
+// [github.com/roguekeyboards/mykeebs-api/internal/switchsplit.Split].
+func SplitSwitch(switchRepo repository.SwitchRepository, images repository.SwitchImageStore, sr repoapi.Switch) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ownerID := r.PathValue("userId")
+		id := r.PathValue("switchId")
+
+		if !authz.IsOwner(r.Context(), ownerID) {
+			problem.NotFound(w, "resource not found")
+			return
+		}
+
+		var in api.SwitchSplitInput
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			problem.BadRequest(w, "invalid request body")
+			return
+		}
+
+		ownerPrefs, err := ownerprefs.Get(r.Context())
+		if err != nil {
+			log.FromContext(r.Context()).Error("getting owner preferences", log.Error, err, log.SwitchID, id)
+			problem.Internal(w, "failed to split switch")
+			return
+		}
+
+		created, fieldErrs, err := switchsplit.Split(r.Context(), switchRepo, images, ownerID, id, sr.SplitToRequest(in))
+		switch {
+		case errors.Is(err, repository.ErrNotFound):
+			problem.NotFound(w, "resource not found")
+			return
+		case errors.Is(err, repository.ErrMutationConflict):
+			problem.Conflict(w, "the switch's purchases changed while it was being split; re-read it before trying again")
+			return
+		case err != nil:
+			log.FromContext(r.Context()).Error("splitting switch", log.Error, err, log.SwitchID, id)
+			problem.Internal(w, "failed to split switch")
+			return
+		case len(fieldErrs) > 0:
+			invalidParams := make([]problem.InvalidParam, len(fieldErrs))
+			for i, fe := range fieldErrs {
+				invalidParams[i] = problem.InvalidParam{Name: fe.Field, Reason: fe.Reason}
+			}
+			problem.ValidationFailed(w, "the split breaks one or more rules", invalidParams)
+			return
+		}
+
+		// No build can use a switch that didn't exist until now.
+		out, err := sr.ToAPI(r.Context(), *created, true, ownerPrefs, availability.Usage{})
+		if err != nil {
+			log.FromContext(r.Context()).Error("mapping switch to API", log.Error, err, log.SwitchID, created.ID)
+			problem.Internal(w, "failed to split switch")
+			return
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(out)
 	}
 }
 
