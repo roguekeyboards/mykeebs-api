@@ -160,6 +160,7 @@ func (r *SwitchRepository) Update(ctx context.Context, sw repository.Switch) (*r
 		Set(expression.Name("material"), expression.Value(sw.Material)).
 		Set(expression.Name("force"), expression.Value(sw.Force)).
 		Set(expression.Name("spring"), expression.Value(sw.Spring)).
+		Set(expression.Name("mods"), expression.Value(sw.Mods)).
 		Set(expression.Name("visibility"), expression.Value(sw.Visibility))
 	update = setOrRemovePtr(update, "manufacturer", sw.Manufacturer)
 	update = setOrRemovePtr(update, "pins", sw.Pins)

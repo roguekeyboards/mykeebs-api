@@ -142,6 +142,7 @@ func (s *SwitchToAPISuite) TestAllOptionalFieldsNil_SubStructsOmitted() {
 	s.Nil(out.Material, "an all-nil SwitchMaterial must map to a nil pointer, not an empty object")
 	s.Nil(out.Force, "an all-nil SwitchForce must map to a nil pointer, not an empty object")
 	s.Nil(out.Spring, "an all-nil SwitchSpring must map to a nil pointer, not an empty object")
+	s.Nil(out.Mods)
 	s.Nil(out.Purchases)
 }
 
@@ -363,6 +364,7 @@ func (s *SwitchToRepoSuite) TestNilSubStructs_ProduceZeroValueStructs() {
 	s.Equal(repository.SwitchMaterial{}, sw.Material)
 	s.Equal(repository.SwitchForce{}, sw.Force)
 	s.Equal(repository.SwitchSpring{}, sw.Spring)
+	s.Equal(repository.SwitchMods{}, sw.Mods)
 	s.Nil(sw.Purchases)
 }
 
@@ -461,4 +463,50 @@ func (s *SwitchToRepoSuite) TestEmptyPurchaseObjects_Dropped() {
 	}
 
 	s.Equal(repository.BulkPurchases{{Vendor: strPtr("CannonKeys")}}, Switch{}.ToRepo(in).Purchases)
+}
+
+func (s *SwitchToRepoSuite) TestMods_RoundTrip() {
+	mods := &api.SwitchMods{
+		Film: &api.SwitchFilm{Brand: strPtr("Deskeys"), Material: strPtr("PC"), Thickness: floatPtr(0.125)},
+		Stem: &api.SwitchStemMod{Name: strPtr("Halo"), Material: strPtr("POM"), Lube: strPtr("Tribosys 3203")},
+		Spring: &api.SwitchSpringMod{
+			Name:      strPtr("TX 62g"),
+			Material:  strPtr("Gold-Plated"),
+			Length:    floatPtr(22),
+			Actuation: floatPtr(45),
+			BottomOut: floatPtr(62),
+			Lube:      strPtr("Krytox GPL 105"),
+		},
+	}
+	in := api.SwitchInput{Brand: "Gateron", Name: "Yellow", Type: "Linear", Visibility: api.VisibilityPrivate, Mods: mods}
+
+	sw := Switch{}.ToRepo(in)
+	out, err := Switch{Images: mocks.NewMockSwitchImageStore(s.T())}.ToAPI(s.T().Context(), sw, true, repository.ProfilePreferences{}, availability.Usage{})
+	s.Require().NoError(err)
+
+	s.Equal(mods, out.Mods)
+}
+
+func (s *SwitchToRepoSuite) TestEmptyMods_MapToZeroValue() {
+	for name, mods := range map[string]*api.SwitchMods{
+		"empty mods": {},
+		"empty stem": {Stem: &api.SwitchStemMod{}},
+	} {
+		in := api.SwitchInput{Brand: "Gateron", Name: "Yellow", Type: "Linear", Visibility: api.VisibilityPrivate, Mods: mods}
+
+		s.Equal(repository.SwitchMods{}, Switch{}.ToRepo(in).Mods, name)
+	}
+}
+
+func (s *SwitchToAPISuite) TestOneModSet_OmitsTheOtherMods() {
+	sw := repository.Switch{
+		ID: "sw1", Brand: "Gateron", Name: "Yellow", Type: "Linear", Visibility: repository.VisibilityPrivate,
+		Mods: repository.SwitchMods{Stem: repository.SwitchStemMod{Lube: strPtr("Krytox 205g0")}},
+	}
+
+	sr := Switch{Images: mocks.NewMockSwitchImageStore(s.T())}
+	out, err := sr.ToAPI(s.T().Context(), sw, true, repository.ProfilePreferences{}, availability.Usage{})
+	s.Require().NoError(err)
+
+	s.Equal(&api.SwitchMods{Stem: &api.SwitchStemMod{Lube: strPtr("Krytox 205g0")}}, out.Mods)
 }

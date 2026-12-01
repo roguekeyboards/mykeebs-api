@@ -100,6 +100,7 @@ func (s *SwitchToMCPSuite) TestEmptyGroups_CollapseToNil() {
 	s.Nil(out.Material)
 	s.Nil(out.Force)
 	s.Nil(out.Spring)
+	s.Nil(out.Mods)
 	s.Nil(out.Purchases)
 	s.Nil(out.FactoryLubed)
 	s.Nil(out.Manufacturer)
@@ -384,6 +385,7 @@ func (s *SwitchFromMCPSuite) TestNilGroups_MapToZeroValues() {
 	s.Nil(out.Material.Stem)
 	s.Nil(out.Force.Actuation)
 	s.Nil(out.Spring.Material)
+	s.Equal(repository.SwitchMods{}, out.Mods)
 	s.Nil(out.Purchases)
 }
 
@@ -436,4 +438,47 @@ func (s *SwitchFromMCPSuite) TestSeveralPurchases_MapsEach() {
 	})
 
 	s.Equal(repository.BulkPurchases{{Vendor: new("CannonKeys")}, {Vendor: new("Divinikey"), Quantity: new(35)}}, out.Purchases)
+}
+
+func (s *SwitchFromMCPSuite) TestMods_RoundTrip() {
+	brand, filmMaterial, thickness := "Deskeys", "PC", 0.125
+	stemName, stemMaterial, stemLube := "Halo", "POM", "Tribosys 3203"
+	springName, springMaterial, springLube := "TX 62g", "Gold-Plated", "Krytox GPL 105"
+	length, actuation, bottomOut := 22.0, 45.0, 62.0
+	mods := &schema.SwitchMods{
+		Film: &schema.SwitchFilm{Brand: &brand, Material: &filmMaterial, Thickness: &thickness},
+		Stem: &schema.SwitchStemMod{Name: &stemName, Material: &stemMaterial, Lube: &stemLube},
+		Spring: &schema.SwitchSpringMod{
+			Name: &springName, Material: &springMaterial, Length: &length,
+			Actuation: &actuation, BottomOut: &bottomOut, Lube: &springLube,
+		},
+	}
+
+	sw := Switch{}.FromMCP(schema.SwitchInput{Brand: "B", Name: "N", Type: "Linear", Visibility: "private", Mods: mods})
+	out := Switch{}.ToMCP(sw, true, repository.ProfilePreferences{}, availability.Usage{})
+
+	s.Equal(mods, out.Mods)
+}
+
+func (s *SwitchFromMCPSuite) TestEmptyMods_MapToZeroValue() {
+	for name, mods := range map[string]*schema.SwitchMods{
+		"empty mods": {},
+		"empty stem": {Stem: &schema.SwitchStemMod{}},
+	} {
+		out := Switch{}.FromMCP(schema.SwitchInput{Brand: "B", Name: "N", Type: "Linear", Visibility: "private", Mods: mods})
+
+		s.Equal(repository.SwitchMods{}, out.Mods, name)
+	}
+}
+
+func (s *SwitchToMCPSuite) TestOneModSet_OmitsTheOtherMods() {
+	lube := "Krytox 205g0"
+	sw := repository.Switch{
+		ID: "sw-1", Visibility: repository.VisibilityPrivate,
+		Mods: repository.SwitchMods{Stem: repository.SwitchStemMod{Lube: &lube}},
+	}
+
+	out := Switch{}.ToMCP(sw, true, repository.ProfilePreferences{}, availability.Usage{})
+
+	s.Equal(&schema.SwitchMods{Stem: &schema.SwitchStemMod{Lube: &lube}}, out.Mods)
 }

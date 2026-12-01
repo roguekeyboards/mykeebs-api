@@ -37,7 +37,7 @@ var getSwitchTool = &mcp.Tool{
 
 var createSwitchTool = &mcp.Tool{
 	Name:        "create_switch",
-	Description: "Adds a switch to your own collection. type, material, spring.material, and purchase vendor/status must be approved lookup values - call list_lookups and get_lookup to see them.",
+	Description: "Adds a switch to your own collection. type, material, spring.material, purchase vendor/status, and mods film brand/material, stem material/lube and spring material/lube must be approved lookup values - call list_lookups and get_lookup to see them.",
 }
 
 var updateSwitchTool = &mcp.Tool{

@@ -18,6 +18,9 @@ func (in SwitchInput) Validate(v *validate.V) {
 	if in.Spring != nil {
 		in.Spring.Validate(v.At("spring"))
 	}
+	if in.Mods != nil {
+		in.Mods.Validate(v.At("mods"))
+	}
 	for i, p := range in.Purchases {
 		p.Validate(v.Index("purchases", i))
 	}
@@ -35,6 +38,28 @@ func (in SwitchSpring) Validate(v *validate.V) {
 	v.NonNegative("pre_travel", in.PreTravel)
 	v.NonNegative("total_travel", in.TotalTravel)
 	v.NonNegative("length", in.Length)
+}
+
+// Validate implements [validate.Validatable].
+func (in SwitchMods) Validate(v *validate.V) {
+	if in.Film != nil {
+		in.Film.Validate(v.At("film"))
+	}
+	if in.Spring != nil {
+		in.Spring.Validate(v.At("spring"))
+	}
+}
+
+// Validate implements [validate.Validatable].
+func (in SwitchFilm) Validate(v *validate.V) {
+	v.NonNegative("thickness", in.Thickness)
+}
+
+// Validate implements [validate.Validatable].
+func (in SwitchSpringMod) Validate(v *validate.V) {
+	v.NonNegative("length", in.Length)
+	v.NonNegative("actuation", in.Actuation)
+	v.NonNegative("bottom_out", in.BottomOut)
 }
 
 // Validate implements [validate.Validatable].

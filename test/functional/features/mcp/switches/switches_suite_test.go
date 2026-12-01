@@ -40,7 +40,8 @@ type getOutput struct {
 			Vendor *string  `json:"vendor"`
 			Price  *float64 `json:"price"`
 		} `json:"purchases"`
-		TotalQuantity *int `json:"total_quantity"`
+		TotalQuantity *int           `json:"total_quantity"`
+		Mods          map[string]any `json:"mods"`
 	} `json:"switch"`
 }
 

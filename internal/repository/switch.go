@@ -29,13 +29,47 @@ type SwitchSpring struct {
 	Length      *float64 `dynamodbav:"length,omitempty" json:"length,omitempty"`
 }
 
+// SwitchMods is how the owner modded a switch. The stock fields on Switch
+// keep describing it as bought. Its zero value is an unmodded switch.
+type SwitchMods struct {
+	Film   SwitchFilm      `dynamodbav:"film" json:"film"`
+	Stem   SwitchStemMod   `dynamodbav:"stem" json:"stem"`
+	Spring SwitchSpringMod `dynamodbav:"spring" json:"spring"`
+}
+
+// SwitchFilm is the film added between a switch's housings. Thickness is
+// in mm.
+type SwitchFilm struct {
+	Brand     *string  `dynamodbav:"brand,omitempty" json:"brand,omitempty"`
+	Material  *string  `dynamodbav:"material,omitempty" json:"material,omitempty"`
+	Thickness *float64 `dynamodbav:"thickness,omitempty" json:"thickness,omitempty"`
+}
+
+// SwitchStemMod is a modded stem. A nil Name is the stock stem.
+type SwitchStemMod struct {
+	Name     *string `dynamodbav:"name,omitempty" json:"name,omitempty"`
+	Material *string `dynamodbav:"material,omitempty" json:"material,omitempty"`
+	Lube     *string `dynamodbav:"lube,omitempty" json:"lube,omitempty"`
+}
+
+// SwitchSpringMod is a modded spring. A nil Name is the stock spring.
+// Length is in mm, Actuation and BottomOut in grams.
+type SwitchSpringMod struct {
+	Name      *string  `dynamodbav:"name,omitempty" json:"name,omitempty"`
+	Material  *string  `dynamodbav:"material,omitempty" json:"material,omitempty"`
+	Length    *float64 `dynamodbav:"length,omitempty" json:"length,omitempty"`
+	Actuation *float64 `dynamodbav:"actuation,omitempty" json:"actuation,omitempty"`
+	BottomOut *float64 `dynamodbav:"bottom_out,omitempty" json:"bottom_out,omitempty"`
+	Lube      *string  `dynamodbav:"lube,omitempty" json:"lube,omitempty"`
+}
+
 // Switch is a mechanical keyboard switch in a user's collection, or shared
 // with the caller. UserID is the DynamoDB partition key (the owner's
 // IdP-issued user ID); ID is the sort key. Only Brand, Name, Type, and
 // Visibility are required, per api/openapi.yaml's SwitchInput schema; every
-// other field (here and in SwitchMaterial/SwitchForce/SwitchSpring/
-// BulkPurchase) is a pointer so nil ("not provided") round-trips
-// distinctly from an explicit zero value.
+// other leaf field (here and in SwitchMaterial/SwitchForce/SwitchSpring/
+// SwitchFilm/SwitchStemMod/SwitchSpringMod/BulkPurchase) is a pointer so nil
+// ("not provided") round-trips distinctly from an explicit zero value.
 type Switch struct {
 	UserID       string          `dynamodbav:"user_id" json:"-"`
 	ID           string          `dynamodbav:"id" json:"id"`
@@ -48,6 +82,7 @@ type Switch struct {
 	Material     SwitchMaterial  `dynamodbav:"material" json:"material"`
 	Force        SwitchForce     `dynamodbav:"force" json:"force"`
 	Spring       SwitchSpring    `dynamodbav:"spring" json:"spring"`
+	Mods         SwitchMods      `dynamodbav:"mods" json:"mods"`
 	Purchases    BulkPurchases   `dynamodbav:"purchases,omitempty" json:"purchases,omitempty"`
 	Notes        *string         `dynamodbav:"notes,omitempty" json:"notes,omitempty"`
 	Visibility   Visibility      `dynamodbav:"visibility" json:"visibility"`
