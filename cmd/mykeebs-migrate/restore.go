@@ -265,6 +265,7 @@ func restoreSwitches(ctx context.Context, client *apiClient, dumpDir string, m *
 			Force:        full.Force,
 			Manufacturer: full.Manufacturer,
 			Material:     full.Material,
+			Mods:         full.Mods,
 			Name:         full.Name,
 			Notes:        full.Notes,
 			Pins:         full.Pins,

@@ -95,6 +95,7 @@ type SwitchInput struct {
 	Material     *SwitchMaterial       `json:"material,omitempty" jsonschema:"housing and stem materials; each must be an approved switch_material lookup value"`
 	Force        *SwitchForce          `json:"force,omitempty" jsonschema:"actuation and bottom-out force, in grams"`
 	Spring       *SwitchSpring         `json:"spring,omitempty" jsonschema:"spring material, plus its length and travel distances in mm"`
+	Mods         *SwitchMods           `json:"mods,omitempty" jsonschema:"how you modded the switch; material, force and spring keep describing it as bought"`
 	Purchases    []SwitchPurchaseInput `json:"purchases,omitempty" jsonschema:"every order of this switch, each with where it was bought and the order's status; an empty purchase is dropped"`
 	Notes        *string               `json:"notes,omitempty" jsonschema:"free-form notes"`
 	Visibility   string                `json:"visibility" jsonschema:"who can read this switch; one of \"public\", \"authenticated\", \"private\""`
@@ -117,6 +118,7 @@ type Switch struct {
 	Material          *SwitchMaterial  `json:"material,omitempty" jsonschema:"housing and stem materials"`
 	Force             *SwitchForce     `json:"force,omitempty" jsonschema:"actuation and bottom-out force, in grams"`
 	Spring            *SwitchSpring    `json:"spring,omitempty" jsonschema:"spring material, plus its length and travel distances in mm"`
+	Mods              *SwitchMods      `json:"mods,omitempty" jsonschema:"how the owner modded the switch; material, force and spring keep describing it as bought"`
 	Purchases         []SwitchPurchase `json:"purchases,omitempty" jsonschema:"every order of this switch, each with where it was bought and the order's status"`
 	TotalQuantity     *int             `json:"total_quantity,omitempty" jsonschema:"the sum of the quantities of purchases not Cancelled; omitted if none has a quantity"`
 	AvailableQuantity int              `json:"available_quantity" jsonschema:"how many are free for a new build: the quantities of Delivered purchases, less the switches on each keyboard's current build (its newest by build_date, one without a build_date counting as oldest); never below 0"`
@@ -151,6 +153,37 @@ type SwitchSpring struct {
 	PreTravel   *float64 `json:"pre_travel,omitempty" jsonschema:"pre-travel distance in mm"`
 	TotalTravel *float64 `json:"total_travel,omitempty" jsonschema:"total travel distance in mm"`
 	Length      *float64 `json:"length,omitempty" jsonschema:"length of the stock spring in mm"`
+}
+
+// SwitchMods is how a switch was modded.
+type SwitchMods struct {
+	Film   *SwitchFilm      `json:"film,omitempty" jsonschema:"film added between the housings"`
+	Stem   *SwitchStemMod   `json:"stem,omitempty" jsonschema:"the stem: swapped, lubed, or both"`
+	Spring *SwitchSpringMod `json:"spring,omitempty" jsonschema:"the spring: swapped, lubed, or both"`
+}
+
+// SwitchFilm is the film added between a switch's housings.
+type SwitchFilm struct {
+	Brand     *string  `json:"brand,omitempty" jsonschema:"the film's brand; must be an approved switch_film_brand lookup value"`
+	Material  *string  `json:"material,omitempty" jsonschema:"the film's material; must be an approved switch_film_material lookup value"`
+	Thickness *float64 `json:"thickness,omitempty" jsonschema:"thickness in mm"`
+}
+
+// SwitchStemMod is a modded stem.
+type SwitchStemMod struct {
+	Name     *string `json:"name,omitempty" jsonschema:"the stem swapped in; omit for the stock stem"`
+	Material *string `json:"material,omitempty" jsonschema:"the swapped-in stem's material; must be an approved switch_material lookup value"`
+	Lube     *string `json:"lube,omitempty" jsonschema:"the lube on the stem; must be an approved switch_lube lookup value"`
+}
+
+// SwitchSpringMod is a modded spring.
+type SwitchSpringMod struct {
+	Name      *string  `json:"name,omitempty" jsonschema:"the spring swapped in; omit for the stock spring"`
+	Material  *string  `json:"material,omitempty" jsonschema:"the swapped-in spring's material; must be an approved switch_spring_material lookup value"`
+	Length    *float64 `json:"length,omitempty" jsonschema:"length in mm"`
+	Actuation *float64 `json:"actuation,omitempty" jsonschema:"actuation force in grams"`
+	BottomOut *float64 `json:"bottom_out,omitempty" jsonschema:"bottom-out force in grams"`
+	Lube      *string  `json:"lube,omitempty" jsonschema:"the lube on the spring; must be an approved switch_lube lookup value"`
 }
 
 // SwitchPurchase is a switch's purchase and order lifecycle, plus how many

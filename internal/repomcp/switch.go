@@ -32,6 +32,7 @@ func (s Switch) ToMCP(sw repository.Switch, isOwner bool, ownerPrefs repository.
 		Material:          s.materialToMCP(sw.Material),
 		Force:             s.forceToMCP(sw.Force),
 		Spring:            s.springToMCP(sw.Spring),
+		Mods:              s.modsToMCP(sw.Mods),
 		Purchases:         bulkPurchasesToMCP(sw.Purchases, isOwner, ownerPrefs, func(p schema.SwitchPurchase) schema.SwitchPurchase { return p }),
 		TotalQuantity:     sw.Purchases.TotalQuantity(),
 		AvailableQuantity: usage.SwitchQuantity(sw),
@@ -113,6 +114,31 @@ func (s Switch) springToMCP(sp repository.SwitchSpring) *schema.SwitchSpring {
 	}
 }
 
+func (s Switch) modsToMCP(m repository.SwitchMods) *schema.SwitchMods {
+	if m == (repository.SwitchMods{}) {
+		return nil
+	}
+
+	out := &schema.SwitchMods{}
+	if f := m.Film; f != (repository.SwitchFilm{}) {
+		out.Film = &schema.SwitchFilm{Brand: f.Brand, Material: f.Material, Thickness: f.Thickness}
+	}
+	if st := m.Stem; st != (repository.SwitchStemMod{}) {
+		out.Stem = &schema.SwitchStemMod{Name: st.Name, Material: st.Material, Lube: st.Lube}
+	}
+	if sp := m.Spring; sp != (repository.SwitchSpringMod{}) {
+		out.Spring = &schema.SwitchSpringMod{
+			Name:      sp.Name,
+			Material:  sp.Material,
+			Length:    sp.Length,
+			Actuation: sp.Actuation,
+			BottomOut: sp.BottomOut,
+			Lube:      sp.Lube,
+		}
+	}
+	return out
+}
+
 // FromMCP maps a create_switch/update_switch tool argument to its
 // repository shape. ID and UserID are left unset: the caller sets ID
 // (fresh for a create, the target's for an update), and UserID comes from
@@ -128,6 +154,7 @@ func (s Switch) FromMCP(in schema.SwitchInput) repository.Switch {
 		Material:     s.materialFromMCP(in.Material),
 		Force:        s.forceFromMCP(in.Force),
 		Spring:       s.springFromMCP(in.Spring),
+		Mods:         s.modsFromMCP(in.Mods),
 		Purchases:    bulkPurchasesFromMCP(in.Purchases, func(p schema.SwitchPurchaseInput) schema.SwitchPurchaseInput { return p }),
 		Notes:        in.Notes,
 		Visibility:   repository.Visibility(in.Visibility),
@@ -168,4 +195,29 @@ func (s Switch) springFromMCP(sp *schema.SwitchSpring) repository.SwitchSpring {
 		TotalTravel: sp.TotalTravel,
 		Length:      sp.Length,
 	}
+}
+
+func (s Switch) modsFromMCP(m *schema.SwitchMods) repository.SwitchMods {
+	var out repository.SwitchMods
+	if m == nil {
+		return out
+	}
+
+	if f := m.Film; f != nil {
+		out.Film = repository.SwitchFilm{Brand: f.Brand, Material: f.Material, Thickness: f.Thickness}
+	}
+	if st := m.Stem; st != nil {
+		out.Stem = repository.SwitchStemMod{Name: st.Name, Material: st.Material, Lube: st.Lube}
+	}
+	if sp := m.Spring; sp != nil {
+		out.Spring = repository.SwitchSpringMod{
+			Name:      sp.Name,
+			Material:  sp.Material,
+			Length:    sp.Length,
+			Actuation: sp.Actuation,
+			BottomOut: sp.BottomOut,
+			Lube:      sp.Lube,
+		}
+	}
+	return out
 }

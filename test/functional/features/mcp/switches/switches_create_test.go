@@ -103,6 +103,40 @@ var _ = Describe("Creating a switch over MCP", func() {
 			})
 		})
 
+		Context("given mods", func() {
+			mods := map[string]any{
+				"film":   map[string]any{"brand": "Deskeys", "material": "PC", "thickness": 0.125},
+				"stem":   map[string]any{"lube": "Krytox 205g0"},
+				"spring": map[string]any{"name": "TX 62g", "bottom_out": 62.0, "lube": "Krytox GPL 105"},
+			}
+
+			When("the create_switch tool is called", func() {
+				BeforeEach(func(ctx SpecContext) {
+					result, err = client.CallTool(ctx, "create_switch", map[string]any{
+						"brand":      "Gateron",
+						"name":       "Yellow",
+						"type":       approvedType,
+						"visibility": "private",
+						"mods":       mods,
+					})
+					captureCreatedID(result)
+				})
+
+				It("stores the mods", func(ctx SpecContext) {
+					By("returning the mods from create_switch")
+					Expect(err).NotTo(HaveOccurred())
+					Expect(result.IsError).To(BeFalse())
+					Expect(decodeGetOutput(result).Switch.Mods).To(Equal(mods))
+
+					By("returning the mods from a later get_switch")
+					got, err := client.CallTool(ctx, "get_switch", map[string]any{"switch_id": createdID})
+					Expect(err).NotTo(HaveOccurred())
+					Expect(got.IsError).To(BeFalse())
+					Expect(decodeGetOutput(got).Switch.Mods).To(Equal(mods))
+				})
+			})
+		})
+
 		Context("given a type that is not an approved lookup value", func() {
 			When("the create_switch tool is called", func() {
 				BeforeEach(func(ctx SpecContext) {

@@ -78,6 +78,38 @@ var _ = Describe("Updating a switch", func() {
 				})
 			})
 
+			Context("given a request body with mods", func() {
+				When("updating the switch", func() {
+					BeforeEach(func(ctx SpecContext) {
+						var err error
+						resp, err = client.Update(ctx, ownerID, switchID, ownerToken,
+							`{"brand":"Gateron","name":"Yellow","type":"Linear","visibility":"private",`+
+								`"mods":{"film":{"brand":"Deskeys","material":"PC","thickness":0.125},`+
+								`"stem":{"name":"Halo","material":"POM","lube":"Tribosys 3203"},`+
+								`"spring":{"material":"Gold-Plated","length":22,"bottom_out":62,"lube":"Krytox GPL 105"}}}`)
+						Expect(err).NotTo(HaveOccurred())
+					})
+
+					It("persists the mods", func(ctx SpecContext) {
+						Expect(resp.StatusCode).To(Equal(http.StatusOK))
+
+						getResp, err := client.Get(ctx, ownerID, switchID, ownerToken)
+						Expect(err).NotTo(HaveOccurred())
+						Expect(getResp.StatusCode).To(Equal(http.StatusOK))
+
+						var got struct {
+							Mods map[string]any `json:"mods"`
+						}
+						Expect(json.NewDecoder(getResp.Body).Decode(&got)).To(Succeed())
+						Expect(got.Mods).To(Equal(map[string]any{
+							"film":   map[string]any{"brand": "Deskeys", "material": "PC", "thickness": 0.125},
+							"stem":   map[string]any{"name": "Halo", "material": "POM", "lube": "Tribosys 3203"},
+							"spring": map[string]any{"material": "Gold-Plated", "length": 22.0, "bottom_out": 62.0, "lube": "Krytox GPL 105"},
+						}))
+					})
+				})
+			})
+
 			Context("given a request body changing visibility to public", func() {
 				When("updating the switch", func() {
 					BeforeEach(func(ctx SpecContext) {

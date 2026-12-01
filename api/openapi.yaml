@@ -2539,6 +2539,80 @@ components:
           minimum: 0
           description: Length of the stock spring in mm.
 
+    SwitchMods:
+      type: object
+      additionalProperties: false
+      description: >
+        How the owner modded this switch. material, force and spring keep
+        describing the switch as bought.
+      properties:
+        film:
+          $ref: "#/components/schemas/SwitchFilm"
+        stem:
+          $ref: "#/components/schemas/SwitchStemMod"
+        spring:
+          $ref: "#/components/schemas/SwitchSpringMod"
+
+    SwitchFilm:
+      type: object
+      additionalProperties: false
+      description: Film added between the housings.
+      properties:
+        brand:
+          type: string
+          description: Open vocabulary — validated against the "switch_film_brand" lookup at request time.
+        material:
+          type: string
+          description: Open vocabulary — validated against the "switch_film_material" lookup at request time.
+        thickness:
+          type: number
+          format: double
+          minimum: 0
+          description: Thickness in mm.
+
+    SwitchStemMod:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          description: The stem swapped in. Absent means the stock stem.
+        material:
+          type: string
+          description: Open vocabulary — validated against the "switch_material" lookup at request time.
+        lube:
+          type: string
+          description: Open vocabulary — validated against the "switch_lube" lookup at request time.
+
+    SwitchSpringMod:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          description: The spring swapped in. Absent means the stock spring.
+        material:
+          type: string
+          description: Open vocabulary — validated against the "switch_spring_material" lookup at request time.
+        length:
+          type: number
+          format: double
+          minimum: 0
+          description: Length in mm.
+        actuation:
+          type: number
+          format: double
+          minimum: 0
+          description: Actuation force in grams (nominal value).
+        bottom_out:
+          type: number
+          format: double
+          minimum: 0
+          description: Bottom-out force in grams (nominal value).
+        lube:
+          type: string
+          description: Open vocabulary — validated against the "switch_lube" lookup at request time.
+
     BulkPurchaseInput:
       type: object
       description: >
@@ -2625,6 +2699,8 @@ components:
           $ref: "#/components/schemas/SwitchForce"
         spring:
           $ref: "#/components/schemas/SwitchSpring"
+        mods:
+          $ref: "#/components/schemas/SwitchMods"
         purchases:
           type: array
           items:
@@ -2663,6 +2739,8 @@ components:
           $ref: "#/components/schemas/SwitchForce"
         spring:
           $ref: "#/components/schemas/SwitchSpring"
+        mods:
+          $ref: "#/components/schemas/SwitchMods"
         purchases:
           type: array
           items:

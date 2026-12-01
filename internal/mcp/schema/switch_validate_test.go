@@ -26,6 +26,10 @@ func (s *SwitchValidateSuite) TestValidInput_NoErrors() {
 	in.Pins = new(5)
 	in.Force = &schema.SwitchForce{Actuation: new(0.0), BottomOut: new(67.0)}
 	in.Spring = &schema.SwitchSpring{PreTravel: new(2.0), TotalTravel: new(4.0), Length: new(22.0)}
+	in.Mods = &schema.SwitchMods{
+		Film:   &schema.SwitchFilm{Thickness: new(0.125)},
+		Spring: &schema.SwitchSpringMod{Length: new(22.0), Actuation: new(0.0), BottomOut: new(62.0)},
+	}
 	in.Purchases = []schema.SwitchPurchaseInput{{Price: new(0.0), Quantity: new(1), OrderDate: new("2026-09-21")}}
 
 	s.Empty(validate.Check(schema.CreateSwitchInput{SwitchInput: in}))
@@ -34,10 +38,14 @@ func (s *SwitchValidateSuite) TestValidInput_NoErrors() {
 
 func (s *SwitchValidateSuite) TestInvalidInput_ReportsEveryField() {
 	in := schema.SwitchInput{
-		Brand:      " ",
-		Pins:       new(0),
-		Force:      &schema.SwitchForce{Actuation: new(-1.0), BottomOut: new(-1.0)},
-		Spring:     &schema.SwitchSpring{PreTravel: new(-1.0), TotalTravel: new(-1.0), Length: new(-1.0)},
+		Brand:  " ",
+		Pins:   new(0),
+		Force:  &schema.SwitchForce{Actuation: new(-1.0), BottomOut: new(-1.0)},
+		Spring: &schema.SwitchSpring{PreTravel: new(-1.0), TotalTravel: new(-1.0), Length: new(-1.0)},
+		Mods: &schema.SwitchMods{
+			Film:   &schema.SwitchFilm{Thickness: new(-1.0)},
+			Spring: &schema.SwitchSpringMod{Length: new(-1.0), Actuation: new(-1.0), BottomOut: new(-1.0)},
+		},
 		Purchases:  []schema.SwitchPurchaseInput{{Price: new(-1.0), Quantity: new(0), OrderDate: new("21/09/2026"), DeliveryDate: new("soon")}},
 		Visibility: "everyone",
 	}
@@ -52,6 +60,10 @@ func (s *SwitchValidateSuite) TestInvalidInput_ReportsEveryField() {
 		{Field: "spring.pre_travel", Reason: "must be at least 0"},
 		{Field: "spring.total_travel", Reason: "must be at least 0"},
 		{Field: "spring.length", Reason: "must be at least 0"},
+		{Field: "mods.film.thickness", Reason: "must be at least 0"},
+		{Field: "mods.spring.length", Reason: "must be at least 0"},
+		{Field: "mods.spring.actuation", Reason: "must be at least 0"},
+		{Field: "mods.spring.bottom_out", Reason: "must be at least 0"},
 		{Field: "purchases[0].price", Reason: "must be at least 0"},
 		{Field: "purchases[0].order_date", Reason: `"21/09/2026" must be a date in YYYY-MM-DD form`},
 		{Field: "purchases[0].delivery_date", Reason: `"soon" must be a date in YYYY-MM-DD form`},

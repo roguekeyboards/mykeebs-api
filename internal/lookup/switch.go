@@ -23,6 +23,12 @@ func ValidateSwitch(ctx context.Context, sw repository.Switch) []FieldError {
 	add("material.bottom_housing", sw.Material.BottomHousing, CategorySwitchMaterial)
 	add("material.stem", sw.Material.Stem, CategorySwitchMaterial)
 	add("spring.material", sw.Spring.Material, CategorySwitchSpringMaterial)
+	add("mods.film.brand", sw.Mods.Film.Brand, CategorySwitchFilmBrand)
+	add("mods.film.material", sw.Mods.Film.Material, CategorySwitchFilmMaterial)
+	add("mods.stem.material", sw.Mods.Stem.Material, CategorySwitchMaterial)
+	add("mods.stem.lube", sw.Mods.Stem.Lube, CategorySwitchLube)
+	add("mods.spring.material", sw.Mods.Spring.Material, CategorySwitchSpringMaterial)
+	add("mods.spring.lube", sw.Mods.Spring.Lube, CategorySwitchLube)
 	for i, pu := range sw.Purchases {
 		add(fmt.Sprintf("purchases[%d].vendor", i), pu.Vendor, CategoryVendor)
 		add(fmt.Sprintf("purchases[%d].order_status", i), pu.OrderStatus, CategoryOrderStatus)
