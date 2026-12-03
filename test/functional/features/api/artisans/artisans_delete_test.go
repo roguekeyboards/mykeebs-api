@@ -43,7 +43,7 @@ var _ = Describe("Deleting an artisan", func() {
 			When("deleting the artisan", func() {
 				BeforeEach(func(ctx SpecContext) {
 					var err error
-					resp, err = client.Delete(ctx, ownerID, artisanID, ownerToken)
+					resp, err = client.Delete(ctx, ownerID, artisanID, ownerToken, "")
 					Expect(err).NotTo(HaveOccurred())
 				})
 
@@ -62,7 +62,7 @@ var _ = Describe("Deleting an artisan", func() {
 				BeforeEach(func(ctx SpecContext) {
 					otherToken, _, err := api.NewAuthIdentity(ctx)
 					Expect(err).NotTo(HaveOccurred())
-					resp, err = client.Delete(ctx, ownerID, artisanID, otherToken)
+					resp, err = client.Delete(ctx, ownerID, artisanID, otherToken, "")
 					Expect(err).NotTo(HaveOccurred())
 				})
 

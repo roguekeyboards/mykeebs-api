@@ -47,10 +47,14 @@ func (c *ArtisansClient) Update(ctx context.Context, ownerID, id, token, body st
 	return c.client.Do(ctx, http.MethodPut, "/v1/users/"+ownerID+"/artisans/"+id, token, bytes.NewBufferString(body))
 }
 
-// Delete calls DELETE /v1/users/{ownerID}/artisans/{id}. The caller owns
-// closing resp.Body.
-func (c *ArtisansClient) Delete(ctx context.Context, ownerID, id, token string) (*http.Response, error) {
-	return c.client.Do(ctx, http.MethodDelete, "/v1/users/"+ownerID+"/artisans/"+id, token, nil)
+// Delete calls DELETE /v1/users/{ownerID}/artisans/{id}, with on_delete
+// when non-empty. The caller owns closing resp.Body.
+func (c *ArtisansClient) Delete(ctx context.Context, ownerID, id, token, onDelete string) (*http.Response, error) {
+	path := "/v1/users/" + ownerID + "/artisans/" + id
+	if onDelete != "" {
+		path += "?" + url.Values{"on_delete": []string{onDelete}}.Encode()
+	}
+	return c.client.Do(ctx, http.MethodDelete, path, token, nil)
 }
 
 // SetImage calls POST /v1/users/{ownerID}/artisans/{id}/image with body as

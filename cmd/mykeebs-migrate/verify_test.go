@@ -88,6 +88,7 @@ func (s *VerifySuite) ecBuildMap() *idMap {
 	return &idMap{
 		Keyboards: map[string]*mappedEntity{"kb-old": {NewID: "kb-new"}},
 		ECParts:   map[string]*mappedEntity{"ec-old": {NewID: "ec-new"}},
+		Artisans:  map[string]*mappedEntity{"art-old": {NewID: "art-new"}},
 	}
 }
 
@@ -133,4 +134,18 @@ func (s *VerifySuite) TestCompareBuildRefs_BuildTypeDiffers_Mismatch() {
 	live := api.Build{BuildType: "MX", Keyboard: api.BuildKeyboardRef{Id: "kb-new"}}
 
 	s.Contains(compareBuildRefs(dump, live, s.ecBuildMap()), "build_type")
+}
+
+func (s *VerifySuite) TestCompareBuildRefs_ArtisansRemapped_Matches() {
+	dump := api.Build{Keyboard: api.BuildKeyboardRef{Id: "kb-old"}, Artisans: &[]api.BuildArtisanRef{{Id: "art-old"}}}
+	live := api.Build{BuildType: "MX", Keyboard: api.BuildKeyboardRef{Id: "kb-new"}, Artisans: &[]api.BuildArtisanRef{{Id: "art-new"}}}
+
+	s.Empty(compareBuildRefs(dump, live, s.ecBuildMap()))
+}
+
+func (s *VerifySuite) TestCompareBuildRefs_ArtisanMissingLive_Mismatch() {
+	dump := api.Build{Keyboard: api.BuildKeyboardRef{Id: "kb-old"}, Artisans: &[]api.BuildArtisanRef{{Id: "art-old"}}}
+	live := api.Build{BuildType: "MX", Keyboard: api.BuildKeyboardRef{Id: "kb-new"}}
+
+	s.Contains(compareBuildRefs(dump, live, s.ecBuildMap()), "artisan count")
 }

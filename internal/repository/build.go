@@ -129,6 +129,7 @@ type Build struct {
 	Switches      []BuildSwitchEntry    `dynamodbav:"switches,omitempty" json:"switches,omitempty"`
 	ECParts       []BuildECPartEntry    `dynamodbav:"ec_parts,omitempty" json:"ec_parts,omitempty"`
 	KeycapKits    []BuildKeycapKitEntry `dynamodbav:"keycap_kits,omitempty" json:"keycap_kits,omitempty"`
+	Artisans      []string              `dynamodbav:"artisans,omitempty" json:"artisans,omitempty"`
 	BuildDate     *string               `dynamodbav:"build_date,omitempty" json:"build_date,omitempty"`
 	Notes         *string               `dynamodbav:"notes,omitempty" json:"notes,omitempty"`
 	Visibility    Visibility            `dynamodbav:"visibility" json:"visibility"`
@@ -214,6 +215,10 @@ type BuildRepository interface {
 	// FindBuildsReferencingECPart returns the ids of every build owned by
 	// ownerID with an ec_parts[] entry referencing ecPartID.
 	FindBuildsReferencingECPart(ctx context.Context, ownerID, ecPartID string) ([]string, error)
+
+	// FindBuildsReferencingArtisan returns the ids of every build owned by
+	// ownerID whose artisans[] lists artisanID.
+	FindBuildsReferencingArtisan(ctx context.Context, ownerID, artisanID string) ([]string, error)
 
 	// FindBuildsReferencingKeycapKit returns the ids of every build owned
 	// by ownerID with a keycap_kits[] entry referencing the (keycapSetID,

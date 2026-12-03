@@ -331,6 +331,7 @@ func (s *BuildToMCPSummarySuite) TestPriceShown_SumsComponentCosts() {
 		Plate: strPtr("p-2"), PCB: strPtr("b-1"),
 		Switches:   []repository.BuildSwitchEntry{{Switch: "sw-1", Count: 10}},
 		KeycapKits: []repository.BuildKeycapKitEntry{{KeycapSet: "ks-1", Kit: "kit-1"}},
+		Artisans:   []string{"a-1", "a-2"},
 		Stabs:      &repository.BuildStabs{Price: &stabsPrice},
 	}
 
@@ -365,12 +366,17 @@ func (s *BuildToMCPSummarySuite) TestPriceShown_SumsComponentCosts() {
 			},
 		}, nil)
 
-	out, err := Build{KeyboardRepo: keyboards, SwitchRepo: switches, KeycapSetRepo: sets}.ToMCPSummary(
+	artisans := mocks.NewMockArtisanRepository(s.T())
+	artisans.EXPECT().Get(mock.Anything, "alice", "a-1").
+		Return(&repository.Artisan{ID: "a-1", Purchase: repository.ArtisanPurchase{Price: floatPtr(45)}}, nil)
+	artisans.EXPECT().Get(mock.Anything, "alice", "a-2").Return(&repository.Artisan{ID: "a-2"}, nil)
+
+	out, err := Build{KeyboardRepo: keyboards, SwitchRepo: switches, KeycapSetRepo: sets, ArtisanRepo: artisans}.ToMCPSummary(
 		context.Background(), b, true, repository.ProfilePreferences{Currency: "EUR", ShowPriceToMe: true})
 	s.Require().NoError(err)
 
 	s.Require().NotNil(out.TotalCost)
-	s.InDelta(340.0+30+45, *out.TotalCost, 0.001, "only the selected plate and PCB count")
+	s.InDelta(340.0+30+45+45, *out.TotalCost, 0.001, "only the selected plate and PCB count")
 	s.Require().NotNil(out.Currency)
 	s.Equal("EUR", *out.Currency)
 }

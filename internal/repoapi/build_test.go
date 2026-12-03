@@ -56,10 +56,12 @@ type buildToAPIDeps struct {
 	keyboardImages *mocks.MockKeyboardImageStore
 	switchImages   *mocks.MockSwitchImageStore
 	ecPartImages   *mocks.MockECPartImageStore
+	artisanImages  *mocks.MockArtisanImageStore
 	keyboardRepo   *mocks.MockKeyboardRepository
 	switchRepo     *mocks.MockSwitchRepository
 	ecPartRepo     *mocks.MockECPartRepository
 	keycapSetRepo  *mocks.MockKeycapSetRepository
+	artisanRepo    *mocks.MockArtisanRepository
 }
 
 func newBuildToAPIDeps(t interface {
@@ -72,10 +74,12 @@ func newBuildToAPIDeps(t interface {
 		keyboardImages: mocks.NewMockKeyboardImageStore(t),
 		switchImages:   mocks.NewMockSwitchImageStore(t),
 		ecPartImages:   mocks.NewMockECPartImageStore(t),
+		artisanImages:  mocks.NewMockArtisanImageStore(t),
 		keyboardRepo:   mocks.NewMockKeyboardRepository(t),
 		switchRepo:     mocks.NewMockSwitchRepository(t),
 		ecPartRepo:     mocks.NewMockECPartRepository(t),
 		keycapSetRepo:  mocks.NewMockKeycapSetRepository(t),
+		artisanRepo:    mocks.NewMockArtisanRepository(t),
 	}
 	return d
 }
@@ -91,10 +95,12 @@ func (d buildToAPIDeps) mapper() Build {
 		KeyboardImages: d.keyboardImages,
 		SwitchImages:   d.switchImages,
 		ECPartImages:   d.ecPartImages,
+		ArtisanImages:  d.artisanImages,
 		KeyboardRepo:   d.keyboardRepo,
 		SwitchRepo:     d.switchRepo,
 		ECPartRepo:     d.ecPartRepo,
 		KeycapSetRepo:  d.keycapSetRepo,
+		ArtisanRepo:    d.artisanRepo,
 	}
 }
 
@@ -1034,4 +1040,48 @@ func (s *BuildToAPISuite) TestECPartNotFound_ReturnsError() {
 	_, err := d.call(context.Background(), repository.Build{UserID: "alice", ID: "b1", Keyboard: "kb1", BuildType: "EC", ECParts: []repository.BuildECPartEntry{{ECPart: "p1", Count: 1}}})
 
 	s.Error(err)
+}
+
+func (s *BuildToAPISuite) TestArtisans_ResolvedSignedAndPriced() {
+	b := repository.Build{UserID: "alice", ID: "b1", Keyboard: "kb1", Artisans: []string{"a1", "a2"}}
+	img := repository.ArtisanImageKey("artisans/alice/a1/image/u1")
+
+	d := newBuildToAPIDeps(s.T())
+	d.keyboardRepo.EXPECT().Get(mock.Anything, "alice", "kb1").
+		Return(&repository.Keyboard{UserID: "alice", ID: "kb1", Purchase: repository.KeyboardPurchase{Price: floatPtr(300)}}, nil)
+	d.artisanRepo.EXPECT().Get(mock.Anything, "alice", "a1").
+		Return(&repository.Artisan{
+			ID: "a1", Maker: "Rama Works", Name: "R2", Colorway: strPtr("Teal"),
+			ImagePath: &img, ImageStatus: repository.ImageStatusApproved,
+			Purchase: repository.ArtisanPurchase{Price: floatPtr(45)},
+		}, nil)
+	d.artisanRepo.EXPECT().Get(mock.Anything, "alice", "a2").
+		Return(&repository.Artisan{ID: "a2", Maker: "Jelly Key", Name: "Superuser"}, nil)
+	d.artisanImages.EXPECT().SignGet(mock.Anything, img).Return("https://example.com/a1", nil)
+
+	out, err := d.call(context.Background(), b)
+	s.Require().NoError(err)
+
+	s.Equal(&[]api.BuildArtisanRef{
+		{Id: "a1", Maker: "Rama Works", Name: "R2", Colorway: strPtr("Teal"), ImageUrl: strPtr("https://example.com/a1")},
+		{Id: "a2", Maker: "Jelly Key", Name: "Superuser"},
+	}, out.Artisans)
+	s.Require().NotNil(out.TotalCost)
+	s.InDelta(345, *out.TotalCost, 0.0001)
+}
+
+func (s *BuildToAPISuite) TestArtisanNotFound_ReturnsError() {
+	d := newBuildToAPIDeps(s.T())
+	d.keyboardRepo.EXPECT().Get(mock.Anything, "alice", "kb1").Return(&repository.Keyboard{UserID: "alice", ID: "kb1"}, nil)
+	d.artisanRepo.EXPECT().Get(mock.Anything, "alice", "a1").Return(nil, repository.ErrNotFound)
+
+	_, err := d.call(context.Background(), repository.Build{UserID: "alice", ID: "b1", Keyboard: "kb1", Artisans: []string{"a1"}})
+
+	s.Error(err)
+}
+
+func (s *BuildToRepoSuite) TestArtisans_Mapped() {
+	in := api.BuildInput{Keyboard: "kb1", Visibility: api.VisibilityPublic, Artisans: &[]string{"a1", "a2"}}
+
+	s.Equal([]string{"a1", "a2"}, Build{}.ToRepo(in).Artisans)
 }

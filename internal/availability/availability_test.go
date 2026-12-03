@@ -184,3 +184,35 @@ func (s *AvailabilitySuite) TestKeycapSet_OneOfTwoBasesFree_Available() {
 
 	s.True(u.KeycapSetAvailable(ks))
 }
+
+func artisan(status string) repository.Artisan {
+	return repository.Artisan{ID: "a1", Purchase: repository.ArtisanPurchase{OrderStatus: new(status)}}
+}
+
+func buildWithArtisan(date *string, artisanID string) repository.Build {
+	return repository.Build{Keyboard: "kb1", BuildDate: date, Artisans: []string{artisanID}}
+}
+
+func (s *AvailabilitySuite) TestArtisan_DeliveredAndUnused_Available() {
+	s.True(availability.Usage{}.ArtisanAvailable(artisan("Delivered")))
+}
+
+func (s *AvailabilitySuite) TestArtisan_NotDelivered_NotAvailable() {
+	s.False(availability.Usage{}.ArtisanAvailable(artisan("Shipped")))
+	s.False(availability.Usage{}.ArtisanAvailable(repository.Artisan{ID: "a1"}))
+}
+
+func (s *AvailabilitySuite) TestArtisan_OnCurrentBuild_NotAvailable() {
+	u := availability.FromBuilds([]repository.Build{buildWithArtisan(nil, "a1")})
+
+	s.False(u.ArtisanAvailable(artisan("Delivered")))
+}
+
+func (s *AvailabilitySuite) TestArtisan_OnlyOnOlderBuild_Available() {
+	u := availability.FromBuilds([]repository.Build{
+		buildWithArtisan(new("2026-01-01"), "a1"),
+		buildWithArtisan(new("2026-06-01"), "other"),
+	})
+
+	s.True(u.ArtisanAvailable(artisan("Delivered")))
+}

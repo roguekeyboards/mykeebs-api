@@ -14,6 +14,7 @@ type Build struct {
 	SwitchRepo    repository.SwitchRepository
 	ECPartRepo    repository.ECPartRepository
 	KeycapSetRepo repository.KeycapSetRepository
+	ArtisanRepo   repository.ArtisanRepository
 }
 
 // ToMCP never signs an image URL, unlike
@@ -34,6 +35,7 @@ func (b Build) ToMCP(build repository.Build, isOwner bool, ownerPrefs repository
 		Switches:      b.switchEntriesToMCP(build.Switches),
 		ECParts:       b.ecPartEntriesToMCP(build.ECParts),
 		KeycapKits:    b.keycapKitEntriesToMCP(build.KeycapKits),
+		Artisans:      build.Artisans,
 		BuildDate:     build.BuildDate,
 		Notes:         build.Notes,
 		Visibility:    ownerVisibility(build.Visibility, isOwner),
@@ -93,6 +95,7 @@ func (b Build) FromMCP(in schema.BuildInput) repository.Build {
 		Switches:      b.switchEntriesFromMCP(in.Switches),
 		ECParts:       b.ecPartEntriesFromMCP(in.ECParts),
 		KeycapKits:    b.keycapKitEntriesFromMCP(in.KeycapKits),
+		Artisans:      in.Artisans,
 		BuildDate:     in.BuildDate,
 		Notes:         in.Notes,
 		Visibility:    repository.Visibility(in.Visibility),
@@ -101,7 +104,7 @@ func (b Build) FromMCP(in schema.BuildInput) repository.Build {
 
 // ToMCPSummary denormalizes the keyboard via KeyboardRepo.Get and reports
 // HasImage rather than a signed URL. Unlike [Build.ToMCP], the owner
-// isn't unconditionally shown price here. Switches, EC parts and keycap kits are only
+// isn't unconditionally shown price here. Switches, EC parts, keycap kits and artisans are only
 // fetched when TotalCost will be shown, since cost is all this uses them
 // for.
 func (b Build) ToMCPSummary(
@@ -141,13 +144,18 @@ func (b Build) ToMCPSummary(
 			return schema.BuildSummary{}, err
 		}
 
+		artisansCost, err := b.artisansCost(ctx, build.UserID, build.Artisans)
+		if err != nil {
+			return schema.BuildSummary{}, err
+		}
+
 		var stabsPrice *float64
 		if build.Stabs != nil {
 			stabsPrice = build.Stabs.Price
 		}
 		summary.TotalCost = roundCents(sumKnownCosts(
 			kb.Purchase.Price, kb.Plate(build.Plate).Price(), kb.PCB(build.PCB).Price(),
-			switchesCost, ecPartsCost, keycapKitsCost, stabsPrice))
+			switchesCost, ecPartsCost, keycapKitsCost, artisansCost, stabsPrice))
 	}
 	summary.Currency = ownerPrefs.CurrencyFor(summary.TotalCost)
 
@@ -221,6 +229,22 @@ func (b Build) keycapKitsCost(
 			return nil, fmt.Errorf("getting kit %q of keycap set %q: %w", e.Kit, e.KeycapSet, repository.ErrNotFound)
 		}
 		costs = append(costs, kit.Purchase.Price)
+	}
+
+	return sumKnownCosts(costs...), nil
+}
+
+// artisansCost sums the artisans' purchase prices, leaving out those with
+// none.
+func (b Build) artisansCost(ctx context.Context, ownerID string, ids []string) (*float64, error) {
+	costs := make([]*float64, 0, len(ids))
+
+	for _, id := range ids {
+		a, err := b.ArtisanRepo.Get(ctx, ownerID, id)
+		if err != nil {
+			return nil, fmt.Errorf("getting artisan %q: %w", id, err)
+		}
+		costs = append(costs, a.Purchase.Price)
 	}
 
 	return sumKnownCosts(costs...), nil

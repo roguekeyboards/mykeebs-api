@@ -20,6 +20,7 @@ type ValidateReferencesSuite struct {
 	mockSwitches  *mocks.MockSwitchRepository
 	mockECParts   *mocks.MockECPartRepository
 	mockKeycaps   *mocks.MockKeycapSetRepository
+	mockArtisans  *mocks.MockArtisanRepository
 }
 
 func TestValidateReferencesSuite(t *testing.T) {
@@ -31,11 +32,12 @@ func (s *ValidateReferencesSuite) SetupTest() {
 	s.mockSwitches = mocks.NewMockSwitchRepository(s.T())
 	s.mockECParts = mocks.NewMockECPartRepository(s.T())
 	s.mockKeycaps = mocks.NewMockKeycapSetRepository(s.T())
+	s.mockArtisans = mocks.NewMockArtisanRepository(s.T())
 }
 
 func (s *ValidateReferencesSuite) validate(b repository.Build) ([]buildrefs.FieldError, error) {
 	return buildrefs.ValidateReferences(context.Background(), "alice", b,
-		s.mockKeyboards, s.mockSwitches, s.mockECParts, s.mockKeycaps)
+		s.mockKeyboards, s.mockSwitches, s.mockECParts, s.mockKeycaps, s.mockArtisans)
 }
 
 func (s *ValidateReferencesSuite) TestNoReferences_NoChecksPerformed() {
@@ -43,6 +45,24 @@ func (s *ValidateReferencesSuite) TestNoReferences_NoChecksPerformed() {
 
 	s.Require().NoError(err)
 	s.Empty(fieldErrs)
+}
+
+func (s *ValidateReferencesSuite) TestArtisans_ReportsOnlyMissingOnes() {
+	s.mockArtisans.EXPECT().Get(mock.Anything, "alice", "a1").Return(&repository.Artisan{ID: "a1"}, nil)
+	s.mockArtisans.EXPECT().Get(mock.Anything, "alice", "a2").Return(nil, repository.ErrNotFound)
+
+	fieldErrs, err := s.validate(repository.Build{Artisans: []string{"a1", "a2"}})
+
+	s.Require().NoError(err)
+	s.Equal([]buildrefs.FieldError{{Field: "artisans[1]", Value: "a2", Reason: "does not reference an artisan in your collection"}}, fieldErrs)
+}
+
+func (s *ValidateReferencesSuite) TestArtisanReadFails_ReturnsError() {
+	s.mockArtisans.EXPECT().Get(mock.Anything, "alice", "a1").Return(nil, errors.New("boom"))
+
+	_, err := s.validate(repository.Build{Artisans: []string{"a1"}})
+
+	s.Require().Error(err)
 }
 
 func (s *ValidateReferencesSuite) TestValidKeyboard_Succeeds() {

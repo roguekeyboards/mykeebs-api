@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
+	"github.com/roguekeyboards/mykeebs-api/internal/availability"
 	"github.com/roguekeyboards/mykeebs-api/internal/handlers/api"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository/mocks"
@@ -57,7 +58,7 @@ func (s *ArtisanToAPISuite) SetupTest() {
 }
 
 func (s *ArtisanToAPISuite) TestFullRoundTrip_PreservesEveryField() {
-	out, err := s.mapper.ToAPI(s.T().Context(), fullRepoArtisan(), true, repository.ProfilePreferences{Currency: "USD"})
+	out, err := s.mapper.ToAPI(s.T().Context(), fullRepoArtisan(), true, repository.ProfilePreferences{Currency: "USD"}, availability.Usage{})
 	s.Require().NoError(err)
 
 	s.Equal(api.Artisan{
@@ -78,13 +79,14 @@ func (s *ArtisanToAPISuite) TestFullRoundTrip_PreservesEveryField() {
 			EstimatedDeliveryDate: &openapi_types.Date{Time: time.Date(2026, 4, 30, 0, 0, 0, 0, time.UTC)},
 			OrderStatus:           strPtr("Delivered"),
 		},
+		Available:  true,
 		Notes:      strPtr("anodized"),
 		Visibility: new(api.VisibilityPublic),
 	}, out)
 }
 
 func (s *ArtisanToAPISuite) TestNonOwnerWithoutShowPriceToOthers_OmitsPriceAndVisibility() {
-	out, err := s.mapper.ToAPI(s.T().Context(), fullRepoArtisan(), false, repository.ProfilePreferences{Currency: "USD"})
+	out, err := s.mapper.ToAPI(s.T().Context(), fullRepoArtisan(), false, repository.ProfilePreferences{Currency: "USD"}, availability.Usage{})
 	s.Require().NoError(err)
 
 	s.Nil(out.Visibility)
@@ -100,7 +102,7 @@ func (s *ArtisanToAPISuite) TestKeycapSet_Resolved() {
 	s.keycapSets.EXPECT().Get(mock.Anything, "alice", "ks1").
 		Return(&repository.KeycapSet{ID: "ks1", Brand: "GMK", Name: "Metropolis R2", Profile: strPtr("Cherry/CYL")}, nil)
 
-	out, err := s.mapper.ToAPI(s.T().Context(), a, false, repository.ProfilePreferences{})
+	out, err := s.mapper.ToAPI(s.T().Context(), a, false, repository.ProfilePreferences{}, availability.Usage{})
 	s.Require().NoError(err)
 
 	s.Equal(&api.KeycapSetRef{Id: "ks1", Brand: "GMK", Name: "Metropolis R2", Profile: strPtr("Cherry/CYL")}, out.KeycapSet)
@@ -111,7 +113,7 @@ func (s *ArtisanToAPISuite) TestKeycapSetDeleted_Omitted() {
 	a.KeycapSetID = strPtr("ks1")
 	s.keycapSets.EXPECT().Get(mock.Anything, "alice", "ks1").Return(nil, repository.ErrNotFound)
 
-	out, err := s.mapper.ToAPI(s.T().Context(), a, true, repository.ProfilePreferences{})
+	out, err := s.mapper.ToAPI(s.T().Context(), a, true, repository.ProfilePreferences{}, availability.Usage{})
 	s.Require().NoError(err)
 
 	s.Nil(out.KeycapSet)
@@ -122,7 +124,7 @@ func (s *ArtisanToAPISuite) TestKeycapSetReadError_Propagates() {
 	a.KeycapSetID = strPtr("ks1")
 	s.keycapSets.EXPECT().Get(mock.Anything, "alice", "ks1").Return(nil, errors.New("boom"))
 
-	_, err := s.mapper.ToAPI(s.T().Context(), a, true, repository.ProfilePreferences{})
+	_, err := s.mapper.ToAPI(s.T().Context(), a, true, repository.ProfilePreferences{}, availability.Usage{})
 
 	s.Require().Error(err)
 }
@@ -134,7 +136,7 @@ func (s *ArtisanToAPISuite) TestApprovedImage_Signed() {
 	a.ImageStatus = repository.ImageStatusApproved
 	s.images.EXPECT().SignGet(mock.Anything, key).Return("https://example.com/a1", nil)
 
-	out, err := s.mapper.ToAPI(s.T().Context(), a, false, repository.ProfilePreferences{})
+	out, err := s.mapper.ToAPI(s.T().Context(), a, false, repository.ProfilePreferences{}, availability.Usage{})
 	s.Require().NoError(err)
 
 	s.Require().NotNil(out.Image)
@@ -148,11 +150,11 @@ func (s *ArtisanToAPISuite) TestRejectedImage_OwnerSeesReasonWithoutURL() {
 	a.ImageStatus = repository.ImageStatusRejected
 	a.ImageRejectionReason = strPtr("Explicit")
 
-	owner, err := s.mapper.ToAPI(s.T().Context(), a, true, repository.ProfilePreferences{})
+	owner, err := s.mapper.ToAPI(s.T().Context(), a, true, repository.ProfilePreferences{}, availability.Usage{})
 	s.Require().NoError(err)
 	s.Equal(&api.Image{Status: new(api.ImageStatusRejected), RejectionReason: strPtr("Explicit")}, owner.Image)
 
-	other, err := s.mapper.ToAPI(s.T().Context(), a, false, repository.ProfilePreferences{})
+	other, err := s.mapper.ToAPI(s.T().Context(), a, false, repository.ProfilePreferences{}, availability.Usage{})
 	s.Require().NoError(err)
 	s.Nil(other.Image)
 }
@@ -164,7 +166,7 @@ func (s *ArtisanToAPISuite) TestSignFails_ReturnsError() {
 	a.ImageStatus = repository.ImageStatusApproved
 	s.images.EXPECT().SignGet(mock.Anything, key).Return("", errors.New("no key"))
 
-	_, err := s.mapper.ToAPI(s.T().Context(), a, false, repository.ProfilePreferences{})
+	_, err := s.mapper.ToAPI(s.T().Context(), a, false, repository.ProfilePreferences{}, availability.Usage{})
 
 	s.Require().Error(err)
 }
@@ -173,13 +175,13 @@ func (s *ArtisanToAPISuite) TestMalformedStoredDate_ReturnsError() {
 	a := fullRepoArtisan()
 	a.Purchase.OrderDate = strPtr("04/14/2026")
 
-	_, err := s.mapper.ToAPI(s.T().Context(), a, true, repository.ProfilePreferences{})
+	_, err := s.mapper.ToAPI(s.T().Context(), a, true, repository.ProfilePreferences{}, availability.Usage{})
 
 	s.Require().Error(err)
 }
 
 func (s *ArtisanToAPISuite) TestStripPrices_ClearsPriceKeepsRest() {
-	out, err := s.mapper.ToAPI(s.T().Context(), fullRepoArtisan(), true, repository.ProfilePreferences{Currency: "USD"})
+	out, err := s.mapper.ToAPI(s.T().Context(), fullRepoArtisan(), true, repository.ProfilePreferences{Currency: "USD"}, availability.Usage{})
 	s.Require().NoError(err)
 
 	s.mapper.StripPrices(&out)

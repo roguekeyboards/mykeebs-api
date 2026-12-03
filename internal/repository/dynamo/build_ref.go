@@ -45,7 +45,7 @@ func (m refMarker) sortKey() string {
 const refMarkerPrefix = "zREF#"
 
 // deriveRefMarkers computes the full set of refMarkers for b's current
-// Keyboard/Switches/ECParts/KeycapKits. A KeycapKit's refID is the composite
+// Keyboard/Switches/ECParts/KeycapKits/Artisans. A KeycapKit's refID is the composite
 // "<KeycapSetID>#<KitID>", so a whole-KeycapSet delete can find every
 // referencing build via a begins_with(ref_id, "<SetID>#") query without a
 // separate set-level marker - a Build never references a bare KeycapSet
@@ -69,6 +69,10 @@ func deriveRefMarkers(ownerID string, b repository.Build) []refMarker {
 	for _, entry := range b.KeycapKits {
 		refID := fmt.Sprintf("%s#%s", entry.KeycapSet, entry.Kit)
 		markers = append(markers, refMarker{ownerID: ownerID, refType: repository.RefTypeKeycapKit, refID: refID, buildID: b.ID})
+	}
+
+	for _, id := range b.Artisans {
+		markers = append(markers, refMarker{ownerID: ownerID, refType: repository.RefTypeArtisan, refID: id, buildID: b.ID})
 	}
 
 	slices.SortFunc(markers, func(a, b refMarker) int { return strings.Compare(a.sortKey(), b.sortKey()) })
@@ -149,6 +153,11 @@ func (r *BuildRepository) FindBuildsReferencingSwitch(ctx context.Context, owner
 // FindBuildsReferencingECPart implements repository.BuildRepository.
 func (r *BuildRepository) FindBuildsReferencingECPart(ctx context.Context, ownerID, ecPartID string) ([]string, error) {
 	return r.findReferencingBuilds(ctx, ownerID, repository.RefTypeECPart, ecPartID)
+}
+
+// FindBuildsReferencingArtisan implements repository.BuildRepository.
+func (r *BuildRepository) FindBuildsReferencingArtisan(ctx context.Context, ownerID, artisanID string) ([]string, error) {
+	return r.findReferencingBuilds(ctx, ownerID, repository.RefTypeArtisan, artisanID)
 }
 
 // FindBuildsReferencingKeycapKit implements repository.BuildRepository. The

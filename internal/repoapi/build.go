@@ -14,17 +14,19 @@ import (
 )
 
 // Build maps repository.Build to and from its wire representations,
-// resolving the Keyboard/Switch/KeycapSet references it carries.
+// resolving the Keyboard/Switch/KeycapSet/Artisan references it carries.
 type Build struct {
 	Images         repository.BuildImageStore
 	KitImages      repository.KeycapKitImageStore
 	KeyboardImages repository.KeyboardImageStore
 	SwitchImages   repository.SwitchImageStore
 	ECPartImages   repository.ECPartImageStore
+	ArtisanImages  repository.ArtisanImageStore
 	KeyboardRepo   repository.KeyboardRepository
 	SwitchRepo     repository.SwitchRepository
 	ECPartRepo     repository.ECPartRepository
 	KeycapSetRepo  repository.KeycapSetRepository
+	ArtisanRepo    repository.ArtisanRepository
 }
 
 // ToAPI maps a repository.Build to its wire representation, resolving the
@@ -72,6 +74,11 @@ func (b Build) ToAPI(ctx context.Context, build repository.Build, isOwner bool, 
 		return api.Build{}, err
 	}
 
+	artisans, artisansCost, err := b.artisanRefsToAPI(ctx, build.UserID, build.Artisans, isOwner)
+	if err != nil {
+		return api.Build{}, err
+	}
+
 	out := api.Build{
 		Id:            build.ID,
 		Keyboard:      keyboardRef,
@@ -84,6 +91,7 @@ func (b Build) ToAPI(ctx context.Context, build repository.Build, isOwner bool, 
 		Switches:      switches,
 		EcParts:       ecParts,
 		KeycapSets:    keycapSets,
+		Artisans:      artisans,
 		BuildDate:     buildDate,
 		Notes:         build.Notes,
 		Visibility:    ownerVisibility(build.Visibility, isOwner),
@@ -96,7 +104,7 @@ func (b Build) ToAPI(ctx context.Context, build repository.Build, isOwner bool, 
 			stabsPrice = build.Stabs.Price
 		}
 		out.TotalCost = roundCents(sumKnownCosts(
-			kb.Purchase.Price, plate.Price(), pcb.Price(), switchesCost, ecPartsCost, keycapKitsCost, stabsPrice))
+			kb.Purchase.Price, plate.Price(), pcb.Price(), switchesCost, ecPartsCost, keycapKitsCost, artisansCost, stabsPrice))
 	}
 	out.Currency = ownerPrefs.CurrencyFor(out.TotalCost)
 
@@ -121,6 +129,7 @@ func (b Build) ToRepo(in api.BuildInput) repository.Build {
 		Switches:      b.switchEntriesToRepo(in.Switches),
 		ECParts:       b.ecPartEntriesToRepo(in.EcParts),
 		KeycapKits:    b.keycapKitEntriesToRepo(in.KeycapKits),
+		Artisans:      b.artisansToRepo(in.Artisans),
 		BuildDate:     b.dateToRepo(in.BuildDate),
 		Notes:         in.Notes,
 		Visibility:    repository.Visibility(in.Visibility),
@@ -241,6 +250,14 @@ func (b Build) ecPartEntriesToRepo(entries *[]api.BuildECPartEntry) []repository
 	}
 
 	return out
+}
+
+func (b Build) artisansToRepo(ids *[]string) []string {
+	if ids == nil {
+		return nil
+	}
+
+	return *ids
 }
 
 func (b Build) keycapKitEntriesToRepo(entries *[]api.BuildKeycapKitEntry) []repository.BuildKeycapKitEntry {
@@ -529,6 +546,52 @@ func (b Build) ecPartEntriesResolvedToAPI(
 				entryCost := *unitPrice * float64(e.Count)
 				costs[i] = &entryCost
 			}
+		})
+	}
+	wg.Wait()
+
+	if err := errors.Join(errs...); err != nil {
+		return nil, nil, err
+	}
+
+	return &out, sumKnownCosts(costs...), nil
+}
+
+// artisanRefsToAPI resolves each id into a denormalized reference via a
+// per-artisan ArtisanRepo.Get, run concurrently. Also returns the summed
+// purchase price across artisans with a known price.
+func (b Build) artisanRefsToAPI(
+	ctx context.Context, ownerID string, ids []string, isOwner bool,
+) (*[]api.BuildArtisanRef, *float64, error) {
+	if ids == nil {
+		return nil, nil, nil //nolint:nilnil // no artisans is a valid, expected result
+	}
+
+	out := make([]api.BuildArtisanRef, len(ids))
+	costs := make([]*float64, len(ids))
+	errs := make([]error, len(ids))
+
+	var wg sync.WaitGroup
+	for i, id := range ids {
+		wg.Go(func() {
+			a, err := b.ArtisanRepo.Get(ctx, ownerID, id)
+			if err != nil {
+				errs[i] = fmt.Errorf("getting artisan %q: %w", id, err)
+				return
+			}
+
+			out[i] = api.BuildArtisanRef{Id: a.ID, Maker: a.Maker, Name: a.Name, Colorway: a.Colorway}
+
+			if a.ImagePath != nil && servedInRef(a.ImageStatus, isOwner) {
+				url, err := b.ArtisanImages.SignGet(ctx, *a.ImagePath)
+				if err != nil {
+					errs[i] = fmt.Errorf("signing artisan image for artisan %q: %w", id, err)
+					return
+				}
+				out[i].ImageUrl = &url
+			}
+
+			costs[i] = a.Purchase.Price
 		})
 	}
 	wg.Wait()

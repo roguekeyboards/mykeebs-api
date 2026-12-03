@@ -1999,12 +1999,37 @@ paths:
       summary: Delete an artisan
       operationId: deleteArtisan
       description: >
-        userId must be the caller's own subject; deleting another user's artisan always returns 404. Also deletes its image.
+        userId must be the caller's own subject; deleting another user's artisan always returns 404.
+        Also deletes its image. on_delete controls what happens if the artisan is still used by a
+        build: "block" (the default) fails with 409 and lists the blocking build ids; "cascade"
+        deletes the artisan and every build that uses it, returning their ids.
+      parameters:
+        - name: on_delete
+          in: query
+          schema:
+            type: string
+            enum: [block, cascade]
+            default: block
+          description: How to handle an artisan still used by one or more builds.
       responses:
+        "200":
+          description: Deleted via cascade; lists the builds that were also deleted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CascadeDeleteResult"
         "204":
-          description: Deleted.
+          description: Deleted (no builds used it).
+        "400":
+          $ref: "#/components/responses/ProblemResponse"
         "404":
           $ref: "#/components/responses/NotFoundResponse"
+        "409":
+          description: Blocked by one or more builds using it (on_delete=block, the default).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         default:
           $ref: "#/components/responses/ProblemResponse"
 
@@ -3739,6 +3764,28 @@ components:
             12 to 24 hours and unchanged for up to 12. Don't persist it;
             fetch the item again for a new one once it expires.
 
+    BuildArtisanRef:
+      type: object
+      description: A build's denormalized artisan reference.
+      required: [id, maker, name]
+      properties:
+        id:
+          type: string
+        maker:
+          type: string
+        name:
+          type: string
+        colorway:
+          type: string
+        image_url:
+          type: string
+          format: uri
+          description: >
+            A signed URL for the referenced artisan's image, if it has one
+            the caller may see (see BuildKeyboardRef.image_url). It's valid
+            for 12 to 24 hours and unchanged for up to 12. Don't persist it;
+            fetch the item again for a new one once it expires.
+
     BuildECPartEntryResolved:
       type: object
       required: [ec_part, count]
@@ -3892,6 +3939,16 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BuildKeycapKitEntry"
+        artisans:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            pattern: "\\S"
+          description: >
+            IDs of the caller's Artisan resources on this build. Each is one
+            keycap, so an artisan is listed at most once.
         build_date:
           type: string
           format: date
@@ -3904,7 +3961,7 @@ components:
       type: object
       description: >
         The read representation of a build. Unlike BuildInput, keyboard,
-        switches[].switch and ec_parts[].ec_part are denormalized into
+        switches[].switch, ec_parts[].ec_part and artisans are denormalized into
         resolved reference objects rather than bare ids, and BuildInput's keycap_kits are
         grouped by set into keycap_sets, so a client can render a build
         without follow-up requests. The build's
@@ -3945,6 +4002,10 @@ components:
           description: >
             The keycap sets whose kits the build uses, in the order each set
             first appears in the build's keycap_kits.
+        artisans:
+          type: array
+          items:
+            $ref: "#/components/schemas/BuildArtisanRef"
         build_date:
           type: string
           format: date
@@ -3968,7 +4029,7 @@ components:
           description: >
             Total cost of the build's priced components (the keyboard's
             base price, its plate and PCB, switches or EC parts, keycap kits,
-            stabs).
+            artisans, stabs).
             Components with no known price are excluded rather than
             treated as zero, so this may undercount.
         currency:
@@ -4138,7 +4199,7 @@ components:
 
     Artisan:
       type: object
-      required: [id, maker, name]
+      required: [id, maker, name, available]
       properties:
         id:
           type: string
@@ -4163,6 +4224,13 @@ components:
             given or that set has since been deleted.
         purchase:
           $ref: "#/components/schemas/Purchase"
+        available:
+          type: boolean
+          description: >
+            Derived, read-only: whether the artisan is free for a new build.
+            True when its purchase.order_status is Delivered and it isn't on
+            any keyboard's current build (its newest by build_date; one
+            without a build_date counts as oldest).
         notes:
           type: string
         visibility:

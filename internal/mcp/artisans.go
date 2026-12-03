@@ -3,14 +3,17 @@ package mcp
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/roguekeyboards/mykeebs-api/internal/artisandelete"
 	"github.com/roguekeyboards/mykeebs-api/internal/artisanrefs"
 	"github.com/roguekeyboards/mykeebs-api/internal/authz"
+	"github.com/roguekeyboards/mykeebs-api/internal/availability"
+	"github.com/roguekeyboards/mykeebs-api/internal/cascadedelete"
 	"github.com/roguekeyboards/mykeebs-api/internal/log"
 	"github.com/roguekeyboards/mykeebs-api/internal/lookup"
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
@@ -26,7 +29,7 @@ var errArtisanAlreadyExists = errors.New("artisan already exists")
 
 var listArtisansTool = &mcp.Tool{
 	Name:        "list_artisans",
-	Description: "Lists artisan keycaps in a user's collection, most useful for browsing. Returns an abbreviated shape; call get_artisan for a single artisan's full details. Omit user_id to list your own artisans. Set keycap_set_id to only return artisans that go with that keycap set.",
+	Description: "Lists artisan keycaps in a user's collection, most useful for browsing. Returns an abbreviated shape; call get_artisan for a single artisan's full details. Omit user_id to list your own artisans. Set keycap_set_id to only return artisans that go with that keycap set. To find artisans for a new build, set available_only and keep paging until next_cursor is empty.",
 }
 
 var getArtisanTool = &mcp.Tool{
@@ -46,7 +49,7 @@ var updateArtisanTool = &mcp.Tool{
 
 var deleteArtisanTool = &mcp.Tool{
 	Name:        "delete_artisan",
-	Description: "Removes an artisan keycap and its image from your own collection. Idempotent: deleting an artisan that isn't there succeeds.",
+	Description: "Removes an artisan keycap and its image from your own collection. Idempotent: deleting an artisan that isn't there succeeds. on_delete controls what happens if a build still uses this artisan: \"block\" (default) fails and lists the blocking build ids; \"cascade\" deletes the artisan and every build using it.",
 }
 
 var setArtisanImageTool = &mcp.Tool{
@@ -61,6 +64,7 @@ var deleteArtisanImageTool = &mcp.Tool{
 
 func handleListArtisans(
 	repo repository.ArtisanRepository,
+	buildRepo repository.BuildRepository,
 	prefs repository.PreferencesReader,
 ) mcp.ToolHandlerFor[schema.ListArtisansInput, schema.ListArtisansOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.ListArtisansInput) (*mcp.CallToolResult, schema.ListArtisansOutput, error) {
@@ -86,10 +90,20 @@ func handleListArtisans(
 			return nil, schema.ListArtisansOutput{}, errors.New("failed to list artisans")
 		}
 
+		usage, err := availability.Load(ctx, buildRepo, ownerID)
+		if err != nil {
+			log.FromContext(ctx).Error("loading build usage", log.Error, err)
+			return nil, schema.ListArtisansOutput{}, errors.New("failed to list artisans")
+		}
+
 		isOwner := authz.IsOwner(ctx, ownerID)
-		items := make([]schema.ArtisanSummary, len(artisans))
-		for i, a := range artisans {
-			items[i] = repomcp.Artisan{}.ToMCPSummary(a, isOwner, ownerPrefs)
+		items := make([]schema.ArtisanSummary, 0, len(artisans))
+		for _, a := range artisans {
+			item := repomcp.Artisan{}.ToMCPSummary(a, isOwner, ownerPrefs, usage)
+			if in.AvailableOnly && !item.Available {
+				continue
+			}
+			items = append(items, item)
 		}
 
 		return nil, schema.ListArtisansOutput{Artisans: items, NextCursor: nextCursor}, nil
@@ -99,6 +113,7 @@ func handleListArtisans(
 func handleGetArtisan(
 	repo repository.ArtisanRepository,
 	keycapSetRepo repository.KeycapSetRepository,
+	buildRepo repository.BuildRepository,
 	prefs repository.PreferencesReader,
 ) mcp.ToolHandlerFor[schema.GetArtisanInput, schema.GetArtisanOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.GetArtisanInput) (*mcp.CallToolResult, schema.GetArtisanOutput, error) {
@@ -130,7 +145,13 @@ func handleGetArtisan(
 			return nil, schema.GetArtisanOutput{}, errors.New("failed to get artisan")
 		}
 
-		return nil, schema.GetArtisanOutput{Artisan: repomcp.Artisan{}.ToMCP(*a, isOwner, ownerPrefs)}, nil
+		usage, err := availability.Load(ctx, buildRepo, ownerID)
+		if err != nil {
+			log.FromContext(ctx).Error("loading build usage", log.Error, err, log.ArtisanID, in.ArtisanID)
+			return nil, schema.GetArtisanOutput{}, errors.New("failed to get artisan")
+		}
+
+		return nil, schema.GetArtisanOutput{Artisan: repomcp.Artisan{}.ToMCP(*a, isOwner, ownerPrefs, usage)}, nil
 	}
 }
 
@@ -162,13 +183,14 @@ func handleCreateArtisan(
 			return nil, schema.CreateArtisanOutput{}, errors.New("failed to create artisan")
 		}
 
-		return nil, schema.CreateArtisanOutput{Artisan: repomcp.Artisan{}.ToMCP(*created, true, ownerPrefs)}, nil
+		return nil, schema.CreateArtisanOutput{Artisan: repomcp.Artisan{}.ToMCP(*created, true, ownerPrefs, availability.Usage{})}, nil
 	}
 }
 
 func handleUpdateArtisan(
 	repo repository.ArtisanRepository,
 	keycapSetRepo repository.KeycapSetRepository,
+	buildRepo repository.BuildRepository,
 	prefs repository.PreferencesReader,
 ) mcp.ToolHandlerFor[schema.UpdateArtisanInput, schema.UpdateArtisanOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.UpdateArtisanInput) (*mcp.CallToolResult, schema.UpdateArtisanOutput, error) {
@@ -185,31 +207,49 @@ func handleUpdateArtisan(
 			return nil, schema.UpdateArtisanOutput{}, errors.New("failed to update artisan")
 		}
 
+		subject, err := callerSubject(ctx)
+		if err != nil {
+			return nil, schema.UpdateArtisanOutput{}, err
+		}
+		usage, err := availability.Load(ctx, buildRepo, subject)
+		if err != nil {
+			log.FromContext(ctx).Error("loading build usage", log.Error, err, log.ArtisanID, a.ID)
+			return nil, schema.UpdateArtisanOutput{}, errors.New("failed to update artisan")
+		}
+
 		updated, err := repo.Update(ctx, a)
 		if mutErr := handleMutationError(ctx, err, log.ArtisanID, a.ID); mutErr != nil {
 			return nil, schema.UpdateArtisanOutput{}, mutErr
 		}
 
-		return nil, schema.UpdateArtisanOutput{Artisan: repomcp.Artisan{}.ToMCP(*updated, true, ownerPrefs)}, nil
+		return nil, schema.UpdateArtisanOutput{Artisan: repomcp.Artisan{}.ToMCP(*updated, true, ownerPrefs, usage)}, nil
 	}
 }
 
 func handleDeleteArtisan(
-	repo repository.ArtisanRepository,
-	images repository.ArtisanImageStore,
+	artisanRepo repository.ArtisanRepository,
+	buildRepo repository.BuildRepository,
+	buildImages repository.BuildImageStore,
+	artisanImages repository.ArtisanImageStore,
 ) mcp.ToolHandlerFor[schema.DeleteArtisanInput, schema.DeleteArtisanOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.DeleteArtisanInput) (*mcp.CallToolResult, schema.DeleteArtisanOutput, error) {
+		onDelete, _ := cascadedelete.ParseOnDelete(in.OnDelete)
+
 		ownerID, err := resolveOwnerID(ctx, "")
 		if err != nil {
 			return nil, schema.DeleteArtisanOutput{}, err
 		}
 
-		if err := artisandelete.Delete(ctx, repo, images, ownerID, in.ArtisanID); err != nil {
+		result, err := cascadedelete.DeleteArtisan(ctx, artisanRepo, buildRepo, buildImages, artisanImages, ownerID, in.ArtisanID, onDelete)
+		if blocked, ok := errors.AsType[*cascadedelete.BlockedError](err); ok {
+			return nil, schema.DeleteArtisanOutput{}, fmt.Errorf("artisan is still used by builds: %s", strings.Join(blocked.BuildIDs, ", "))
+		}
+		if err != nil {
 			log.FromContext(ctx).Error("deleting artisan", log.ArtisanID, in.ArtisanID, log.Error, err)
 			return nil, schema.DeleteArtisanOutput{}, errors.New("failed to delete artisan")
 		}
 
-		return nil, schema.DeleteArtisanOutput{}, nil
+		return nil, schema.DeleteArtisanOutput{DeletedBuildIDs: result.DeletedBuildIDs}, nil
 	}
 }
 

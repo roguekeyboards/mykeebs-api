@@ -70,10 +70,12 @@ func New(
 		KeyboardImages: keyboardImageStore,
 		SwitchImages:   switchImageStore,
 		ECPartImages:   ecPartImageStore,
+		ArtisanImages:  artisanImageStore,
 		KeyboardRepo:   keyboardRepo,
 		SwitchRepo:     switchRepo,
 		ECPartRepo:     ecPartRepo,
 		KeycapSetRepo:  keycapSetRepo,
+		ArtisanRepo:    artisanRepo,
 	}
 	dr := repoapi.Deskmat{Images: deskmatImageStore, KeycapSetRepo: keycapSetRepo}
 	ar := repoapi.Artisan{Images: artisanImageStore, KeycapSetRepo: keycapSetRepo}
@@ -204,11 +206,11 @@ func New(
 	mux.Handle("GET /v1/users/{userId}/builds",
 		middleware.OptionalAuth(verifier)(ownerPrefs(validate(handlers.ListBuilds(buildRepo, br)))))
 	mux.Handle("POST /v1/users/{userId}/builds",
-		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.CreateBuild(buildRepo, br, keyboardRepo, switchRepo, ecPartRepo, keycapSetRepo)))))
+		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.CreateBuild(buildRepo, br, keyboardRepo, switchRepo, ecPartRepo, keycapSetRepo, artisanRepo)))))
 	mux.Handle("GET /v1/users/{userId}/builds/{buildId}",
 		middleware.OptionalAuth(verifier)(ownerPrefs(validate(handlers.GetBuild(buildRepo, br)))))
 	mux.Handle("PUT /v1/users/{userId}/builds/{buildId}",
-		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.UpdateBuild(buildRepo, br, keyboardRepo, switchRepo, ecPartRepo, keycapSetRepo)))))
+		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.UpdateBuild(buildRepo, br, keyboardRepo, switchRepo, ecPartRepo, keycapSetRepo, artisanRepo)))))
 	mux.Handle("DELETE /v1/users/{userId}/builds/{buildId}",
 		middleware.RequireAuthorizerIdentity(validate(handlers.DeleteBuild(buildRepo, buildImageStore))))
 	mux.Handle("POST /v1/users/{userId}/builds/{buildId}/images",
@@ -236,15 +238,15 @@ func New(
 	// security: [{}, BearerAuth] in api/openapi.yaml - anonymous callers see
 	// only public artisans.
 	mux.Handle("GET /v1/users/{userId}/artisans",
-		middleware.OptionalAuth(verifier)(ownerPrefs(validate(handlers.ListArtisans(artisanRepo, ar)))))
+		middleware.OptionalAuth(verifier)(ownerPrefs(validate(handlers.ListArtisans(artisanRepo, buildRepo, ar)))))
 	mux.Handle("GET /v1/users/{userId}/artisans/{artisanId}",
-		middleware.OptionalAuth(verifier)(ownerPrefs(validate(handlers.GetArtisan(artisanRepo, ar)))))
+		middleware.OptionalAuth(verifier)(ownerPrefs(validate(handlers.GetArtisan(artisanRepo, buildRepo, ar)))))
 	mux.Handle("POST /v1/users/{userId}/artisans",
 		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.CreateArtisan(artisanRepo, keycapSetRepo, ar)))))
 	mux.Handle("PUT /v1/users/{userId}/artisans/{artisanId}",
-		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.UpdateArtisan(artisanRepo, keycapSetRepo, ar)))))
+		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.UpdateArtisan(artisanRepo, keycapSetRepo, buildRepo, ar)))))
 	mux.Handle("DELETE /v1/users/{userId}/artisans/{artisanId}",
-		middleware.RequireAuthorizerIdentity(validate(handlers.DeleteArtisan(artisanRepo, artisanImageStore))))
+		middleware.RequireAuthorizerIdentity(validate(handlers.DeleteArtisan(artisanRepo, buildRepo, buildImageStore, artisanImageStore))))
 	mux.Handle("POST /v1/users/{userId}/artisans/{artisanId}/image",
 		middleware.RequireAuthorizerIdentity(validate(handlers.SetArtisanImage(artisanRepo, artisanImageStore, uploads))))
 	mux.Handle("DELETE /v1/users/{userId}/artisans/{artisanId}/image",

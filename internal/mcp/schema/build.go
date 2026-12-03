@@ -52,6 +52,7 @@ type BuildInput struct {
 	Switches      []BuildSwitchEntry    `json:"switches,omitempty" jsonschema:"the switches used and how many of each"`
 	ECParts       []BuildECPartEntry    `json:"ec_parts,omitempty" jsonschema:"the EC parts used and how many of each"`
 	KeycapKits    []BuildKeycapKitEntry `json:"keycap_kits,omitempty" jsonschema:"the keycap kits used"`
+	Artisans      []string              `json:"artisans,omitempty" jsonschema:"the ids of the caller's artisans on this build; each is one keycap, so list an artisan at most once"`
 	BuildDate     *string               `json:"build_date,omitempty" jsonschema:"when the build was assembled (YYYY-MM-DD)"`
 	Notes         *string               `json:"notes,omitempty" jsonschema:"free-form notes"`
 	Visibility    string                `json:"visibility" jsonschema:"who can read this build; one of \"public\", \"authenticated\", \"private\""`
@@ -71,6 +72,7 @@ type Build struct {
 	Switches      []BuildSwitchEntry    `json:"switches,omitempty" jsonschema:"the switches used and how many of each"`
 	ECParts       []BuildECPartEntry    `json:"ec_parts,omitempty" jsonschema:"the EC parts used and how many of each"`
 	KeycapKits    []BuildKeycapKitEntry `json:"keycap_kits,omitempty" jsonschema:"the keycap kits used"`
+	Artisans      []string              `json:"artisans,omitempty" jsonschema:"the ids of the artisans on this build; call get_artisan for their details"`
 	BuildDate     *string               `json:"build_date,omitempty" jsonschema:"when the build was assembled (YYYY-MM-DD)"`
 	Notes         *string               `json:"notes,omitempty" jsonschema:"free-form notes"`
 	Visibility    *string               `json:"visibility,omitempty" jsonschema:"who can read this build; one of \"public\", \"authenticated\", \"private\"; only ever present for the build's owner"`

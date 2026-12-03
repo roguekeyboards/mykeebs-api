@@ -23,7 +23,7 @@ type FieldError struct {
 // referenced keyboard's plates and PCBs, and that the build lists the part
 // kind its build type takes: ec_parts for EC, switches otherwise. A list of
 // the wrong kind is reported, not fetched. It doesn't report an unset/empty Keyboard or
-// empty Switches/ECParts/KeycapKits entry - required/minLength constraints
+// empty Switches/ECParts/KeycapKits/Artisans entry - required/minLength constraints
 // upstream already guard those.
 //
 // "Doesn't exist" and "exists but owned by someone else" are reported
@@ -38,6 +38,7 @@ func ValidateReferences(
 	switchRepo repository.SwitchRepository,
 	ecPartRepo repository.ECPartRepository,
 	keycapSetRepo repository.KeycapSetRepository,
+	artisanRepo repository.ArtisanRepository,
 ) ([]FieldError, error) {
 	fieldErrs, switches, ecParts := partKindErrors(b)
 
@@ -144,6 +145,23 @@ func ValidateReferences(
 				Field: fmt.Sprintf("keycap_kits[%d].kit", i), Value: entry.Kit,
 				Reason: fmt.Sprintf("does not reference a kit in keycap set %q", entry.KeycapSet),
 			})
+		}
+	}
+
+	for i, id := range b.Artisans {
+		if id == "" {
+			continue
+		}
+
+		_, err := artisanRepo.Get(ctx, ownerID, id)
+		switch {
+		case errors.Is(err, repository.ErrNotFound):
+			fieldErrs = append(fieldErrs, FieldError{
+				Field: fmt.Sprintf("artisans[%d]", i), Value: id,
+				Reason: "does not reference an artisan in your collection",
+			})
+		case err != nil:
+			return nil, fmt.Errorf("checking artisan %q: %w", id, err)
 		}
 	}
 

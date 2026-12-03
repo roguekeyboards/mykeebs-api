@@ -3,6 +3,7 @@ package repoapi
 import (
 	"context"
 
+	"github.com/roguekeyboards/mykeebs-api/internal/availability"
 	"github.com/roguekeyboards/mykeebs-api/internal/handlers/api"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
@@ -19,8 +20,11 @@ type Artisan struct {
 // ownerPrefs.ShowPriceToOthers. keycap_set is resolved from the owner's
 // keycap sets and left out when that set no longer exists. Returns an error
 // if a stored purchase date doesn't match dateLayout, the keycap set can't
-// be read, or the image fails to sign.
-func (a Artisan) ToAPI(ctx context.Context, art repository.Artisan, isOwner bool, ownerPrefs repository.ProfilePreferences) (api.Artisan, error) {
+// be read, or the image fails to sign. usage is what the owner's current
+// builds use.
+func (a Artisan) ToAPI(
+	ctx context.Context, art repository.Artisan, isOwner bool, ownerPrefs repository.ProfilePreferences, usage availability.Usage,
+) (api.Artisan, error) {
 	purchase, err := a.purchaseToAPI(art.Purchase, isOwner, ownerPrefs)
 	if err != nil {
 		return api.Artisan{}, err
@@ -47,6 +51,7 @@ func (a Artisan) ToAPI(ctx context.Context, art repository.Artisan, isOwner bool
 		Material:   art.Material,
 		KeycapSet:  keycapSet,
 		Purchase:   purchase,
+		Available:  usage.ArtisanAvailable(art),
 		Notes:      art.Notes,
 		Visibility: ownerVisibility(art.Visibility, isOwner),
 		Image:      image,

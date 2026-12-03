@@ -23,6 +23,7 @@ type artisan struct {
 	KeycapSetID *string `json:"keycap_set_id"`
 	Visibility  string  `json:"visibility"`
 	HasImage    bool    `json:"has_image"`
+	Available   bool    `json:"available"`
 }
 
 func structured(result *sdkmcp.CallToolResult, out any) {

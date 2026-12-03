@@ -252,6 +252,35 @@ func (s *BuildRefSuite) TestFindBuildsReferencingECPart_QueriesGSIByOwnerAndECPa
 	s.Equal([]string{"b1"}, buildIDs)
 }
 
+func (s *BuildRefSuite) TestDeriveRefMarkers_Artisans() {
+	b := repository.Build{ID: "b1", Keyboard: "kb1", Artisans: []string{"a1", "a2"}}
+
+	markers := deriveRefMarkers("alice", b)
+
+	s.Require().Len(markers, 3)
+	s.Contains(markers, refMarker{ownerID: "alice", refType: "artisan", refID: "a1", buildID: "b1"})
+	s.Contains(markers, refMarker{ownerID: "alice", refType: "artisan", refID: "a2", buildID: "b1"})
+}
+
+func (s *BuildRefSuite) TestFindBuildsReferencingArtisan_QueriesGSIByOwnerAndArtisanID() {
+	mockClient := mocks.NewMockDynamoAPI(s.T())
+	repo := &BuildRepository{client: mockClient, tableName: "build-table"}
+
+	mockClient.EXPECT().
+		Query(mock.Anything, mock.MatchedBy(func(in *dynamodb.QueryInput) bool {
+			return *in.TableName == "build-table" && *in.IndexName == "BuildRefIndex" &&
+				in.ExpressionAttributeValues[":1"].(*types.AttributeValueMemberS).Value == "a1"
+		})).
+		Return(&dynamodb.QueryOutput{
+			Items: []map[string]types.AttributeValue{{"build_id": &types.AttributeValueMemberS{Value: "b1"}}},
+		}, nil)
+
+	buildIDs, err := repo.FindBuildsReferencingArtisan(s.T().Context(), "alice", "a1")
+
+	s.Require().NoError(err)
+	s.Equal([]string{"b1"}, buildIDs)
+}
+
 func (s *BuildRefSuite) TestDeriveRefMarkers_RepeatedPartGetsOneMarker() {
 	b := repository.Build{
 		ID:       "b1",

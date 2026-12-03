@@ -33,6 +33,7 @@ func (s *RestoreSuite) fullMap() *idMap {
 		}},
 		Switches: map[string]*mappedEntity{"sw-old": {NewID: "sw-new"}},
 		ECParts:  map[string]*mappedEntity{"ec-old": {NewID: "ec-new"}},
+		Artisans: map[string]*mappedEntity{"art-old": {NewID: "art-new"}},
 		KeycapSets: map[string]*mappedKeycaps{
 			"set-old": {NewID: "set-new", Kits: map[string]string{"kit-old": "kit-new"}},
 		},
@@ -426,4 +427,29 @@ func (s *RestoreSuite) TestRestoreKeycapSets_ResumeSkipsKitImageAlreadyPresent()
 
 	s.Require().NoError(err)
 	s.Equal([]string{"GET /v1/users/u-1/keycap-sets/set-new"}, calls)
+}
+
+func (s *RestoreSuite) TestBuildInputFromResolved_RemapsArtisans() {
+	full := api.Build{
+		Keyboard:   api.BuildKeyboardRef{Id: "kb-old"},
+		Visibility: new(api.Visibility("public")),
+		Artisans:   &[]api.BuildArtisanRef{{Id: "art-old", Maker: "Rama Works", Name: "R2"}},
+	}
+
+	got, err := buildInputFromResolved(full, s.fullMap())
+
+	s.Require().NoError(err)
+	s.Equal(&[]string{"art-new"}, got.Artisans)
+}
+
+func (s *RestoreSuite) TestBuildInputFromResolved_UnmappedArtisanIsError() {
+	full := api.Build{
+		Keyboard:   api.BuildKeyboardRef{Id: "kb-old"},
+		Visibility: new(api.Visibility("public")),
+		Artisans:   &[]api.BuildArtisanRef{{Id: "art-unknown"}},
+	}
+
+	_, err := buildInputFromResolved(full, s.fullMap())
+
+	s.Require().ErrorContains(err, "art-unknown")
 }

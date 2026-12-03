@@ -10,9 +10,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/roguekeyboards/mykeebs-api/internal/artisandelete"
 	"github.com/roguekeyboards/mykeebs-api/internal/artisanrefs"
 	"github.com/roguekeyboards/mykeebs-api/internal/authz"
+	"github.com/roguekeyboards/mykeebs-api/internal/availability"
+	"github.com/roguekeyboards/mykeebs-api/internal/cascadedelete"
 	"github.com/roguekeyboards/mykeebs-api/internal/handlers/api"
 	"github.com/roguekeyboards/mykeebs-api/internal/log"
 	"github.com/roguekeyboards/mykeebs-api/internal/lookup"
@@ -27,7 +28,7 @@ import (
 // ListArtisans lists the {userId} owner's artisans the caller may read, per
 // [authz.ReadableVisibilities]. Prices follow
 // [repository.ProfilePreferences.ShowPriceSummary].
-func ListArtisans(repo repository.ArtisanRepository, ar repoapi.Artisan) http.HandlerFunc {
+func ListArtisans(repo repository.ArtisanRepository, buildRepo repository.BuildRepository, ar repoapi.Artisan) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
 
@@ -55,6 +56,13 @@ func ListArtisans(repo repository.ArtisanRepository, ar repoapi.Artisan) http.Ha
 			return
 		}
 
+		usage, err := availability.Load(r.Context(), buildRepo, ownerID)
+		if err != nil {
+			log.FromContext(r.Context()).Error("loading build usage", log.Error, err)
+			problem.Internal(w, "failed to list artisans")
+			return
+		}
+
 		items := make([]api.Artisan, len(artisans))
 		errs := make([]error, len(artisans))
 
@@ -64,7 +72,7 @@ func ListArtisans(repo repository.ArtisanRepository, ar repoapi.Artisan) http.Ha
 		var wg sync.WaitGroup
 		for i, a := range artisans {
 			wg.Go(func() {
-				item, err := ar.ToAPI(ctx, a, isOwner, ownerPrefs)
+				item, err := ar.ToAPI(ctx, a, isOwner, ownerPrefs, usage)
 				if err != nil {
 					errs[i] = fmt.Errorf("mapping artisan %q to API: %w", a.ID, err)
 					return
@@ -96,7 +104,7 @@ func ListArtisans(repo repository.ArtisanRepository, ar repoapi.Artisan) http.Ha
 
 // GetArtisan returns 404, not 403, for an artisan the caller can't read, so
 // its existence isn't revealed.
-func GetArtisan(repo repository.ArtisanRepository, ar repoapi.Artisan) http.HandlerFunc {
+func GetArtisan(repo repository.ArtisanRepository, buildRepo repository.BuildRepository, ar repoapi.Artisan) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
 		id := r.PathValue("artisanId")
@@ -126,7 +134,14 @@ func GetArtisan(repo repository.ArtisanRepository, ar repoapi.Artisan) http.Hand
 			return
 		}
 
-		out, err := ar.ToAPI(r.Context(), *a, isOwner, ownerPrefs)
+		usage, err := availability.Load(r.Context(), buildRepo, ownerID)
+		if err != nil {
+			log.FromContext(r.Context()).Error("loading build usage", log.Error, err, log.ArtisanID, id)
+			problem.Internal(w, "failed to get artisan")
+			return
+		}
+
+		out, err := ar.ToAPI(r.Context(), *a, isOwner, ownerPrefs, usage)
 		if err != nil {
 			log.FromContext(r.Context()).Error("mapping artisan to API", log.Error, err, log.ArtisanID, id)
 			problem.Internal(w, "failed to get artisan")
@@ -207,7 +222,7 @@ func CreateArtisan(repo repository.ArtisanRepository, keycapSetRepo repository.K
 			return
 		}
 
-		out, err := ar.ToAPI(r.Context(), *created, true, ownerPrefs)
+		out, err := ar.ToAPI(r.Context(), *created, true, ownerPrefs, availability.Usage{})
 		if err != nil {
 			log.FromContext(r.Context()).Error("mapping artisan to API", log.Error, err, log.ArtisanID, created.ID)
 			problem.Internal(w, "failed to create artisan")
@@ -222,7 +237,9 @@ func CreateArtisan(repo repository.ArtisanRepository, keycapSetRepo repository.K
 
 // UpdateArtisan returns 404 when {userId} isn't the caller or the artisan
 // doesn't exist.
-func UpdateArtisan(repo repository.ArtisanRepository, keycapSetRepo repository.KeycapSetRepository, ar repoapi.Artisan) http.HandlerFunc {
+func UpdateArtisan(
+	repo repository.ArtisanRepository, keycapSetRepo repository.KeycapSetRepository, buildRepo repository.BuildRepository, ar repoapi.Artisan,
+) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
 		id := r.PathValue("artisanId")
@@ -246,12 +263,19 @@ func UpdateArtisan(repo repository.ArtisanRepository, keycapSetRepo repository.K
 			return
 		}
 
+		usage, err := availability.Load(r.Context(), buildRepo, ownerID)
+		if err != nil {
+			log.FromContext(r.Context()).Error("loading build usage", log.Error, err, log.ArtisanID, id)
+			problem.Internal(w, "failed to update artisan")
+			return
+		}
+
 		updated, err := repo.Update(r.Context(), a)
 		if handleMutationError(w, r, err, log.ArtisanID, id) {
 			return
 		}
 
-		out, err := ar.ToAPI(r.Context(), *updated, true, ownerPrefs)
+		out, err := ar.ToAPI(r.Context(), *updated, true, ownerPrefs, usage)
 		if err != nil {
 			log.FromContext(r.Context()).Error("mapping artisan to API", log.Error, err, log.ArtisanID, updated.ID)
 			problem.Internal(w, "failed to update artisan")
@@ -264,9 +288,14 @@ func UpdateArtisan(repo repository.ArtisanRepository, keycapSetRepo repository.K
 	}
 }
 
-// DeleteArtisan returns 404 when {userId} isn't the caller, and 204 for an
-// artisan that doesn't exist. See [artisandelete.Delete].
-func DeleteArtisan(repo repository.ArtisanRepository, images repository.ArtisanImageStore) http.HandlerFunc {
+// DeleteArtisan returns 404 for another user's artisan and applies the
+// on_delete query param (default block) per [cascadedelete.DeleteArtisan].
+func DeleteArtisan(
+	artisanRepo repository.ArtisanRepository,
+	buildRepo repository.BuildRepository,
+	buildImages repository.BuildImageStore,
+	artisanImages repository.ArtisanImageStore,
+) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
 		id := r.PathValue("artisanId")
@@ -276,9 +305,27 @@ func DeleteArtisan(repo repository.ArtisanRepository, images repository.ArtisanI
 			return
 		}
 
-		if err := artisandelete.Delete(r.Context(), repo, images, ownerID, id); err != nil {
+		onDelete, ok := cascadedelete.ParseOnDelete(r.URL.Query().Get("on_delete"))
+		if !ok {
+			problem.BadRequest(w, "on_delete must be block or cascade")
+			return
+		}
+
+		result, err := cascadedelete.DeleteArtisan(r.Context(), artisanRepo, buildRepo, buildImages, artisanImages, ownerID, id, onDelete)
+		if blocked, ok := errors.AsType[*cascadedelete.BlockedError](err); ok {
+			problem.StillReferenced(w, "artisan is still used by one or more builds", blocked.BuildIDs)
+			return
+		}
+		if err != nil {
 			log.FromContext(r.Context()).Error("deleting artisan", log.Error, err, log.ArtisanID, id)
 			problem.Internal(w, "failed to delete artisan")
+			return
+		}
+
+		if onDelete == cascadedelete.OnDeleteCascade {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusOK)
+			_ = json.NewEncoder(w).Encode(api.CascadeDeleteResult{DeletedBuildIds: result.DeletedBuildIDs})
 			return
 		}
 

@@ -32,6 +32,7 @@ type artisan struct {
 		Vendor *string  `json:"vendor"`
 		Price  *float64 `json:"price"`
 	} `json:"purchase"`
+	Available  bool    `json:"available"`
 	Notes      *string `json:"notes"`
 	Visibility *string `json:"visibility"`
 	Image      *struct {
