@@ -50,11 +50,13 @@ type Artisan struct {
 // owner explicitly; the writes act on the caller from ctx.
 type ArtisanRepository interface {
 	// List returns up to limit artisans owned by ownerID whose Visibility
-	// is in visibilities, ordered by ID. cursor, if non-empty, resumes from
-	// a previous call's returned cursor; the returned cursor is empty when
-	// there are no more pages. Only the last page has fewer than limit,
-	// and it can be empty.
-	List(ctx context.Context, ownerID string, visibilities []Visibility, limit int, cursor string) (artisans []Artisan, nextCursor string, err error)
+	// is in visibilities, ordered by ID. If keycapSetID is non-empty, only
+	// artisans whose KeycapSetID equals it are returned. cursor, if
+	// non-empty, resumes from a previous call's returned cursor; one issued
+	// under a different keycapSetID is ErrInvalidCursor. The returned cursor
+	// is empty when there are no more pages. Only the last page has fewer
+	// than limit, and it can be empty.
+	List(ctx context.Context, ownerID string, visibilities []Visibility, keycapSetID string, limit int, cursor string) (artisans []Artisan, nextCursor string, err error)
 
 	// Get returns the artisan owned by ownerID with the given id, or
 	// ErrNotFound if it doesn't exist, whatever its visibility.

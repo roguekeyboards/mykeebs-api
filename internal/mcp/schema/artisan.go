@@ -2,9 +2,10 @@ package schema
 
 // ListArtisansInput is the list_artisans tool input.
 type ListArtisansInput struct {
-	UserID string `json:"user_id,omitempty" jsonschema:"whose collection to list; omit for your own"`
-	Limit  *int   `json:"limit,omitempty" jsonschema:"maximum number of artisans to return (1-100, default 20)"`
-	Cursor string `json:"cursor,omitempty" jsonschema:"resume from a previous call's next_cursor"`
+	UserID      string `json:"user_id,omitempty" jsonschema:"whose collection to list; omit for your own"`
+	KeycapSetID string `json:"keycap_set_id,omitempty" jsonschema:"if set, only return artisans that go with this keycap set"`
+	Limit       *int   `json:"limit,omitempty" jsonschema:"maximum number of artisans to return (1-100, default 20)"`
+	Cursor      string `json:"cursor,omitempty" jsonschema:"resume from a previous call's next_cursor"`
 }
 
 // ListArtisansOutput is the list_artisans tool output.

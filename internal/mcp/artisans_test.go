@@ -46,7 +46,7 @@ func (s *HandleListArtisansSuite) TestOwnCollection_ListsEveryTierAndMapsSummari
 	s.repo.EXPECT().
 		List(mock.Anything, callerID, []repository.Visibility{
 			repository.VisibilityPublic, repository.VisibilityAuthenticated, repository.VisibilityPrivate,
-		}, defaultListLimit, "").
+		}, "", defaultListLimit, "").
 		Return([]repository.Artisan{{ID: "a1", Maker: "Rama Works", Name: "Enter", Visibility: repository.VisibilityPrivate}}, "next", nil)
 	s.noPrefs()
 
@@ -57,8 +57,17 @@ func (s *HandleListArtisansSuite) TestOwnCollection_ListsEveryTierAndMapsSummari
 	s.Equal("next", out.NextCursor)
 }
 
+func (s *HandleListArtisansSuite) TestKeycapSetFilter_PassedToRepository() {
+	s.repo.EXPECT().List(mock.Anything, callerID, mock.Anything, "ks1", defaultListLimit, "").Return([]repository.Artisan{}, "", nil)
+	s.noPrefs()
+
+	_, _, err := handleListArtisans(s.repo, s.prefs)(callerContext(s.T()), nil, schema.ListArtisansInput{KeycapSetID: "ks1"})
+
+	s.Require().NoError(err)
+}
+
 func (s *HandleListArtisansSuite) TestInvalidCursor_ReturnsError() {
-	s.repo.EXPECT().List(mock.Anything, mock.Anything, mock.Anything, mock.Anything, "bad").Return(nil, "", repository.ErrInvalidCursor)
+	s.repo.EXPECT().List(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, "bad").Return(nil, "", repository.ErrInvalidCursor)
 
 	_, _, err := handleListArtisans(s.repo, s.prefs)(callerContext(s.T()), nil, schema.ListArtisansInput{Cursor: "bad"})
 

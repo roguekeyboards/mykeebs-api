@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"net/http"
+	"net/url"
 )
 
 // ArtisansClient calls the /v1/users/{userId}/artisans routes.
@@ -20,6 +21,12 @@ func NewArtisansClient() *ArtisansClient {
 // (empty for an anonymous request). The caller owns closing resp.Body.
 func (c *ArtisansClient) List(ctx context.Context, ownerID, token string) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodGet, "/v1/users/"+ownerID+"/artisans", token, nil)
+}
+
+// ListByKeycapSet is List with the keycap_set_id filter.
+func (c *ArtisansClient) ListByKeycapSet(ctx context.Context, ownerID, keycapSetID, token string) (*http.Response, error) {
+	query := url.Values{"keycap_set_id": {keycapSetID}}
+	return c.client.Do(ctx, http.MethodGet, "/v1/users/"+ownerID+"/artisans?"+query.Encode(), token, nil)
 }
 
 // Get calls GET /v1/users/{ownerID}/artisans/{id}. The caller owns closing

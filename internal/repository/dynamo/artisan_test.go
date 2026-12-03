@@ -47,7 +47,7 @@ func (s *ArtisanRepositorySuite) TestList_Succeeds() {
 		}, nil)
 
 	artisans, next, err := s.repo.List(s.T().Context(), "alice",
-		[]repository.Visibility{repository.VisibilityPublic}, 20, "")
+		[]repository.Visibility{repository.VisibilityPublic}, "", 20, "")
 
 	s.Require().NoError(err)
 	s.Empty(next)
@@ -56,8 +56,71 @@ func (s *ArtisanRepositorySuite) TestList_Succeeds() {
 	s.Equal("Rama Works", artisans[0].Maker)
 }
 
+func (s *ArtisanRepositorySuite) TestList_KeycapSetIDSet_AddsKeycapSetFilter() {
+	s.mockClient.EXPECT().
+		Query(mock.Anything, mock.MatchedBy(func(in *dynamodb.QueryInput) bool {
+			nameKey, ok := findExpressionName(in.ExpressionAttributeNames, "keycap_set_id")
+			if !ok || !strings.Contains(*in.FilterExpression, nameKey) {
+				return false
+			}
+			for _, v := range in.ExpressionAttributeValues {
+				if s, ok := v.(*types.AttributeValueMemberS); ok && s.Value == "ks1" {
+					return true
+				}
+			}
+			return false
+		})).
+		Return(&dynamodb.QueryOutput{Items: []map[string]types.AttributeValue{}}, nil)
+
+	_, _, err := s.repo.List(s.T().Context(), "alice",
+		[]repository.Visibility{repository.VisibilityPublic}, "ks1", 20, "")
+
+	s.Require().NoError(err)
+}
+
+func (s *ArtisanRepositorySuite) TestList_KeycapSetIDEmpty_OmitsKeycapSetFilter() {
+	s.mockClient.EXPECT().
+		Query(mock.Anything, mock.MatchedBy(func(in *dynamodb.QueryInput) bool {
+			_, ok := findExpressionName(in.ExpressionAttributeNames, "keycap_set_id")
+			return !ok
+		})).
+		Return(&dynamodb.QueryOutput{Items: []map[string]types.AttributeValue{}}, nil)
+
+	_, _, err := s.repo.List(s.T().Context(), "alice",
+		[]repository.Visibility{repository.VisibilityPublic}, "", 20, "")
+
+	s.Require().NoError(err)
+}
+
+func (s *ArtisanRepositorySuite) TestList_CursorFromOtherKeycapSetFilter_ReturnsErrInvalidCursor() {
+	s.mockClient.EXPECT().
+		Query(mock.Anything, mock.Anything).
+		Return(&dynamodb.QueryOutput{
+			Items: []map[string]types.AttributeValue{{
+				"user_id": &types.AttributeValueMemberS{Value: "alice"},
+				"id":      &types.AttributeValueMemberS{Value: "a1"},
+			}},
+			LastEvaluatedKey: map[string]types.AttributeValue{
+				"user_id": &types.AttributeValueMemberS{Value: "alice"},
+				"id":      &types.AttributeValueMemberS{Value: "a1"},
+			},
+		}, nil).Once()
+
+	_, cursor, err := s.repo.List(s.T().Context(), "alice",
+		[]repository.Visibility{repository.VisibilityPublic}, "ks1", 1, "")
+	s.Require().NoError(err)
+	s.Require().NotEmpty(cursor)
+
+	artisans, next, err := s.repo.List(s.T().Context(), "alice",
+		[]repository.Visibility{repository.VisibilityPublic}, "ks2", 1, cursor)
+
+	s.Require().ErrorIs(err, repository.ErrInvalidCursor)
+	s.Nil(artisans)
+	s.Empty(next)
+}
+
 func (s *ArtisanRepositorySuite) TestList_EmptyVisibilities_ReturnsEmptySliceWithoutQuerying() {
-	artisans, next, err := s.repo.List(s.T().Context(), "alice", nil, 20, "")
+	artisans, next, err := s.repo.List(s.T().Context(), "alice", nil, "", 20, "")
 
 	s.Require().NoError(err)
 	s.NotNil(artisans)
@@ -71,7 +134,7 @@ func (s *ArtisanRepositorySuite) TestList_EmptyResult_ReturnsEmptySliceNotNil() 
 		Return(&dynamodb.QueryOutput{Items: []map[string]types.AttributeValue{}}, nil)
 
 	artisans, _, err := s.repo.List(s.T().Context(), "alice",
-		[]repository.Visibility{repository.VisibilityPublic}, 20, "")
+		[]repository.Visibility{repository.VisibilityPublic}, "", 20, "")
 
 	s.Require().NoError(err)
 	s.NotNil(artisans)
@@ -93,7 +156,7 @@ func (s *ArtisanRepositorySuite) TestList_ReturnsEncodedCursor_WhenMorePagesExis
 		}, nil)
 
 	_, next, err := s.repo.List(s.T().Context(), "alice",
-		[]repository.Visibility{repository.VisibilityPublic}, 1, "")
+		[]repository.Visibility{repository.VisibilityPublic}, "", 1, "")
 
 	s.Require().NoError(err)
 	s.NotEmpty(next)
@@ -116,7 +179,7 @@ func (s *ArtisanRepositorySuite) TestList_DecodesCursor_IntoExclusiveStartKey() 
 		}, nil).Once()
 
 	_, cursor, err := s.repo.List(s.T().Context(), "alice",
-		[]repository.Visibility{repository.VisibilityPublic}, 1, "")
+		[]repository.Visibility{repository.VisibilityPublic}, "", 1, "")
 	s.Require().NoError(err)
 
 	s.mockClient.EXPECT().
@@ -127,13 +190,13 @@ func (s *ArtisanRepositorySuite) TestList_DecodesCursor_IntoExclusiveStartKey() 
 		Return(&dynamodb.QueryOutput{Items: []map[string]types.AttributeValue{}}, nil).Once()
 
 	_, _, err = s.repo.List(s.T().Context(), "alice",
-		[]repository.Visibility{repository.VisibilityPublic}, 20, cursor)
+		[]repository.Visibility{repository.VisibilityPublic}, "", 20, cursor)
 	s.Require().NoError(err)
 }
 
 func (s *ArtisanRepositorySuite) TestList_InvalidCursor_ReturnsErrInvalidCursor() {
 	artisans, next, err := s.repo.List(s.T().Context(), "alice",
-		[]repository.Visibility{repository.VisibilityPublic}, 20, "not-valid-base64!!")
+		[]repository.Visibility{repository.VisibilityPublic}, "", 20, "not-valid-base64!!")
 
 	s.Require().ErrorIs(err, repository.ErrInvalidCursor)
 	s.Nil(artisans)
@@ -146,7 +209,7 @@ func (s *ArtisanRepositorySuite) TestList_QueryError_Propagates() {
 		Return(nil, errors.New("dynamodb: throttled"))
 
 	artisans, next, err := s.repo.List(s.T().Context(), "alice",
-		[]repository.Visibility{repository.VisibilityPublic}, 20, "")
+		[]repository.Visibility{repository.VisibilityPublic}, "", 20, "")
 
 	s.Require().Error(err)
 	s.Nil(artisans)
