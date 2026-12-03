@@ -226,3 +226,54 @@ var _ = Describe("Managing artisans over MCP", func() {
 		})
 	})
 })
+
+var _ = Describe("Listing a keycap set's artisans over MCP", func() {
+	var (
+		client       *api.MCPClient
+		result       *sdkmcp.CallToolResult
+		err          error
+		ownerID      string
+		keycapSetID  string
+		withSetID    string
+		withoutSetID string
+	)
+
+	BeforeEach(func(ctx SpecContext) {
+		result = nil
+		err = nil
+		client, ownerID = api.NewAuthenticatedMCPClient(ctx)
+	})
+
+	Context("given an artisan that goes with a keycap set and one that doesn't", func() {
+		BeforeEach(func(ctx SpecContext) {
+			keycapSetID = "artisan-set-" + uuid.NewString()
+			withSetID = "with-set-artisan-" + uuid.NewString()
+			withoutSetID = "without-set-artisan-" + uuid.NewString()
+			Expect(db.SeedArtisan(ctx, ownerID, withSetID, keycapSetID, "private")).To(Succeed())
+			Expect(db.SeedArtisan(ctx, ownerID, withoutSetID, "", "private")).To(Succeed())
+		})
+
+		AfterEach(func(ctx SpecContext) {
+			Expect(db.DeleteArtisan(ctx, ownerID, withSetID)).To(Succeed())
+			Expect(db.DeleteArtisan(ctx, ownerID, withoutSetID)).To(Succeed())
+		})
+
+		When("the list_artisans tool is called with that keycap_set_id", func() {
+			BeforeEach(func(ctx SpecContext) {
+				result, err = client.CallTool(ctx, "list_artisans", map[string]any{"keycap_set_id": keycapSetID})
+			})
+
+			It("returns only the one that goes with it", func() {
+				Expect(err).NotTo(HaveOccurred())
+				Expect(result.IsError).To(BeFalse())
+
+				var out struct {
+					Artisans []artisan `json:"artisans"`
+				}
+				structured(result, &out)
+				Expect(out.Artisans).To(HaveLen(1))
+				Expect(out.Artisans[0].ID).To(Equal(withSetID))
+			})
+		})
+	})
+})

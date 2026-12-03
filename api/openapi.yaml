@@ -1905,6 +1905,7 @@ paths:
       description: >
         Lists the artisans in userId's collection that the caller can read: all of them for the owner, public and authenticated ones for any other signed-in caller, and only public ones for an anonymous caller (possibly empty).
       parameters:
+        - $ref: "#/components/parameters/ArtisanKeycapSetIdFilter"
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
       responses:
@@ -2208,6 +2209,12 @@ components:
         tries the IdP subject first and falls back to a username lookup, so
         a username that happened to match a subject string would be shadowed
         (in practice the two value spaces do not overlap).
+    ArtisanKeycapSetIdFilter:
+      name: keycap_set_id
+      in: query
+      schema:
+        type: string
+      description: If set, only return artisans that go with this keycap set.
     BuildKeyboardIdFilter:
       name: keyboard_id
       in: query

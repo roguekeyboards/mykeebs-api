@@ -27,16 +27,17 @@ import (
 // ListArtisans lists the {userId} owner's artisans the caller may read, per
 // [authz.ReadableVisibilities]. Prices follow
 // [repository.ProfilePreferences.ShowPriceSummary].
-func ListArtisans(repo repository.ArtisanRepository, dr repoapi.Artisan) http.HandlerFunc {
+func ListArtisans(repo repository.ArtisanRepository, ar repoapi.Artisan) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
 
 		limit := parseListLimit(r)
 		cursor := r.URL.Query().Get("cursor")
+		keycapSetID := r.URL.Query().Get("keycap_set_id")
 
 		visibilities := authz.ReadableVisibilities(r.Context(), ownerID)
 
-		artisans, nextCursor, err := repo.List(r.Context(), ownerID, visibilities, limit, cursor)
+		artisans, nextCursor, err := repo.List(r.Context(), ownerID, visibilities, keycapSetID, limit, cursor)
 		if errors.Is(err, repository.ErrInvalidCursor) {
 			problem.BadRequest(w, "invalid pagination cursor; restart from the first page")
 			return
@@ -63,13 +64,13 @@ func ListArtisans(repo repository.ArtisanRepository, dr repoapi.Artisan) http.Ha
 		var wg sync.WaitGroup
 		for i, a := range artisans {
 			wg.Go(func() {
-				item, err := dr.ToAPI(ctx, a, isOwner, ownerPrefs)
+				item, err := ar.ToAPI(ctx, a, isOwner, ownerPrefs)
 				if err != nil {
 					errs[i] = fmt.Errorf("mapping artisan %q to API: %w", a.ID, err)
 					return
 				}
 				if !showPrice {
-					dr.StripPrices(&item)
+					ar.StripPrices(&item)
 				}
 				items[i] = item
 			})
@@ -95,7 +96,7 @@ func ListArtisans(repo repository.ArtisanRepository, dr repoapi.Artisan) http.Ha
 
 // GetArtisan returns 404, not 403, for an artisan the caller can't read, so
 // its existence isn't revealed.
-func GetArtisan(repo repository.ArtisanRepository, dr repoapi.Artisan) http.HandlerFunc {
+func GetArtisan(repo repository.ArtisanRepository, ar repoapi.Artisan) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
 		id := r.PathValue("artisanId")
@@ -125,7 +126,7 @@ func GetArtisan(repo repository.ArtisanRepository, dr repoapi.Artisan) http.Hand
 			return
 		}
 
-		out, err := dr.ToAPI(r.Context(), *a, isOwner, ownerPrefs)
+		out, err := ar.ToAPI(r.Context(), *a, isOwner, ownerPrefs)
 		if err != nil {
 			log.FromContext(r.Context()).Error("mapping artisan to API", log.Error, err, log.ArtisanID, id)
 			problem.Internal(w, "failed to get artisan")
@@ -172,7 +173,7 @@ func decodeArtisanInput(
 }
 
 // CreateArtisan returns 404, not 403, when {userId} isn't the caller.
-func CreateArtisan(repo repository.ArtisanRepository, keycapSetRepo repository.KeycapSetRepository, dr repoapi.Artisan) http.HandlerFunc {
+func CreateArtisan(repo repository.ArtisanRepository, keycapSetRepo repository.KeycapSetRepository, ar repoapi.Artisan) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
 
@@ -206,7 +207,7 @@ func CreateArtisan(repo repository.ArtisanRepository, keycapSetRepo repository.K
 			return
 		}
 
-		out, err := dr.ToAPI(r.Context(), *created, true, ownerPrefs)
+		out, err := ar.ToAPI(r.Context(), *created, true, ownerPrefs)
 		if err != nil {
 			log.FromContext(r.Context()).Error("mapping artisan to API", log.Error, err, log.ArtisanID, created.ID)
 			problem.Internal(w, "failed to create artisan")
@@ -221,7 +222,7 @@ func CreateArtisan(repo repository.ArtisanRepository, keycapSetRepo repository.K
 
 // UpdateArtisan returns 404 when {userId} isn't the caller or the artisan
 // doesn't exist.
-func UpdateArtisan(repo repository.ArtisanRepository, keycapSetRepo repository.KeycapSetRepository, dr repoapi.Artisan) http.HandlerFunc {
+func UpdateArtisan(repo repository.ArtisanRepository, keycapSetRepo repository.KeycapSetRepository, ar repoapi.Artisan) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
 		id := r.PathValue("artisanId")
@@ -250,7 +251,7 @@ func UpdateArtisan(repo repository.ArtisanRepository, keycapSetRepo repository.K
 			return
 		}
 
-		out, err := dr.ToAPI(r.Context(), *updated, true, ownerPrefs)
+		out, err := ar.ToAPI(r.Context(), *updated, true, ownerPrefs)
 		if err != nil {
 			log.FromContext(r.Context()).Error("mapping artisan to API", log.Error, err, log.ArtisanID, updated.ID)
 			problem.Internal(w, "failed to update artisan")

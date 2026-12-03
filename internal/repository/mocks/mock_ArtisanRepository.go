@@ -366,8 +366,8 @@ func (_c *MockArtisanRepository_Get_Call) RunAndReturn(run func(ctx context.Cont
 }
 
 // List provides a mock function for the type MockArtisanRepository
-func (_mock *MockArtisanRepository) List(ctx context.Context, ownerID string, visibilities []repository.Visibility, limit int, cursor string) ([]repository.Artisan, string, error) {
-	ret := _mock.Called(ctx, ownerID, visibilities, limit, cursor)
+func (_mock *MockArtisanRepository) List(ctx context.Context, ownerID string, visibilities []repository.Visibility, keycapSetID string, limit int, cursor string) ([]repository.Artisan, string, error) {
+	ret := _mock.Called(ctx, ownerID, visibilities, keycapSetID, limit, cursor)
 
 	if len(ret) == 0 {
 		panic("no return value specified for List")
@@ -376,23 +376,23 @@ func (_mock *MockArtisanRepository) List(ctx context.Context, ownerID string, vi
 	var r0 []repository.Artisan
 	var r1 string
 	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []repository.Visibility, int, string) ([]repository.Artisan, string, error)); ok {
-		return returnFunc(ctx, ownerID, visibilities, limit, cursor)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []repository.Visibility, string, int, string) ([]repository.Artisan, string, error)); ok {
+		return returnFunc(ctx, ownerID, visibilities, keycapSetID, limit, cursor)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []repository.Visibility, int, string) []repository.Artisan); ok {
-		r0 = returnFunc(ctx, ownerID, visibilities, limit, cursor)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []repository.Visibility, string, int, string) []repository.Artisan); ok {
+		r0 = returnFunc(ctx, ownerID, visibilities, keycapSetID, limit, cursor)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]repository.Artisan)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, []repository.Visibility, int, string) string); ok {
-		r1 = returnFunc(ctx, ownerID, visibilities, limit, cursor)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, []repository.Visibility, string, int, string) string); ok {
+		r1 = returnFunc(ctx, ownerID, visibilities, keycapSetID, limit, cursor)
 	} else {
 		r1 = ret.Get(1).(string)
 	}
-	if returnFunc, ok := ret.Get(2).(func(context.Context, string, []repository.Visibility, int, string) error); ok {
-		r2 = returnFunc(ctx, ownerID, visibilities, limit, cursor)
+	if returnFunc, ok := ret.Get(2).(func(context.Context, string, []repository.Visibility, string, int, string) error); ok {
+		r2 = returnFunc(ctx, ownerID, visibilities, keycapSetID, limit, cursor)
 	} else {
 		r2 = ret.Error(2)
 	}
@@ -408,13 +408,14 @@ type MockArtisanRepository_List_Call struct {
 //   - ctx context.Context
 //   - ownerID string
 //   - visibilities []repository.Visibility
+//   - keycapSetID string
 //   - limit int
 //   - cursor string
-func (_e *MockArtisanRepository_Expecter) List(ctx any, ownerID any, visibilities any, limit any, cursor any) *MockArtisanRepository_List_Call {
-	return &MockArtisanRepository_List_Call{Call: _e.mock.On("List", ctx, ownerID, visibilities, limit, cursor)}
+func (_e *MockArtisanRepository_Expecter) List(ctx any, ownerID any, visibilities any, keycapSetID any, limit any, cursor any) *MockArtisanRepository_List_Call {
+	return &MockArtisanRepository_List_Call{Call: _e.mock.On("List", ctx, ownerID, visibilities, keycapSetID, limit, cursor)}
 }
 
-func (_c *MockArtisanRepository_List_Call) Run(run func(ctx context.Context, ownerID string, visibilities []repository.Visibility, limit int, cursor string)) *MockArtisanRepository_List_Call {
+func (_c *MockArtisanRepository_List_Call) Run(run func(ctx context.Context, ownerID string, visibilities []repository.Visibility, keycapSetID string, limit int, cursor string)) *MockArtisanRepository_List_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -428,13 +429,17 @@ func (_c *MockArtisanRepository_List_Call) Run(run func(ctx context.Context, own
 		if args[2] != nil {
 			arg2 = args[2].([]repository.Visibility)
 		}
-		var arg3 int
+		var arg3 string
 		if args[3] != nil {
-			arg3 = args[3].(int)
+			arg3 = args[3].(string)
 		}
-		var arg4 string
+		var arg4 int
 		if args[4] != nil {
-			arg4 = args[4].(string)
+			arg4 = args[4].(int)
+		}
+		var arg5 string
+		if args[5] != nil {
+			arg5 = args[5].(string)
 		}
 		run(
 			arg0,
@@ -442,6 +447,7 @@ func (_c *MockArtisanRepository_List_Call) Run(run func(ctx context.Context, own
 			arg2,
 			arg3,
 			arg4,
+			arg5,
 		)
 	})
 	return _c
@@ -452,7 +458,7 @@ func (_c *MockArtisanRepository_List_Call) Return(artisans []repository.Artisan,
 	return _c
 }
 
-func (_c *MockArtisanRepository_List_Call) RunAndReturn(run func(ctx context.Context, ownerID string, visibilities []repository.Visibility, limit int, cursor string) ([]repository.Artisan, string, error)) *MockArtisanRepository_List_Call {
+func (_c *MockArtisanRepository_List_Call) RunAndReturn(run func(ctx context.Context, ownerID string, visibilities []repository.Visibility, keycapSetID string, limit int, cursor string) ([]repository.Artisan, string, error)) *MockArtisanRepository_List_Call {
 	_c.Call.Return(run)
 	return _c
 }

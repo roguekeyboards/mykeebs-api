@@ -73,4 +73,36 @@ var _ = Describe("Listing artisans", func() {
 			})
 		})
 	})
+
+	Context("given an artisan that goes with a keycap set and one that doesn't", func() {
+		var keycapSetID, withSetID, withoutSetID string
+
+		BeforeEach(func(ctx SpecContext) {
+			keycapSetID = "artisan-set-" + uuid.NewString()
+			withSetID = "with-set-artisan-" + uuid.NewString()
+			withoutSetID = "without-set-artisan-" + uuid.NewString()
+			Expect(db.SeedArtisan(ctx, ownerID, withSetID, keycapSetID, "public")).To(Succeed())
+			Expect(db.SeedArtisan(ctx, ownerID, withoutSetID, "", "public")).To(Succeed())
+		})
+
+		AfterEach(func(ctx SpecContext) {
+			Expect(db.DeleteArtisan(ctx, ownerID, withSetID)).To(Succeed())
+			Expect(db.DeleteArtisan(ctx, ownerID, withoutSetID)).To(Succeed())
+		})
+
+		Context("given the caller is anonymous", func() {
+			When("listing the owner's artisans for that keycap set", func() {
+				BeforeEach(func(ctx SpecContext) {
+					var err error
+					resp, err = client.ListByKeycapSet(ctx, ownerID, keycapSetID, "")
+					Expect(err).NotTo(HaveOccurred())
+				})
+
+				It("returns only the one that goes with it", func() {
+					Expect(resp.StatusCode).To(Equal(http.StatusOK))
+					Expect(decodeArtisanIDs(resp)).To(ConsistOf(withSetID))
+				})
+			})
+		})
+	})
 })

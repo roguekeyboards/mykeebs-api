@@ -33,6 +33,7 @@ func (r *ArtisanRepository) List(
 	ctx context.Context,
 	ownerID string,
 	visibilities []repository.Visibility,
+	keycapSetID string,
 	limit int,
 	cursor string,
 ) ([]repository.Artisan, string, error) {
@@ -43,9 +44,12 @@ func (r *ArtisanRepository) List(
 		return []repository.Artisan{}, "", nil
 	}
 
-	startKey, _, err := decodeOwnerCursor(cursor, ownerID)
+	startKey, cursorKeycapSetID, err := decodeOwnerCursor(cursor, ownerID)
 	if err != nil {
 		return nil, "", err
+	}
+	if len(startKey) > 0 && cursorKeycapSetID != keycapSetID {
+		return nil, "", fmt.Errorf("%w: keycap set filter changed since this cursor was issued", repository.ErrInvalidCursor)
 	}
 
 	visValues := make([]expression.OperandBuilder, len(visibilities))
@@ -53,9 +57,14 @@ func (r *ArtisanRepository) List(
 		visValues[i] = expression.Value(v)
 	}
 
+	filter := expression.Name("visibility").In(visValues[0], visValues[1:]...)
+	if keycapSetID != "" {
+		filter = filter.And(expression.Name("keycap_set_id").Equal(expression.Value(keycapSetID)))
+	}
+
 	builder := expression.NewBuilder().
 		WithKeyCondition(expression.Key("user_id").Equal(expression.Value(ownerID))).
-		WithFilter(expression.Name("visibility").In(visValues[0], visValues[1:]...))
+		WithFilter(filter)
 
 	expr, err := builder.Build()
 	if err != nil {
@@ -79,7 +88,7 @@ func (r *ArtisanRepository) List(
 		return nil, "", fmt.Errorf("unmarshalling artisans for owner %q: %w", ownerID, err)
 	}
 
-	nextCursor, err := encodeCursor(lastKey, "", "")
+	nextCursor, err := encodeCursor(lastKey, "", keycapSetID)
 	if err != nil {
 		return nil, "", fmt.Errorf("encoding next cursor: %w", err)
 	}

@@ -87,7 +87,7 @@ func (s *ListArtisansSuite) serve(ctx context.Context, query string) *httptest.R
 func (s *ListArtisansSuite) TestOwner_ListsEveryVisibilityWithPrices() {
 	s.prefs.ShowPriceToMe = true
 	s.repo.EXPECT().
-		List(mock.Anything, "alice", mock.MatchedBy(func(vis []repository.Visibility) bool { return len(vis) == 3 }), 20, "c1").
+		List(mock.Anything, "alice", mock.MatchedBy(func(vis []repository.Visibility) bool { return len(vis) == 3 }), "", 20, "c1").
 		Return([]repository.Artisan{{UserID: "alice", ID: "a1", Maker: "Rama Works", Purchase: repository.ArtisanPurchase{Price: new(35.0)}}}, "next", nil)
 
 	rec := s.serve(s.ownerCtx(), "limit=20&cursor=c1")
@@ -102,7 +102,7 @@ func (s *ListArtisansSuite) TestOwner_ListsEveryVisibilityWithPrices() {
 
 func (s *ListArtisansSuite) TestNonOwnerWithoutShowPriceToOthers_OmitsPrices() {
 	s.repo.EXPECT().
-		List(mock.Anything, "alice", mock.Anything, 0, "").
+		List(mock.Anything, "alice", mock.Anything, "", 0, "").
 		Return([]repository.Artisan{{UserID: "alice", ID: "a1", Purchase: repository.ArtisanPurchase{Price: new(35.0)}}}, "", nil)
 
 	rec := s.serve(s.otherCtx(), "")
@@ -113,14 +113,22 @@ func (s *ListArtisansSuite) TestNonOwnerWithoutShowPriceToOthers_OmitsPrices() {
 	s.Nil((*page.Items)[0].Purchase)
 }
 
+func (s *ListArtisansSuite) TestKeycapSetFilter_PassedToRepository() {
+	s.repo.EXPECT().
+		List(mock.Anything, "alice", mock.Anything, "ks1", 0, "").
+		Return([]repository.Artisan{}, "", nil)
+
+	s.Equal(http.StatusOK, s.serve(s.ownerCtx(), "keycap_set_id=ks1").Code)
+}
+
 func (s *ListArtisansSuite) TestInvalidCursor_Returns400() {
-	s.repo.EXPECT().List(mock.Anything, "alice", mock.Anything, 0, "bad").Return(nil, "", repository.ErrInvalidCursor)
+	s.repo.EXPECT().List(mock.Anything, "alice", mock.Anything, "", 0, "bad").Return(nil, "", repository.ErrInvalidCursor)
 
 	s.Equal(http.StatusBadRequest, s.serve(s.ownerCtx(), "cursor=bad").Code)
 }
 
 func (s *ListArtisansSuite) TestRepositoryError_Returns500() {
-	s.repo.EXPECT().List(mock.Anything, "alice", mock.Anything, 0, "").Return(nil, "", errors.New("boom"))
+	s.repo.EXPECT().List(mock.Anything, "alice", mock.Anything, "", 0, "").Return(nil, "", errors.New("boom"))
 
 	s.Equal(http.StatusInternalServerError, s.serve(s.ownerCtx(), "").Code)
 }

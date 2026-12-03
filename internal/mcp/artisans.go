@@ -26,7 +26,7 @@ var errArtisanAlreadyExists = errors.New("artisan already exists")
 
 var listArtisansTool = &mcp.Tool{
 	Name:        "list_artisans",
-	Description: "Lists artisan keycaps in a user's collection, most useful for browsing. Returns an abbreviated shape; call get_artisan for a single artisan's full details. Omit user_id to list your own artisans.",
+	Description: "Lists artisan keycaps in a user's collection, most useful for browsing. Returns an abbreviated shape; call get_artisan for a single artisan's full details. Omit user_id to list your own artisans. Set keycap_set_id to only return artisans that go with that keycap set.",
 }
 
 var getArtisanTool = &mcp.Tool{
@@ -71,7 +71,7 @@ func handleListArtisans(
 
 		visibilities := authz.ReadableVisibilities(ctx, ownerID)
 
-		artisans, nextCursor, err := repo.List(ctx, ownerID, visibilities, listLimit(in.Limit), in.Cursor)
+		artisans, nextCursor, err := repo.List(ctx, ownerID, visibilities, in.KeycapSetID, listLimit(in.Limit), in.Cursor)
 		if errors.Is(err, repository.ErrInvalidCursor) {
 			return nil, schema.ListArtisansOutput{}, errors.New("invalid cursor; restart from the first page")
 		}
