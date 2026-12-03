@@ -117,6 +117,7 @@ var _ = Describe("Deleting a profile over MCP", func() {
 					"get_ec_part":    {"ec_part_id": items.ECPartID},
 					"get_keycap_set": {"keycap_set_id": items.KeycapSetID},
 					"get_deskmat":    {"deskmat_id": items.DeskmatID},
+					"get_artisan":    {"artisan_id": items.ArtisanID},
 					"get_build":      {"build_id": items.BuildID},
 				} {
 					got, getErr := client.CallTool(ctx, tool, args)

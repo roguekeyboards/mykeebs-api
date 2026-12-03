@@ -2,7 +2,6 @@ package repoapi
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/roguekeyboards/mykeebs-api/internal/handlers/api"
@@ -28,7 +27,7 @@ func (d Deskmat) ToAPI(ctx context.Context, dm repository.Deskmat, isOwner bool,
 		return api.Deskmat{}, err
 	}
 
-	keycapSet, err := d.keycapSetToAPI(ctx, dm.UserID, dm.KeycapSetID)
+	keycapSet, err := keycapSetRefToAPI(ctx, d.KeycapSetRepo, dm.UserID, dm.KeycapSetID)
 	if err != nil {
 		return api.Deskmat{}, err
 	}
@@ -64,22 +63,6 @@ func (d Deskmat) galleryImage(img repository.DeskmatImage) galleryImage {
 			return d.Images.SignGet(ctx, img.Path)
 		},
 	}
-}
-
-func (d Deskmat) keycapSetToAPI(ctx context.Context, ownerID string, id *string) (*api.KeycapSetRef, error) {
-	if id == nil {
-		return nil, nil //nolint:nilnil // no keycap set is a valid, expected result
-	}
-
-	ks, err := d.KeycapSetRepo.Get(ctx, ownerID, *id)
-	if errors.Is(err, repository.ErrNotFound) {
-		return nil, nil //nolint:nilnil // a deleted keycap set reads as none
-	}
-	if err != nil {
-		return nil, fmt.Errorf("getting keycap set %q: %w", *id, err)
-	}
-
-	return &api.KeycapSetRef{Id: ks.ID, Brand: ks.Brand, Name: ks.Name, Profile: ks.Profile}, nil
 }
 
 // ToRepo maps a DeskmatInput to a repository.Deskmat, leaving UserID, ID

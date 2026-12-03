@@ -8,6 +8,7 @@ import "context"
 // same.
 func OwnerImagePrefixes(ownerID string) []string {
 	return []string{
+		"artisans/" + ownerID + "/",
 		"builds/" + ownerID + "/",
 		"deskmats/" + ownerID + "/",
 		"ec-parts/" + ownerID + "/",

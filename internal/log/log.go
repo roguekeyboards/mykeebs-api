@@ -16,6 +16,7 @@ const (
 	SwitchID       = "switch_id"
 	ECPartID       = "ec_part_id"
 	DeskmatID      = "deskmat_id"
+	ArtisanID      = "artisan_id"
 	KeycapSetID    = "keycap_set_id"
 	KeycapKitID    = "keycap_kit_id"
 	KeycapKitImage = "keycap_kit_image"

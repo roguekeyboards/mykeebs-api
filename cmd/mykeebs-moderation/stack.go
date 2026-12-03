@@ -54,7 +54,7 @@ func resolveStack(ctx context.Context, cfg aws.Config, name string) (*stack, err
 		}
 	}
 	for _, logical := range []string{
-		"ImagesBucket", "ModerateFunctionLogGroup", "SwitchTable", "ECPartTable", "DeskmatTable", "KeyboardTable",
+		"ImagesBucket", "ModerateFunctionLogGroup", "SwitchTable", "ECPartTable", "DeskmatTable", "ArtisanTable", "KeyboardTable",
 		"KeycapSetTable", "BuildTable", "ProfileTable", "ProfileUsernameTable",
 		"ModerateFunction", "ModerationDLQ", "ImagesDistribution",
 	} {
@@ -78,6 +78,7 @@ func resolveStack(ctx context.Context, cfg aws.Config, name string) (*stack, err
 			Switches:   dynamo.NewSwitchRepository(db, ids["SwitchTable"]),
 			ECParts:    dynamo.NewECPartRepository(db, ids["ECPartTable"]),
 			Deskmats:   dynamo.NewDeskmatRepository(db, ids["DeskmatTable"]),
+			Artisans:   dynamo.NewArtisanRepository(db, ids["ArtisanTable"]),
 			KeycapSets: dynamo.NewKeycapSetRepository(db, ids["KeycapSetTable"]),
 			Profiles:   dynamo.NewProfileRepository(db, ids["ProfileTable"], ids["ProfileUsernameTable"]),
 		},

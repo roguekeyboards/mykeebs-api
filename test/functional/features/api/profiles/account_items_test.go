@@ -36,6 +36,11 @@ func expectItemsGone(ctx context.Context, items account.Items, ownerID, token st
 	defer func() { _ = deskmat.Body.Close() }()
 	Expect(deskmat.StatusCode).To(Equal(http.StatusNotFound), "deskmat")
 
+	artisan, err := api.NewArtisansClient().Get(ctx, ownerID, items.ArtisanID, token)
+	Expect(err).NotTo(HaveOccurred())
+	defer func() { _ = artisan.Body.Close() }()
+	Expect(artisan.StatusCode).To(Equal(http.StatusNotFound), "artisan")
+
 	build, err := api.NewBuildsClient().Get(ctx, ownerID, items.BuildID, token)
 	Expect(err).NotTo(HaveOccurred())
 	defer func() { _ = build.Body.Close() }()

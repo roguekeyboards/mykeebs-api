@@ -48,6 +48,7 @@ var _ = Describe("Listing lookup categories", func() {
 				}
 				Expect(json.Unmarshal(raw, &out)).To(Succeed())
 				Expect(out.Categories).To(ConsistOf(
+					"artisan_material",
 					"build_case_mount_type",
 					"build_durometer",
 					"build_stabilizer",
@@ -68,6 +69,8 @@ var _ = Describe("Listing lookup categories", func() {
 					"keycap_legend_method",
 					"keycap_material",
 					"keycap_profile",
+					"keycap_row",
+					"keycap_size",
 					"order_status",
 					"switch_film_brand",
 					"switch_film_material",

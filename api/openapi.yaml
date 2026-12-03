@@ -35,6 +35,8 @@ tags:
     description: Builds combining a keyboard, switches, and keycap kits, in a user's collection.
   - name: deskmats
     description: Deskmats in a user's collection.
+  - name: artisans
+    description: Artisan keycaps in a user's collection.
   - name: lookups
     description: Approved value lists for enum-like fields (vendors, materials, profiles, etc.) — non-sensitive global reference data, not owned by any user. Reads require no authentication at all; there are no write routes.
   - name: profiles
@@ -1049,8 +1051,8 @@ paths:
       operationId: deleteProfile
       description: >
         Deletes the caller's whole account: the profile, its avatar and
-        username, and every build, keyboard, switch, EC part and keycap set
-        the caller owns, with all their images. This can't be undone.
+        username, and every build, keyboard, switch, EC part, keycap set,
+        deskmat and artisan the caller owns, with all their images. This can't be undone.
         identifier must be the caller's own IdP subject (not a username) —
         deleting for anyone else always returns 404. Safe to retry: a call
         that fails partway leaves the rest for the next call, and when
@@ -1890,6 +1892,179 @@ paths:
         default:
           $ref: "#/components/responses/ProblemResponse"
 
+  /v1/users/{userId}/artisans:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      tags: [artisans]
+      summary: List artisans
+      operationId: listArtisans
+      security:
+        - {}
+        - BearerAuth: []
+      description: >
+        Lists the artisans in userId's collection that the caller can read: all of them for the owner, public and authenticated ones for any other signed-in caller, and only public ones for an anonymous caller (possibly empty).
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: A page of artisans.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtisanListPage"
+        "400":
+          $ref: "#/components/responses/ProblemResponse"
+        default:
+          $ref: "#/components/responses/ProblemResponse"
+    post:
+      tags: [artisans]
+      summary: Create an artisan
+      operationId: createArtisan
+      description: >
+        userId must be the caller's own subject; creating in another user's collection always returns 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArtisanInput"
+      responses:
+        "201":
+          description: The created artisan.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Artisan"
+        "400":
+          $ref: "#/components/responses/ProblemResponse"
+        "404":
+          $ref: "#/components/responses/NotFoundResponse"
+        default:
+          $ref: "#/components/responses/ProblemResponse"
+
+  /v1/users/{userId}/artisans/{artisanId}:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+      - $ref: "#/components/parameters/ArtisanId"
+    get:
+      tags: [artisans]
+      summary: Get an artisan
+      operationId: getArtisan
+      security:
+        - {}
+        - BearerAuth: []
+      description: >
+        Returns the artisan if the caller can read it under its visibility. Returns 404 (not 403) if it doesn't exist or the caller can't read it, so an unreadable artisan's existence isn't revealed.
+      responses:
+        "200":
+          description: The requested artisan.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Artisan"
+        "404":
+          $ref: "#/components/responses/NotFoundResponse"
+        default:
+          $ref: "#/components/responses/ProblemResponse"
+    put:
+      tags: [artisans]
+      summary: Update an artisan
+      operationId: updateArtisan
+      description: >
+        userId must be the caller's own subject; updating another user's artisan always returns 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArtisanInput"
+      responses:
+        "200":
+          description: The updated artisan.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Artisan"
+        "400":
+          $ref: "#/components/responses/ProblemResponse"
+        "404":
+          $ref: "#/components/responses/NotFoundResponse"
+        default:
+          $ref: "#/components/responses/ProblemResponse"
+    delete:
+      tags: [artisans]
+      summary: Delete an artisan
+      operationId: deleteArtisan
+      description: >
+        userId must be the caller's own subject; deleting another user's artisan always returns 404. Also deletes its image.
+      responses:
+        "204":
+          description: Deleted.
+        "404":
+          $ref: "#/components/responses/NotFoundResponse"
+        default:
+          $ref: "#/components/responses/ProblemResponse"
+
+  /v1/users/{userId}/artisans/{artisanId}/image:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+      - $ref: "#/components/parameters/ArtisanId"
+    post:
+      tags: [artisans]
+      summary: Set (or replace) an artisan's image
+      operationId: setArtisanImage
+      description: >
+        userId must be the caller's own subject; setting an artisan's image
+        on another user's artisan always returns 404. An artisan has at most
+        one image — calling this again replaces it, no need to delete first.
+        Does not upload the image itself: the response is a presigned S3
+        PUT URL the client uploads the actual image bytes to directly. The
+        presigned URL requires the exact content_type given here on the
+        upload.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImageUploadRequest"
+      responses:
+        "201":
+          description: >
+            An image slot has been allocated; upload the image bytes to
+            upload_url (HTTP PUT, with a Content-Type header matching the
+            content_type, an If-None-Match: * header, and a body of exactly
+            size_bytes given in the request) to complete it. upload_url is
+            for one upload: another PUT to it fails with 412 Precondition
+            Failed while that image is stored.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImageUpload"
+        "400":
+          $ref: "#/components/responses/ProblemResponse"
+        "404":
+          $ref: "#/components/responses/NotFoundResponse"
+        "429":
+          $ref: "#/components/responses/UploadsUnavailableResponse"
+        default:
+          $ref: "#/components/responses/ProblemResponse"
+    delete:
+      tags: [artisans]
+      summary: Remove an artisan's image
+      operationId: deleteArtisanImage
+      description: >
+        userId must be the caller's own subject; removing an artisan's image
+        on another user's artisan always returns 404.
+      responses:
+        "204":
+          description: Deleted.
+        "404":
+          $ref: "#/components/responses/NotFoundResponse"
+        default:
+          $ref: "#/components/responses/ProblemResponse"
+
   /v1/lookups:
     get:
       tags: [lookups]
@@ -2015,6 +2190,13 @@ components:
       schema:
         type: string
       description: Server-generated identifier for the deskmat.
+    ArtisanId:
+      name: artisanId
+      in: path
+      required: true
+      schema:
+        type: string
+      description: Server-generated identifier for the artisan.
     ProfileIdentifier:
       name: identifier
       in: path
@@ -2164,8 +2346,8 @@ components:
       type: object
       description: >
         Full purchase-lifecycle tracking, used by keyboards, keycap set
-        kits and deskmats (which get separate order/delivery dates and
-        status).
+        kits, deskmats and artisans (which get separate order/delivery
+        dates and status).
       additionalProperties: false
       properties:
         vendor:
@@ -3899,6 +4081,101 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Deskmat"
+        next_cursor:
+          type: string
+          description: Pass as cursor to fetch the next page. Omitted on the last page.
+
+    ArtisanInput:
+      type: object
+      required: [maker, name, visibility]
+      additionalProperties: false
+      properties:
+        maker:
+          type: string
+          minLength: 1
+          pattern: "\\S"
+          description: Who made it, e.g. Rama Works or Jelly Key.
+        name:
+          type: string
+          minLength: 1
+          pattern: "\\S"
+          description: The sculpt.
+        colorway:
+          type: string
+        size:
+          type: string
+          description: Open vocabulary — validated against the "keycap_size" lookup at request time.
+        profile:
+          type: string
+          description: Open vocabulary — validated against the "keycap_profile" lookup at request time.
+        row:
+          type: string
+          description: >
+            Open vocabulary — validated against the "keycap_row" lookup at
+            request time. Leave it out for a uniform profile such as DSA.
+        material:
+          type: string
+          description: Open vocabulary — validated against the "artisan_material" lookup at request time.
+        keycap_set_id:
+          type: string
+          minLength: 1
+          description: >
+            One of the caller's keycap sets this artisan goes with, e.g. one
+            sold alongside it.
+        purchase:
+          $ref: "#/components/schemas/PurchaseInput"
+        notes:
+          type: string
+        visibility:
+          $ref: "#/components/schemas/Visibility"
+
+    Artisan:
+      type: object
+      required: [id, maker, name]
+      properties:
+        id:
+          type: string
+        maker:
+          type: string
+        name:
+          type: string
+        colorway:
+          type: string
+        size:
+          type: string
+        profile:
+          type: string
+        row:
+          type: string
+        material:
+          type: string
+        keycap_set:
+          $ref: "#/components/schemas/KeycapSetRef"
+          description: >
+            The keycap set this artisan goes with. Absent when none was
+            given or that set has since been deleted.
+        purchase:
+          $ref: "#/components/schemas/Purchase"
+        notes:
+          type: string
+        visibility:
+          $ref: "#/components/schemas/Visibility"
+          description: >
+            Who can read this artisan. Only ever present for the artisan's
+            owner - no preference can expose it to another caller.
+        image:
+          $ref: "#/components/schemas/Image"
+          description: >
+            Managed via the dedicated image endpoint, not via PUT on the
+            artisan itself — see POST/DELETE .../artisans/{artisanId}/image.
+
+    ArtisanListPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Artisan"
         next_cursor:
           type: string
           description: Pass as cursor to fetch the next page. Omitted on the last page.

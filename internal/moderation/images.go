@@ -17,6 +17,7 @@ type Images struct {
 	Switches   repository.SwitchRepository
 	ECParts    repository.ECPartRepository
 	Deskmats   repository.DeskmatRepository
+	Artisans   repository.ArtisanRepository
 	KeycapSets repository.KeycapSetRepository
 	Profiles   repository.ProfileRepository
 }
@@ -59,6 +60,12 @@ func (i *Images) Status(ctx context.Context, ref imagekey.Ref, key string) (stat
 			return absent(err)
 		}
 		return p.ImageStatus.Effective(), p.ImagePath != nil && string(*p.ImagePath) == key, nil
+	case imagekey.Artisan:
+		a, err := i.Artisans.Get(ctx, ref.OwnerID, ref.ItemID)
+		if err != nil {
+			return absent(err)
+		}
+		return a.ImageStatus.Effective(), a.ImagePath != nil && string(*a.ImagePath) == key, nil
 	case imagekey.KeycapKit:
 		set, err := i.KeycapSets.Get(ctx, ref.OwnerID, ref.ItemID)
 		if err != nil {
@@ -99,6 +106,8 @@ func (i *Images) SetStatus(ctx context.Context, ref imagekey.Ref, key string, fr
 		return i.Switches.SetImageStatus(ctx, ref.OwnerID, ref.ItemID, repository.SwitchImageKey(key), from, to, reason)
 	case imagekey.ECPart:
 		return i.ECParts.SetImageStatus(ctx, ref.OwnerID, ref.ItemID, repository.ECPartImageKey(key), from, to, reason)
+	case imagekey.Artisan:
+		return i.Artisans.SetImageStatus(ctx, ref.OwnerID, ref.ItemID, repository.ArtisanImageKey(key), from, to, reason)
 	case imagekey.KeycapKit:
 		return i.KeycapSets.SetKitImageStatus(ctx, ref.OwnerID, ref.ItemID, ref.KitID, repository.KeycapKitImageKey(key), from, to, reason)
 	case imagekey.Profile:
