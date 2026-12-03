@@ -68,7 +68,7 @@ func (s *BuildRepositorySuite) TestList_KeyboardIDSet_AddsKeyboardFilter() {
 				return false
 			}
 			for _, v := range in.ExpressionAttributeValues {
-				if s, ok := v.(*types.AttributeValueMemberS); ok && s.Value == "kb1" {
+				if str, ok := v.(*types.AttributeValueMemberS); ok && str.Value == "kb1" {
 					return true
 				}
 			}

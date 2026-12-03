@@ -64,7 +64,7 @@ func (s *ArtisanRepositorySuite) TestList_KeycapSetIDSet_AddsKeycapSetFilter() {
 				return false
 			}
 			for _, v := range in.ExpressionAttributeValues {
-				if s, ok := v.(*types.AttributeValueMemberS); ok && s.Value == "ks1" {
+				if str, ok := v.(*types.AttributeValueMemberS); ok && str.Value == "ks1" {
 					return true
 				}
 			}
