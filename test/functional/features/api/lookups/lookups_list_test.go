@@ -36,6 +36,7 @@ var _ = Describe("Listing categories", func() {
 			var categories []string
 			Expect(json.NewDecoder(resp.Body).Decode(&categories)).To(Succeed())
 			Expect(categories).To(ConsistOf(
+				"artisan_material",
 				"build_case_mount_type",
 				"build_durometer",
 				"build_stabilizer",
@@ -56,6 +57,8 @@ var _ = Describe("Listing categories", func() {
 				"keycap_legend_method",
 				"keycap_material",
 				"keycap_profile",
+				"keycap_row",
+				"keycap_size",
 				"order_status",
 				"switch_film_brand",
 				"switch_film_material",

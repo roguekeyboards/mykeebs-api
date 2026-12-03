@@ -121,6 +121,36 @@ func (s *RestoreSuite) TestDeskmatInput_UnmappedKeycapSetIsError() {
 	s.Require().ErrorContains(err, "set-unknown")
 }
 
+func (s *RestoreSuite) TestArtisanInput_RemapsKeycapSet() {
+	full := api.Artisan{
+		Id:         "a-old",
+		Maker:      "Rama Works",
+		Name:       "Enter",
+		Size:       new("2.25U"),
+		KeycapSet:  &api.KeycapSetRef{Id: "set-old", Brand: "GMK", Name: "X"},
+		Visibility: new(api.Visibility("public")),
+	}
+
+	got, err := artisanInput(full, s.fullMap())
+
+	s.Require().NoError(err)
+	s.Equal(api.ArtisanInput{
+		Maker: "Rama Works", Name: "Enter", Size: new("2.25U"),
+		KeycapSetId: new("set-new"), Visibility: "public",
+	}, got)
+}
+
+func (s *RestoreSuite) TestArtisanInput_UnmappedKeycapSetIsError() {
+	full := api.Artisan{
+		KeycapSet:  &api.KeycapSetRef{Id: "set-unknown"},
+		Visibility: new(api.Visibility("public")),
+	}
+
+	_, err := artisanInput(full, s.fullMap())
+
+	s.Require().ErrorContains(err, "set-unknown")
+}
+
 func (s *RestoreSuite) TestBuildInputFromResolved_UnmappedECPartIsError() {
 	full := api.Build{
 		Keyboard:   api.BuildKeyboardRef{Id: "kb-old"},

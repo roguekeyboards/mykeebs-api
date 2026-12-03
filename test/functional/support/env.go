@@ -51,6 +51,12 @@ func DeskmatTableName() string {
 	return os.Getenv("MYKEEBS_DESKMAT_TABLE_NAME")
 }
 
+// ArtisanTableName returns the DynamoDB table name backing
+// GET /users/{userId}/artisans, so specs can seed fixture rows directly.
+func ArtisanTableName() string {
+	return os.Getenv("MYKEEBS_ARTISAN_TABLE_NAME")
+}
+
 // KeyboardTableName returns the DynamoDB table name backing
 // GET /users/{userId}/keyboards, so specs can seed fixture rows directly.
 func KeyboardTableName() string {

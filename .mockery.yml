@@ -50,6 +50,12 @@ packages:
       DeskmatImageStore:
         config:
           structname: 'MockDeskmatImageStore'
+      ArtisanRepository:
+        config:
+          structname: 'MockArtisanRepository'
+      ArtisanImageStore:
+        config:
+          structname: 'MockArtisanImageStore'
       ProfileRepository:
         config:
           structname: 'MockProfileRepository'

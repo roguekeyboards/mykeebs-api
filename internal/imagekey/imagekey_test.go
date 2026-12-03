@@ -55,6 +55,11 @@ func (s *ParseSuite) TestDeskmat() {
 	s.Equal(Ref{Entity: Deskmat, OwnerID: "owner-1", ItemID: "dm-1", ImageID: "img-1"}, s.parse(string(key), err))
 }
 
+func (s *ParseSuite) TestArtisan() {
+	key, err := repository.NewArtisanImageKey(s.ctx, "art-1", "up-1")
+	s.Equal(Ref{Entity: Artisan, OwnerID: "owner-1", ItemID: "art-1", ImageID: "up-1"}, s.parse(string(key), err))
+}
+
 func (s *ParseSuite) TestKeycapKit() {
 	key, err := repository.NewKeycapKitImageKey(s.ctx, "set-1", "kit-1", "up-1")
 	s.Equal(Ref{Entity: KeycapKit, OwnerID: "owner-1", ItemID: "set-1", KitID: "kit-1", ImageID: "up-1"}, s.parse(string(key), err))
@@ -77,6 +82,7 @@ func (s *ParseSuite) TestUnknown() {
 		"/keyboards/owner-1/kb-1/images/img-1",
 		"switches/owner-1/sw-1/image",
 		"ec-parts/owner-1/part-1/images/up-1",
+		"artisans/owner-1/art-1/images/up-1",
 		"keycap-sets/owner-1/set-1/kits/kit-1/image",
 		"profiles/owner-1/avatar",
 	} {

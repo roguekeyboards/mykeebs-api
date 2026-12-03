@@ -71,6 +71,15 @@ func (s *ValidateSuite) TestDeskmatDeliveryBeforeOrderDate_Flagged() {
 	}))
 }
 
+func (s *ValidateSuite) TestArtisanDeliveryBeforeOrderDate_Flagged() {
+	s.Equal([]purchasevalidate.FieldError{
+		{Field: "purchase.delivery_date", Reason: "can't be before order_date"},
+	}, purchasevalidate.ArtisanPurchase(repository.ArtisanPurchase{
+		OrderDate:    ptr("2026-03-01"),
+		DeliveryDate: ptr("2026-02-01"),
+	}))
+}
+
 func (s *ValidateSuite) TestBulkPurchases_FlaggedByIndex() {
 	s.Equal([]purchasevalidate.FieldError{
 		{Field: "purchases[1].delivery_date", Reason: "can't be before order_date"},

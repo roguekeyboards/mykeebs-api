@@ -25,6 +25,7 @@ func listInputs(limit *int) map[string]validate.Validatable {
 		"ec parts":    schema.ListECPartsInput{Limit: limit},
 		"builds":      schema.ListBuildsInput{Limit: limit},
 		"deskmats":    schema.ListDeskmatsInput{Limit: limit},
+		"artisans":    schema.ListArtisansInput{Limit: limit},
 		"profiles":    schema.ListProfilesInput{Limit: limit},
 	}
 }

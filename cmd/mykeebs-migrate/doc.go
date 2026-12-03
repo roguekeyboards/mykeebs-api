@@ -1,5 +1,6 @@
 // Command mykeebs-migrate dumps a user's profile and every entity they own
-// (keyboards, switches, EC parts, keycap sets, deskmats, builds), with every
+// (keyboards, switches, EC parts, keycap sets, deskmats, artisans, builds),
+// with every
 // associated S3 image, to a local directory, and restores such a dump into
 // another environment through the same public REST API.
 //

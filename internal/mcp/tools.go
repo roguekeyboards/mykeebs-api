@@ -21,6 +21,8 @@ func registerTools(
 	ecPartImageStore repository.ECPartImageStore,
 	deskmatRepo repository.DeskmatRepository,
 	deskmatImageStore repository.DeskmatImageStore,
+	artisanRepo repository.ArtisanRepository,
+	artisanImageStore repository.ArtisanImageStore,
 	keyboardRepo repository.KeyboardRepository,
 	keyboardImageStore repository.KeyboardImageStore,
 	keycapSetRepo repository.KeycapSetRepository,
@@ -64,6 +66,13 @@ func registerTools(
 	addTool(s, listDeskmatImagesTool, handleListDeskmatImages(deskmatRepo))
 	addTool(s, addDeskmatImageTool, handleAddDeskmatImage(deskmatRepo, deskmatImageStore, uploads))
 	addTool(s, deleteDeskmatImageTool, handleDeleteDeskmatImage(deskmatRepo, deskmatImageStore))
+	addTool(s, listArtisansTool, handleListArtisans(artisanRepo, profileRepo))
+	addTool(s, getArtisanTool, handleGetArtisan(artisanRepo, keycapSetRepo, profileRepo))
+	addTool(s, createArtisanTool, handleCreateArtisan(artisanRepo, keycapSetRepo, profileRepo))
+	addTool(s, updateArtisanTool, handleUpdateArtisan(artisanRepo, keycapSetRepo, profileRepo))
+	addTool(s, deleteArtisanTool, handleDeleteArtisan(artisanRepo, artisanImageStore))
+	addTool(s, setArtisanImageTool, handleSetArtisanImage(artisanRepo, artisanImageStore, uploads))
+	addTool(s, deleteArtisanImageTool, handleDeleteArtisanImage(artisanRepo, artisanImageStore))
 	addTool(s, listKeyboardsTool, handleListKeyboards(keyboardRepo, profileRepo))
 	addTool(s, getKeyboardTool, handleGetKeyboard(keyboardRepo, profileRepo))
 	addTool(s, listKeyboardImagesTool, handleListKeyboardImages(keyboardRepo))

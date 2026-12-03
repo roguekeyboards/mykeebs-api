@@ -67,6 +67,7 @@ func (c *VerifyCmd) Run(ctx context.Context) error {
 		}},
 		{"keycap-sets", func() []verifyResult { return verifyKeycapSets(ctx, client, c.In, &m) }},
 		{"deskmats", func() []verifyResult { return verifyDeskmats(ctx, client, c.In, &m) }},
+		{"artisans", func() []verifyResult { return verifyArtisans(ctx, client, c.In, &m) }},
 		{"builds", func() []verifyResult { return verifyBuilds(ctx, client, c.In, &m) }},
 	} {
 		fmt.Printf("checking %s...\n", step.name)
@@ -299,7 +300,7 @@ func verifyDeskmats(ctx context.Context, client *apiClient, dumpDir string, m *i
 			out = append(out, r)
 			continue
 		}
-		if detail := compareDeskmatKeycapSet(dumpBody, liveBody, m); detail != "" {
+		if detail := compareKeycapSetRef(dumpBody, liveBody, m); detail != "" {
 			r.status, r.detail = statusFieldMismatch, detail
 			out = append(out, r)
 			continue
@@ -315,15 +316,56 @@ func verifyDeskmats(ctx context.Context, client *apiClient, dumpDir string, m *i
 	return out
 }
 
-// compareDeskmatKeycapSet checks that the live deskmat points at the
-// restored copy of the dumped one's keycap set. Returns "" on match.
-func compareDeskmatKeycapSet(dumpRaw, liveRaw []byte, m *idMap) string {
-	var dump, live api.Deskmat
+func verifyArtisans(ctx context.Context, client *apiClient, dumpDir string, m *idMap) []verifyResult {
+	var out []verifyResult
+	for oldID, mapped := range m.Artisans {
+		r := verifyResult{entity: "artisan", oldID: oldID, newID: mapped.NewID}
+		itemDir := filepath.Join(dumpDir, "artisans", oldID)
+		dumpBody, err := os.ReadFile(filepath.Join(itemDir, "item.json")) //nolint:gosec // dump dir.
+		if err != nil {
+			r.status, r.detail = statusMissing, "dump item.json unreadable: "+err.Error()
+			out = append(out, r)
+			continue
+		}
+		liveBody, err := client.getRaw(ctx, client.userPath("artisans/"+mapped.NewID))
+		if err != nil {
+			r.status, r.detail = statusMissing, err.Error()
+			out = append(out, r)
+			continue
+		}
+		if ok, detail := compareScalars(dumpBody, liveBody, "image", "keycap_set"); !ok {
+			r.status, r.detail = statusFieldMismatch, detail
+			out = append(out, r)
+			continue
+		}
+		if detail := compareKeycapSetRef(dumpBody, liveBody, m); detail != "" {
+			r.status, r.detail = statusFieldMismatch, detail
+			out = append(out, r)
+			continue
+		}
+		if st, detail := verifySingleImage(ctx, itemDir, "image", topLevelImageURL(liveBody)); st != statusOK {
+			r.status, r.detail = st, detail
+			out = append(out, r)
+			continue
+		}
+		r.status = statusOK
+		out = append(out, r)
+	}
+	return out
+}
+
+// compareKeycapSetRef checks that the live item points at the restored copy
+// of the dumped one's keycap set. Returns "" on match.
+func compareKeycapSetRef(dumpRaw, liveRaw []byte, m *idMap) string {
+	type withKeycapSet struct {
+		KeycapSet *api.KeycapSetRef `json:"keycap_set"`
+	}
+	var dump, live withKeycapSet
 	if err := json.Unmarshal(dumpRaw, &dump); err != nil {
 		return "parsing dump: " + err.Error()
 	}
 	if err := json.Unmarshal(liveRaw, &live); err != nil {
-		return "parsing live deskmat: " + err.Error()
+		return "parsing live item: " + err.Error()
 	}
 	var want, got string
 	if dump.KeycapSet != nil {

@@ -37,6 +37,7 @@ func main() {
 		Switches:   dynamo.NewSwitchRepository(dynamoClient, cfg.SwitchTableName),
 		ECParts:    dynamo.NewECPartRepository(dynamoClient, cfg.ECPartTableName),
 		Deskmats:   dynamo.NewDeskmatRepository(dynamoClient, cfg.DeskmatTableName),
+		Artisans:   dynamo.NewArtisanRepository(dynamoClient, cfg.ArtisanTableName),
 		KeycapSets: dynamo.NewKeycapSetRepository(dynamoClient, cfg.KeycapSetTableName),
 		Profiles:   dynamo.NewProfileRepository(dynamoClient, cfg.ProfileTableName, cfg.ProfileUsernameTableName),
 	}

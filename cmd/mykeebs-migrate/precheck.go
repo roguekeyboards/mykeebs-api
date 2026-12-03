@@ -51,7 +51,7 @@ func checkImageLimits(dumpDir string) error {
 
 	type singleSlot struct{ dir, name string }
 	singleSlots := []singleSlot{{filepath.Join(dumpDir, profileDir), "avatar"}}
-	for _, sub := range []string{"switches", "ec-parts"} {
+	for _, sub := range []string{"switches", "ec-parts", "artisans"} {
 		ids, err := itemDirs(dumpDir, sub)
 		if err != nil {
 			return err

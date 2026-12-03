@@ -20,7 +20,7 @@ type imageRef struct {
 
 // entitySpec describes one simple dumpable collection (one whose GET body maps
 // straight to a dump directory: keyboards, switches, EC parts, deskmats,
-// builds). Keycap sets and the profile (profile.go) need bespoke handling
+// artisans, builds). Keycap sets and the profile (profile.go) need bespoke handling
 // and don't use this.
 type entitySpec struct {
 	// name is both the dump subdirectory and the /v1/users/{sub}/ suffix.
@@ -36,6 +36,7 @@ var (
 	switchesSpec  = entitySpec{name: "switches", arrayImages: false, imageRefs: singleImageRef}
 	ecPartsSpec   = entitySpec{name: "ec-parts", arrayImages: false, imageRefs: singleImageRef}
 	deskmatsSpec  = entitySpec{name: "deskmats", arrayImages: true, imageRefs: arrayImageRefs}
+	artisansSpec  = entitySpec{name: "artisans", arrayImages: false, imageRefs: singleImageRef}
 	buildsSpec    = entitySpec{name: "builds", arrayImages: true, imageRefs: arrayImageRefs}
 )
 
@@ -132,6 +133,13 @@ func (c *DumpCmd) Run(ctx context.Context) error {
 	counts["deskmats"] = deskmatsN
 	totalImages += deskmatsImgs
 
+	artisansN, artisansImgs, err := dumpSimpleCollection(ctx, client, c.Out, artisansSpec, conv)
+	if err != nil {
+		return err
+	}
+	counts["artisans"] = artisansN
+	totalImages += artisansImgs
+
 	hasProfile, avatars, err := dumpProfile(ctx, client, c.Out, conv)
 	if err != nil {
 		return err
@@ -168,13 +176,13 @@ func (c *DumpCmd) Run(ctx context.Context) error {
 	fmt.Printf("\ndump complete\n")
 	fmt.Printf("  source:  %s (subject %s)\n", client.baseURL, client.subject)
 	fmt.Printf("  output:  %s\n\n", c.Out)
-	for _, k := range []string{"profile", "keyboards", "switches", "ec_parts", "keycap_sets", "deskmats", "builds", "images", "images_converted"} {
+	for _, k := range []string{"profile", "keyboards", "switches", "ec_parts", "keycap_sets", "deskmats", "artisans", "builds", "images", "images_converted"} {
 		fmt.Printf("  %-16s %d\n", k, counts[k])
 	}
 	fmt.Printf("\nEach collection count above equals the number the API's list endpoint\n")
 	fmt.Printf("returned; cross-check against list_keyboards / list_switches /\n")
-	fmt.Printf("list_ec_parts / list_keycap_sets / list_deskmats / list_builds if you\n")
-	fmt.Printf("want independent confirmation.\n")
+	fmt.Printf("list_ec_parts / list_keycap_sets / list_deskmats / list_artisans /\n")
+	fmt.Printf("list_builds if you want independent confirmation.\n")
 	return nil
 }
 

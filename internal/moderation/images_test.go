@@ -19,6 +19,7 @@ type ImagesSuite struct {
 	switches   *repomocks.MockSwitchRepository
 	ecParts    *repomocks.MockECPartRepository
 	deskmats   *repomocks.MockDeskmatRepository
+	artisans   *repomocks.MockArtisanRepository
 	keycapSets *repomocks.MockKeycapSetRepository
 	profiles   *repomocks.MockProfileRepository
 	images     *Images
@@ -34,9 +35,10 @@ func (s *ImagesSuite) SetupTest() {
 	s.switches = repomocks.NewMockSwitchRepository(s.T())
 	s.ecParts = repomocks.NewMockECPartRepository(s.T())
 	s.deskmats = repomocks.NewMockDeskmatRepository(s.T())
+	s.artisans = repomocks.NewMockArtisanRepository(s.T())
 	s.keycapSets = repomocks.NewMockKeycapSetRepository(s.T())
 	s.profiles = repomocks.NewMockProfileRepository(s.T())
-	s.images = &Images{Keyboards: s.keyboards, Builds: s.builds, Switches: s.switches, ECParts: s.ecParts, Deskmats: s.deskmats, KeycapSets: s.keycapSets, Profiles: s.profiles}
+	s.images = &Images{Keyboards: s.keyboards, Builds: s.builds, Switches: s.switches, ECParts: s.ecParts, Deskmats: s.deskmats, Artisans: s.artisans, KeycapSets: s.keycapSets, Profiles: s.profiles}
 }
 
 func (s *ImagesSuite) status(key string) (repository.ImageStatus, bool) {
@@ -126,6 +128,26 @@ func (s *ImagesSuite) TestECPart_Replaced_NotCurrent() {
 	s.ecParts.EXPECT().Get(mock.Anything, "alice", "p1").Return(&repository.ECPart{ImagePath: &path}, nil)
 
 	_, current := s.status("ec-parts/alice/p1/image/up1")
+	s.False(current)
+}
+
+func (s *ImagesSuite) TestArtisan() {
+	key := "artisans/alice/a1/image/up1"
+	path := repository.ArtisanImageKey(key)
+	s.artisans.EXPECT().Get(mock.Anything, "alice", "a1").Return(&repository.Artisan{ImagePath: &path, ImageStatus: repository.ImageStatusPending}, nil)
+	s.artisans.EXPECT().SetImageStatus(mock.Anything, "alice", "a1", path, repository.ImageStatusPending, repository.ImageStatusRejected, mock.Anything).Return(true, nil)
+
+	status, current := s.status(key)
+	s.True(current)
+	s.Equal(repository.ImageStatusPending, status)
+	s.True(s.setStatus(key))
+}
+
+func (s *ImagesSuite) TestArtisan_Replaced_NotCurrent() {
+	path := repository.ArtisanImageKey("artisans/alice/a1/image/up2")
+	s.artisans.EXPECT().Get(mock.Anything, "alice", "a1").Return(&repository.Artisan{ImagePath: &path}, nil)
+
+	_, current := s.status("artisans/alice/a1/image/up1")
 	s.False(current)
 }
 

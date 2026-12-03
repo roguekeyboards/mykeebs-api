@@ -22,7 +22,7 @@ type dumpManifest struct {
 // JSON array of these; for single-slot entities it holds one object.
 type imageManifestEntry struct {
 	// ImageID is the server-generated id, present only for array-image
-	// entities. Empty for single-slot images (switch/EC part/kit/avatar).
+	// entities. Empty for single-slot images (switch/EC part/artisan/kit/avatar).
 	ImageID     string `json:"image_id,omitempty"`
 	Filename    string `json:"filename"`
 	ContentType string `json:"content_type"`
@@ -40,6 +40,7 @@ type idMap struct {
 	ECParts       map[string]*mappedEntity  `json:"ec_parts"`
 	KeycapSets    map[string]*mappedKeycaps `json:"keycap_sets"`
 	Deskmats      map[string]*mappedEntity  `json:"deskmats"`
+	Artisans      map[string]*mappedEntity  `json:"artisans"`
 	Builds        map[string]*mappedEntity  `json:"builds"`
 
 	path string
@@ -72,6 +73,7 @@ func newIDMap(dir, targetSubject string) *idMap {
 		ECParts:       map[string]*mappedEntity{},
 		KeycapSets:    map[string]*mappedKeycaps{},
 		Deskmats:      map[string]*mappedEntity{},
+		Artisans:      map[string]*mappedEntity{},
 		Builds:        map[string]*mappedEntity{},
 		path:          filepath.Join(dir, "id-map.json"),
 	}
@@ -118,6 +120,9 @@ func (m *idMap) ensureMaps() {
 	}
 	if m.Deskmats == nil {
 		m.Deskmats = map[string]*mappedEntity{}
+	}
+	if m.Artisans == nil {
+		m.Artisans = map[string]*mappedEntity{}
 	}
 	if m.Builds == nil {
 		m.Builds = map[string]*mappedEntity{}

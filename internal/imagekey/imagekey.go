@@ -20,6 +20,7 @@ const (
 	Switch    Entity = "switch"
 	ECPart    Entity = "ec_part"
 	Deskmat   Entity = "deskmat"
+	Artisan   Entity = "artisan"
 	KeycapKit Entity = "keycap_kit"
 	Profile   Entity = "profile"
 )
@@ -28,7 +29,7 @@ const (
 var ErrUnknownKey = errors.New("unknown image key format")
 
 // Ref is the item and slot a key addresses. ItemID is the keyboard,
-// build, switch, EC part, deskmat or keycap set id (empty for a profile);
+// build, switch, EC part, deskmat, artisan or keycap set id (empty for a profile);
 // KitID is set only for a keycap kit. ImageID is the images map key for
 // keyboards, builds and deskmats, and the upload id for the single-image
 // slots.
@@ -56,6 +57,8 @@ func Parse(key string) (Ref, error) {
 		return Ref{Entity: Switch, OwnerID: p[1], ItemID: p[2], ImageID: p[4]}, nil
 	case match(p, "ec-parts", "", "", "image", ""):
 		return Ref{Entity: ECPart, OwnerID: p[1], ItemID: p[2], ImageID: p[4]}, nil
+	case match(p, "artisans", "", "", "image", ""):
+		return Ref{Entity: Artisan, OwnerID: p[1], ItemID: p[2], ImageID: p[4]}, nil
 	case match(p, "keycap-sets", "", "", "kits", "", "image", ""):
 		return Ref{Entity: KeycapKit, OwnerID: p[1], ItemID: p[2], KitID: p[4], ImageID: p[6]}, nil
 	case match(p, "profiles", "", "avatar", ""):

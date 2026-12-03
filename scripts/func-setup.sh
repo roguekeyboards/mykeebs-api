@@ -168,6 +168,7 @@ export MYKEEBS_S3_ENDPOINT_URL=$ENDPOINT
 export MYKEEBS_SWITCH_TABLE_NAME=$(out SwitchTableName)
 export MYKEEBS_EC_PART_TABLE_NAME=$(out ECPartTableName)
 export MYKEEBS_DESKMAT_TABLE_NAME=$(out DeskmatTableName)
+export MYKEEBS_ARTISAN_TABLE_NAME=$(out ArtisanTableName)
 export MYKEEBS_KEYBOARD_TABLE_NAME=$(out KeyboardTableName)
 export MYKEEBS_KEYCAP_SET_TABLE_NAME=$(out KeycapSetTableName)
 export MYKEEBS_BUILD_TABLE_NAME=$(out BuildTableName)

@@ -36,9 +36,11 @@ func (s *OwnerImagePrefixesSuite) TestCoversEveryImageKeyFormat() {
 	s.Require().NoError(err)
 	deskmat, err := repository.NewDeskmatImageKey(ctx, "d1", "i1")
 	s.Require().NoError(err)
+	artisan, err := repository.NewArtisanImageKey(ctx, "a1", "u1")
+	s.Require().NoError(err)
 
 	prefixes := repository.OwnerImagePrefixes("alice")
-	for _, key := range []string{string(build), string(keyboard), string(kit), string(profile), string(sw), string(ecPart), string(deskmat)} {
+	for _, key := range []string{string(build), string(keyboard), string(kit), string(profile), string(sw), string(ecPart), string(deskmat), string(artisan)} {
 		covered := false
 		for _, p := range prefixes {
 			covered = covered || strings.HasPrefix(key, p)

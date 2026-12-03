@@ -75,13 +75,13 @@ func (s *VerifySuite) TestComparePartRef() {
 	s.NotEmpty(comparePartRef("plate", nil, new("p-new"), ids))
 }
 
-func (s *VerifySuite) TestCompareDeskmatKeycapSet() {
+func (s *VerifySuite) TestCompareKeycapSetRef() {
 	m := &idMap{KeycapSets: map[string]*mappedKeycaps{"set-old": {NewID: "set-new"}}}
 
-	s.Empty(compareDeskmatKeycapSet([]byte(`{"keycap_set":{"id":"set-old"}}`), []byte(`{"keycap_set":{"id":"set-new"}}`), m))
-	s.Empty(compareDeskmatKeycapSet([]byte(`{}`), []byte(`{}`), m))
-	s.NotEmpty(compareDeskmatKeycapSet([]byte(`{"keycap_set":{"id":"set-old"}}`), []byte(`{}`), m))
-	s.NotEmpty(compareDeskmatKeycapSet([]byte(`{"keycap_set":{"id":"set-other"}}`), []byte(`{"keycap_set":{"id":"set-new"}}`), m))
+	s.Empty(compareKeycapSetRef([]byte(`{"keycap_set":{"id":"set-old"}}`), []byte(`{"keycap_set":{"id":"set-new"}}`), m))
+	s.Empty(compareKeycapSetRef([]byte(`{}`), []byte(`{}`), m))
+	s.NotEmpty(compareKeycapSetRef([]byte(`{"keycap_set":{"id":"set-old"}}`), []byte(`{}`), m))
+	s.NotEmpty(compareKeycapSetRef([]byte(`{"keycap_set":{"id":"set-other"}}`), []byte(`{"keycap_set":{"id":"set-new"}}`), m))
 }
 
 func (s *VerifySuite) ecBuildMap() *idMap {

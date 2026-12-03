@@ -43,6 +43,8 @@ func New(
 	ecPartImageStore repository.ECPartImageStore,
 	deskmatRepo repository.DeskmatRepository,
 	deskmatImageStore repository.DeskmatImageStore,
+	artisanRepo repository.ArtisanRepository,
+	artisanImageStore repository.ArtisanImageStore,
 	keyboardRepo repository.KeyboardRepository,
 	keyboardImageStore repository.KeyboardImageStore,
 	keycapSetRepo repository.KeycapSetRepository,
@@ -74,6 +76,7 @@ func New(
 		KeycapSetRepo:  keycapSetRepo,
 	}
 	dr := repoapi.Deskmat{Images: deskmatImageStore, KeycapSetRepo: keycapSetRepo}
+	ar := repoapi.Artisan{Images: artisanImageStore, KeycapSetRepo: keycapSetRepo}
 	pr := repoapi.Profile{Images: profileImageStore}
 
 	account := accountdelete.Account{
@@ -83,6 +86,7 @@ func New(
 		Switches:   switchRepo,
 		ECParts:    ecPartRepo,
 		Deskmats:   deskmatRepo,
+		Artisans:   artisanRepo,
 		KeycapSets: keycapSetRepo,
 		Profiles:   profileRepo,
 		Notices:    deleteNotices,
@@ -229,6 +233,23 @@ func New(
 	mux.Handle("DELETE /v1/users/{userId}/deskmats/{deskmatId}/images/{imageId}",
 		middleware.RequireAuthorizerIdentity(validate(handlers.DeleteDeskmatImage(deskmatRepo, deskmatImageStore))))
 
+	// security: [{}, BearerAuth] in api/openapi.yaml - anonymous callers see
+	// only public artisans.
+	mux.Handle("GET /v1/users/{userId}/artisans",
+		middleware.OptionalAuth(verifier)(ownerPrefs(validate(handlers.ListArtisans(artisanRepo, ar)))))
+	mux.Handle("GET /v1/users/{userId}/artisans/{artisanId}",
+		middleware.OptionalAuth(verifier)(ownerPrefs(validate(handlers.GetArtisan(artisanRepo, ar)))))
+	mux.Handle("POST /v1/users/{userId}/artisans",
+		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.CreateArtisan(artisanRepo, keycapSetRepo, ar)))))
+	mux.Handle("PUT /v1/users/{userId}/artisans/{artisanId}",
+		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.UpdateArtisan(artisanRepo, keycapSetRepo, ar)))))
+	mux.Handle("DELETE /v1/users/{userId}/artisans/{artisanId}",
+		middleware.RequireAuthorizerIdentity(validate(handlers.DeleteArtisan(artisanRepo, artisanImageStore))))
+	mux.Handle("POST /v1/users/{userId}/artisans/{artisanId}/image",
+		middleware.RequireAuthorizerIdentity(validate(handlers.SetArtisanImage(artisanRepo, artisanImageStore, uploads))))
+	mux.Handle("DELETE /v1/users/{userId}/artisans/{artisanId}/image",
+		middleware.RequireAuthorizerIdentity(validate(handlers.DeleteArtisanImage(artisanRepo, artisanImageStore))))
+
 	// security: [{}, BearerAuth] in api/openapi.yaml - anonymous callers may
 	// read discoverable profiles; the handler applies the
 	// discoverable-or-owner rule itself (see internal/profileread).
@@ -269,7 +290,7 @@ func New(
 	// response can't carry). internal/gatewayroutes gives /mcp no gateway
 	// authorizer accordingly. Not wrapped in validate: api/openapi.yaml only covers
 	// the REST surface.
-	mcpHandlers := mcp.New(switchRepo, switchImageStore, ecPartRepo, ecPartImageStore, deskmatRepo, deskmatImageStore, keyboardRepo, keyboardImageStore, keycapSetRepo, imageStore, buildRepo, buildImageStore, profileRepo, profileImageStore, account, uploads, verifier, issuerURL, version)
+	mcpHandlers := mcp.New(switchRepo, switchImageStore, ecPartRepo, ecPartImageStore, deskmatRepo, deskmatImageStore, artisanRepo, artisanImageStore, keyboardRepo, keyboardImageStore, keycapSetRepo, imageStore, buildRepo, buildImageStore, profileRepo, profileImageStore, account, uploads, verifier, issuerURL, version)
 	mux.Handle("/mcp", mcpHandlers.Streamable)
 	mux.Handle(mcpHandlers.MetadataPath, mcpHandlers.Metadata)
 	mux.Handle(mcpHandlers.RootMetadataPath, mcpHandlers.Metadata)

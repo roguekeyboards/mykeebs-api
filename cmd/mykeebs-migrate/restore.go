@@ -15,7 +15,7 @@ import (
 )
 
 // Run executes the restore. A re-run resumes: it skips whatever id-map.json
-// records, re-uploads a single-slot image (switch, EC part, kit) the restored
+// records, re-uploads a single-slot image (switch, EC part, artisan, kit) the restored
 // item is missing, and writes the profile again. A crash between a create and
 // its id-map save leaves one duplicate item.
 func (c *RestoreCmd) Run(ctx context.Context) error {
@@ -60,6 +60,9 @@ func (c *RestoreCmd) Run(ctx context.Context) error {
 		return err
 	}
 	if err := restoreDeskmats(ctx, client, c.In, m); err != nil {
+		return err
+	}
+	if err := restoreArtisans(ctx, client, c.In, m); err != nil {
 		return err
 	}
 	if err := restoreBuilds(ctx, client, c.In, m); err != nil {
@@ -533,11 +536,90 @@ func deskmatInput(full api.Deskmat, m *idMap) (api.DeskmatInput, error) {
 		WidthMm:       full.WidthMm,
 	}
 	if full.KeycapSet != nil {
-		set, ok := m.KeycapSets[full.KeycapSet.Id]
-		if !ok {
-			return api.DeskmatInput{}, fmt.Errorf("keycap set %s was not restored", full.KeycapSet.Id)
+		input.KeycapSetId, err = restoredKeycapSetID(full.KeycapSet.Id, m)
+		if err != nil {
+			return api.DeskmatInput{}, err
 		}
-		input.KeycapSetId = &set.NewID
+	}
+	return input, nil
+}
+
+func restoredKeycapSetID(oldID string, m *idMap) (*string, error) {
+	set, ok := m.KeycapSets[oldID]
+	if !ok {
+		return nil, fmt.Errorf("keycap set %s was not restored", oldID)
+	}
+	return &set.NewID, nil
+}
+
+// restoreArtisans runs after restoreKeycapSets, so an artisan's keycap set
+// can be pointed at its restored id.
+func restoreArtisans(ctx context.Context, client *apiClient, dumpDir string, m *idMap) error {
+	oldIDs, err := itemDirs(dumpDir, "artisans")
+	if err != nil {
+		return err
+	}
+	total := len(oldIDs)
+	if total > 0 {
+		fmt.Printf("artisans (%d)...\n", total)
+	}
+	for i, oldID := range oldIDs {
+		itemDir := filepath.Join(dumpDir, "artisans", oldID)
+		if mapped, done := m.Artisans[oldID]; done {
+			skipResume("artisans", i+1, total, oldID)
+			if err := finishItemImage(ctx, client, itemDir, client.userPath("artisans/"+mapped.NewID)); err != nil {
+				return fmt.Errorf("artisan %s image: %w", mapped.NewID, err)
+			}
+			continue
+		}
+
+		var full api.Artisan
+		if err := readJSONFile(filepath.Join(itemDir, "item.json"), &full); err != nil {
+			return err
+		}
+		input, err := artisanInput(full, m)
+		if err != nil {
+			return fmt.Errorf("artisan %s: %w", oldID, err)
+		}
+		var created api.Artisan
+		if err := client.doJSON(ctx, http.MethodPost, client.userPath("artisans"), input, &created); err != nil {
+			return fmt.Errorf("creating artisan (was %s): %w", oldID, err)
+		}
+		m.Artisans[oldID] = &mappedEntity{NewID: created.Id}
+		if err := m.save(); err != nil {
+			return err
+		}
+		progress("artisans", i+1, total, oldID, created.Id)
+
+		if err := restoreItemImage(ctx, client, itemDir, client.userPath("artisans/"+created.Id)); err != nil {
+			return fmt.Errorf("artisan %s image: %w", created.Id, err)
+		}
+	}
+	return nil
+}
+
+func artisanInput(full api.Artisan, m *idMap) (api.ArtisanInput, error) {
+	visibility, err := dumpedVisibility(full.Visibility)
+	if err != nil {
+		return api.ArtisanInput{}, err
+	}
+	input := api.ArtisanInput{
+		Colorway:   full.Colorway,
+		Maker:      full.Maker,
+		Material:   full.Material,
+		Name:       full.Name,
+		Notes:      full.Notes,
+		Profile:    full.Profile,
+		Purchase:   purchaseInput(full.Purchase),
+		Row:        full.Row,
+		Size:       full.Size,
+		Visibility: visibility,
+	}
+	if full.KeycapSet != nil {
+		input.KeycapSetId, err = restoredKeycapSetID(full.KeycapSet.Id, m)
+		if err != nil {
+			return api.ArtisanInput{}, err
+		}
 	}
 	return input, nil
 }
