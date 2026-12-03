@@ -40,7 +40,7 @@ func (s *BuildValidateSuite) TestInvalidInput_ReportsEveryField() {
 		Switches:   []schema.BuildSwitchEntry{{Switch: "sw-1", Count: 1}, {Switch: "", Count: 0}},
 		ECParts:    []schema.BuildECPartEntry{{ECPart: " ", Count: -1}},
 		KeycapKits: []schema.BuildKeycapKitEntry{{KeycapSet: "ks-1", Kit: "base"}, {KeycapSet: "", Kit: " "}},
-		Artisans:   []string{"a-1", " ", "a-1"},
+		Artisans:   []string{"a-1", " ", "a-1", " "},
 		BuildDate:  new("22/11/2026"),
 		Visibility: "",
 	}
@@ -57,6 +57,7 @@ func (s *BuildValidateSuite) TestInvalidInput_ReportsEveryField() {
 		{Field: "keycap_kits[1].kit", Reason: "must not be blank"},
 		{Field: "artisans[1]", Reason: "must not be blank"},
 		{Field: "artisans[2]", Reason: "must not repeat an earlier artisan"},
+		{Field: "artisans[3]", Reason: "must not be blank"},
 		{Field: "build_date", Reason: `"22/11/2026" must be a date in YYYY-MM-DD form`},
 		{Field: "visibility", Reason: "must be one of: public, authenticated, private"},
 	}, validate.Check(schema.UpdateBuildInput{BuildInput: in}))

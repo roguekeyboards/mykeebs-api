@@ -2,6 +2,7 @@ package schema
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/validate"
 )
@@ -36,7 +37,7 @@ func (in BuildInput) Validate(v *validate.V) {
 	for i, id := range in.Artisans {
 		field := fmt.Sprintf("artisans[%d]", i)
 		v.NotBlank(field, id)
-		if seen[id] {
+		if strings.TrimSpace(id) != "" && seen[id] {
 			v.Fail(field, "must not repeat an earlier artisan")
 		}
 		seen[id] = true

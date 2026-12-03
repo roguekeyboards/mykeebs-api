@@ -13,8 +13,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// Build maps repository.Build to and from its wire representations,
-// resolving the Keyboard/Switch/KeycapSet/Artisan references it carries.
+// Build maps repository.Build to and from its wire representations.
 type Build struct {
 	Images         repository.BuildImageStore
 	KitImages      repository.KeycapKitImageStore
@@ -29,17 +28,14 @@ type Build struct {
 	ArtisanRepo    repository.ArtisanRepository
 }
 
-// ToAPI maps a repository.Build to its wire representation, resolving the
-// Keyboard/Switch/KeycapSet references it carries into denormalized
-// objects so a client can render the build without follow-up requests. A
-// reference that can't be resolved, any other repository error, b.BuildDate
-// not matching dateLayout, or an image failing to sign fails it.
+// ToAPI resolves every part the build references into a denormalized
+// object, so a client can render the build without follow-up requests. A
+// part that can't be resolved, any other repository error, a malformed
+// BuildDate, or an image failing to sign fails it.
 //
-// The owner always sees their own Stabs.Price and TotalCost; a non-owner
-// sees them only if ownerPrefs.ShowPriceToOthers. A build's Keyboard,
-// Switches, and KeycapKits all belong to the same owner as the build
-// itself, so ownerPrefs (looked up once for the build's owner) governs
-// price visibility across the whole composite.
+// The owner always sees Stabs.Price and TotalCost; anyone else only if
+// ownerPrefs.ShowPriceToOthers. Every part belongs to the build's owner, so
+// ownerPrefs governs prices across the whole build.
 func (b Build) ToAPI(ctx context.Context, build repository.Build, isOwner bool, ownerPrefs repository.ProfilePreferences) (api.Build, error) {
 	showPrice := ownerPrefs.ShowPriceSingle(isOwner)
 	buildDate, err := b.dateToAPI(build.BuildDate)
@@ -557,9 +553,8 @@ func (b Build) ecPartEntriesResolvedToAPI(
 	return &out, sumKnownCosts(costs...), nil
 }
 
-// artisanRefsToAPI resolves each id into a denormalized reference via a
-// per-artisan ArtisanRepo.Get, run concurrently. Also returns the summed
-// purchase price across artisans with a known price.
+// artisanRefsToAPI also returns the summed price of the artisans that have
+// one.
 func (b Build) artisanRefsToAPI(
 	ctx context.Context, ownerID string, ids []string, isOwner bool,
 ) (*[]api.BuildArtisanRef, *float64, error) {
