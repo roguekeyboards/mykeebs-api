@@ -41,6 +41,7 @@ func (in UpdateArtisanInput) Validate(v *validate.V) {
 // Validate implements [validate.Validatable].
 func (in DeleteArtisanInput) Validate(v *validate.V) {
 	v.NotBlank("artisan_id", in.ArtisanID)
+	checkOnDelete(v, in.OnDelete)
 }
 
 // Validate implements [validate.Validatable].

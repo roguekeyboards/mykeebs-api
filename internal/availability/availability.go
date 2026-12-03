@@ -21,6 +21,7 @@ var allVisibilities = []repository.Visibility{
 type Usage struct {
 	switches map[string]int
 	kits     map[kitRef]bool
+	artisans map[string]bool
 }
 
 type kitRef struct {
@@ -57,13 +58,16 @@ func FromBuilds(builds []repository.Build) Usage {
 		}
 	}
 
-	u := Usage{switches: map[string]int{}, kits: map[kitRef]bool{}}
+	u := Usage{switches: map[string]int{}, kits: map[kitRef]bool{}, artisans: map[string]bool{}}
 	for _, b := range current {
 		for _, e := range b.Switches {
 			u.switches[e.Switch] += e.Count
 		}
 		for _, e := range b.KeycapKits {
 			u.kits[kitRef{e.KeycapSet, e.Kit}] = true
+		}
+		for _, id := range b.Artisans {
+			u.artisans[id] = true
 		}
 	}
 	return u
@@ -94,6 +98,13 @@ func (u Usage) KeycapSetAvailable(set repository.KeycapSet) bool {
 		}
 	}
 	return false
+}
+
+// ArtisanAvailable reports whether a is Delivered and not on a current
+// build.
+func (u Usage) ArtisanAvailable(a repository.Artisan) bool {
+	delivered := a.Purchase.OrderStatus != nil && *a.Purchase.OrderStatus == "Delivered"
+	return delivered && !u.artisans[a.ID]
 }
 
 func baseKits(set repository.KeycapSet) []repository.KeycapKit {

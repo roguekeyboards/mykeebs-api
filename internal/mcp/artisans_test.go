@@ -20,14 +20,22 @@ type artisanToolSuite struct {
 	repo       *mocks.MockArtisanRepository
 	images     *mocks.MockArtisanImageStore
 	keycapSets *mocks.MockKeycapSetRepository
+	builds     *mocks.MockBuildRepository
 	prefs      *mocks.MockPreferencesReader
+	usedBy     []repository.Build
 }
 
 func (s *artisanToolSuite) SetupTest() {
 	s.repo = mocks.NewMockArtisanRepository(s.T())
 	s.images = mocks.NewMockArtisanImageStore(s.T())
 	s.keycapSets = mocks.NewMockKeycapSetRepository(s.T())
+	s.builds = mocks.NewMockBuildRepository(s.T())
 	s.prefs = mocks.NewMockPreferencesReader(s.T())
+	s.usedBy = nil
+	s.builds.EXPECT().List(mock.Anything, callerID, mock.Anything, "", mock.Anything, "").
+		RunAndReturn(func(context.Context, string, []repository.Visibility, string, int, string) ([]repository.Build, string, error) {
+			return s.usedBy, "", nil
+		}).Maybe()
 }
 
 func (s *artisanToolSuite) noPrefs() {
@@ -50,18 +58,33 @@ func (s *HandleListArtisansSuite) TestOwnCollection_ListsEveryTierAndMapsSummari
 		Return([]repository.Artisan{{ID: "a1", Maker: "Rama Works", Name: "Enter", Visibility: repository.VisibilityPrivate}}, "next", nil)
 	s.noPrefs()
 
-	_, out, err := handleListArtisans(s.repo, s.prefs)(callerContext(s.T()), nil, schema.ListArtisansInput{})
+	_, out, err := handleListArtisans(s.repo, s.builds, s.prefs)(callerContext(s.T()), nil, schema.ListArtisansInput{})
 
 	s.Require().NoError(err)
 	s.Equal([]schema.ArtisanSummary{{ID: "a1", Maker: "Rama Works", Name: "Enter", Visibility: new("private")}}, out.Artisans)
 	s.Equal("next", out.NextCursor)
 }
 
+func (s *HandleListArtisansSuite) TestAvailableOnly_SkipsArtisansOnCurrentBuild() {
+	delivered := repository.ArtisanPurchase{OrderStatus: new("Delivered")}
+	s.repo.EXPECT().List(mock.Anything, callerID, mock.Anything, "", defaultListLimit, "").
+		Return([]repository.Artisan{{ID: "a1", Purchase: delivered}, {ID: "a2", Purchase: delivered}}, "", nil)
+	s.noPrefs()
+	s.usedBy = []repository.Build{{Keyboard: "kb1", Artisans: []string{"a1"}}}
+
+	_, out, err := handleListArtisans(s.repo, s.builds, s.prefs)(callerContext(s.T()), nil, schema.ListArtisansInput{AvailableOnly: true})
+
+	s.Require().NoError(err)
+	s.Require().Len(out.Artisans, 1)
+	s.Equal("a2", out.Artisans[0].ID)
+	s.True(out.Artisans[0].Available)
+}
+
 func (s *HandleListArtisansSuite) TestKeycapSetFilter_PassedToRepository() {
 	s.repo.EXPECT().List(mock.Anything, callerID, mock.Anything, "ks1", defaultListLimit, "").Return([]repository.Artisan{}, "", nil)
 	s.noPrefs()
 
-	_, _, err := handleListArtisans(s.repo, s.prefs)(callerContext(s.T()), nil, schema.ListArtisansInput{KeycapSetID: "ks1"})
+	_, _, err := handleListArtisans(s.repo, s.builds, s.prefs)(callerContext(s.T()), nil, schema.ListArtisansInput{KeycapSetID: "ks1"})
 
 	s.Require().NoError(err)
 }
@@ -69,7 +92,7 @@ func (s *HandleListArtisansSuite) TestKeycapSetFilter_PassedToRepository() {
 func (s *HandleListArtisansSuite) TestInvalidCursor_ReturnsError() {
 	s.repo.EXPECT().List(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, "bad").Return(nil, "", repository.ErrInvalidCursor)
 
-	_, _, err := handleListArtisans(s.repo, s.prefs)(callerContext(s.T()), nil, schema.ListArtisansInput{Cursor: "bad"})
+	_, _, err := handleListArtisans(s.repo, s.builds, s.prefs)(callerContext(s.T()), nil, schema.ListArtisansInput{Cursor: "bad"})
 
 	s.ErrorContains(err, "invalid cursor")
 }
@@ -83,7 +106,7 @@ func TestHandleGetArtisanSuite(t *testing.T) {
 }
 
 func (s *HandleGetArtisanSuite) get() (schema.GetArtisanOutput, error) {
-	_, out, err := handleGetArtisan(s.repo, s.keycapSets, s.prefs)(callerContext(s.T()), nil, schema.GetArtisanInput{ArtisanID: "a1"})
+	_, out, err := handleGetArtisan(s.repo, s.keycapSets, s.builds, s.prefs)(callerContext(s.T()), nil, schema.GetArtisanInput{ArtisanID: "a1"})
 	return out, err
 }
 
@@ -190,7 +213,7 @@ func (s *HandleUpdateArtisanSuite) TestNotFound_ReturnsError() {
 	s.noPrefs()
 	s.repo.EXPECT().Update(mock.Anything, mock.MatchedBy(func(a repository.Artisan) bool { return a.ID == "a1" })).Return(nil, repository.ErrNotFound)
 
-	_, _, err := handleUpdateArtisan(s.repo, s.keycapSets, s.prefs)(callerContext(s.T()), nil, schema.UpdateArtisanInput{
+	_, _, err := handleUpdateArtisan(s.repo, s.keycapSets, s.builds, s.prefs)(callerContext(s.T()), nil, schema.UpdateArtisanInput{
 		ArtisanID: "a1", ArtisanInput: schema.ArtisanInput{Maker: "Rama Works", Name: "Enter", Visibility: "public"},
 	})
 
@@ -206,22 +229,47 @@ func TestHandleDeleteArtisanSuite(t *testing.T) {
 }
 
 func (s *HandleDeleteArtisanSuite) TestDeletesImageThenArtisan() {
+	s.builds.EXPECT().FindBuildsReferencingArtisan(mock.Anything, callerID, "a1").Return(nil, nil)
 	key := repository.ArtisanImageKey("artisans/caller-0001/a1/image/up1")
 	s.repo.EXPECT().Get(mock.Anything, callerID, "a1").Return(&repository.Artisan{ID: "a1", ImagePath: &key}, nil)
 	deleted := s.images.EXPECT().Delete(mock.Anything, key).Return(nil).Call
 	s.repo.EXPECT().Delete(mock.Anything, "a1").Return(nil).NotBefore(deleted)
 
-	_, _, err := handleDeleteArtisan(s.repo, s.images)(callerContext(s.T()), nil, schema.DeleteArtisanInput{ArtisanID: "a1"})
+	_, _, err := handleDeleteArtisan(s.repo, s.builds, mocks.NewMockBuildImageStore(s.T()), s.images)(callerContext(s.T()), nil, schema.DeleteArtisanInput{ArtisanID: "a1"})
 
 	s.Require().NoError(err)
 }
 
 func (s *HandleDeleteArtisanSuite) TestFailure_ReturnsError() {
+	s.builds.EXPECT().FindBuildsReferencingArtisan(mock.Anything, callerID, "a1").Return(nil, nil)
 	s.repo.EXPECT().Get(mock.Anything, callerID, "a1").Return(nil, errors.New("boom"))
 
-	_, _, err := handleDeleteArtisan(s.repo, s.images)(callerContext(s.T()), nil, schema.DeleteArtisanInput{ArtisanID: "a1"})
+	_, _, err := handleDeleteArtisan(s.repo, s.builds, mocks.NewMockBuildImageStore(s.T()), s.images)(callerContext(s.T()), nil, schema.DeleteArtisanInput{ArtisanID: "a1"})
 
 	s.EqualError(err, "failed to delete artisan")
+}
+
+func (s *HandleDeleteArtisanSuite) TestUsedByBuild_BlocksWithBuildIDs() {
+	s.builds.EXPECT().FindBuildsReferencingArtisan(mock.Anything, callerID, "a1").Return([]string{"b1"}, nil)
+
+	_, _, err := handleDeleteArtisan(s.repo, s.builds, mocks.NewMockBuildImageStore(s.T()), s.images)(
+		callerContext(s.T()), nil, schema.DeleteArtisanInput{ArtisanID: "a1"})
+
+	s.EqualError(err, "artisan is still used by builds: b1")
+}
+
+func (s *HandleDeleteArtisanSuite) TestCascade_ReturnsDeletedBuildIDs() {
+	s.builds.EXPECT().FindBuildsReferencingArtisan(mock.Anything, callerID, "a1").Return([]string{"b1"}, nil)
+	s.builds.EXPECT().Get(mock.Anything, callerID, "b1").Return(&repository.Build{ID: "b1"}, nil)
+	s.builds.EXPECT().Delete(mock.Anything, "b1").Return(nil)
+	s.repo.EXPECT().Get(mock.Anything, callerID, "a1").Return(&repository.Artisan{ID: "a1"}, nil)
+	s.repo.EXPECT().Delete(mock.Anything, "a1").Return(nil)
+
+	_, out, err := handleDeleteArtisan(s.repo, s.builds, mocks.NewMockBuildImageStore(s.T()), s.images)(
+		callerContext(s.T()), nil, schema.DeleteArtisanInput{ArtisanID: "a1", OnDelete: "cascade"})
+
+	s.Require().NoError(err)
+	s.Equal([]string{"b1"}, out.DeletedBuildIDs)
 }
 
 type HandleArtisanImageSuite struct {

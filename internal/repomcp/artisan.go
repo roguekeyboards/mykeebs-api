@@ -1,6 +1,7 @@
 package repomcp
 
 import (
+	"github.com/roguekeyboards/mykeebs-api/internal/availability"
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
@@ -12,8 +13,8 @@ type Artisan struct{}
 // ToMCP maps a repository.Artisan to its MCP tool shape. The owner always
 // sees their own purchase.price; a non-owner sees it only if
 // ownerPrefs.ShowPriceToOthers. KeycapSetID passes through unchecked, even
-// if that set is gone.
-func (a Artisan) ToMCP(art repository.Artisan, isOwner bool, ownerPrefs repository.ProfilePreferences) schema.Artisan {
+// if that set is gone. usage is what the owner's current builds use.
+func (a Artisan) ToMCP(art repository.Artisan, isOwner bool, ownerPrefs repository.ProfilePreferences, usage availability.Usage) schema.Artisan {
 	out := schema.Artisan{
 		ID:          art.ID,
 		Maker:       art.Maker,
@@ -25,6 +26,7 @@ func (a Artisan) ToMCP(art repository.Artisan, isOwner bool, ownerPrefs reposito
 		Material:    art.Material,
 		KeycapSetID: art.KeycapSetID,
 		Purchase:    a.purchaseToMCP(art.Purchase, isOwner, ownerPrefs),
+		Available:   usage.ArtisanAvailable(art),
 		Notes:       art.Notes,
 		Visibility:  ownerVisibility(art.Visibility, isOwner),
 		HasImage:    art.ImagePath != nil && art.ImageStatus.VisibleTo(isOwner),
@@ -38,13 +40,14 @@ func (a Artisan) ToMCP(art repository.Artisan, isOwner bool, ownerPrefs reposito
 // shown per ownerPrefs.ShowPriceToMe (owner) or
 // ownerPrefs.ShowPriceToOthers (non-owner); unlike [Artisan.ToMCP], the
 // owner isn't always shown it.
-func (a Artisan) ToMCPSummary(art repository.Artisan, isOwner bool, ownerPrefs repository.ProfilePreferences) schema.ArtisanSummary {
+func (a Artisan) ToMCPSummary(art repository.Artisan, isOwner bool, ownerPrefs repository.ProfilePreferences, usage availability.Usage) schema.ArtisanSummary {
 	summary := schema.ArtisanSummary{
 		ID:          art.ID,
 		Maker:       art.Maker,
 		Name:        art.Name,
 		Colorway:    art.Colorway,
 		OrderStatus: art.Purchase.OrderStatus,
+		Available:   usage.ArtisanAvailable(art),
 		HasImage:    art.ImagePath != nil && art.ImageStatus.VisibleTo(isOwner),
 		Visibility:  ownerVisibility(art.Visibility, isOwner),
 	}

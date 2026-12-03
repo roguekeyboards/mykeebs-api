@@ -17,4 +17,6 @@ const (
 	// RefTypeKeycapKit marks a marker for one of a Build's KeycapKits[]
 	// entries.
 	RefTypeKeycapKit RefType = "keycap_kit"
+	// RefTypeArtisan marks a marker for one of a Build's Artisans[] ids.
+	RefTypeArtisan RefType = "artisan"
 )

@@ -51,8 +51,11 @@ func (s *ArtisanValidateSuite) TestIDInputs_RequireTheIDs() {
 		in   validate.Validatable
 		want []validate.FieldError
 	}{
-		"get":          {schema.GetArtisanInput{}, []validate.FieldError{blankID}},
-		"delete":       {schema.DeleteArtisanInput{}, []validate.FieldError{blankID}},
+		"get":    {schema.GetArtisanInput{}, []validate.FieldError{blankID}},
+		"delete": {schema.DeleteArtisanInput{}, []validate.FieldError{blankID}},
+		"delete with unknown on_delete": {schema.DeleteArtisanInput{OnDelete: "detach"}, []validate.FieldError{
+			blankID, {Field: "on_delete", Reason: "must be block or cascade"},
+		}},
 		"delete image": {schema.DeleteArtisanImageInput{}, []validate.FieldError{blankID}},
 		"set image": {schema.SetArtisanImageInput{}, []validate.FieldError{
 			blankID,

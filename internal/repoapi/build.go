@@ -13,31 +13,29 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// Build maps repository.Build to and from its wire representations,
-// resolving the Keyboard/Switch/KeycapSet references it carries.
+// Build maps repository.Build to and from its wire representations.
 type Build struct {
 	Images         repository.BuildImageStore
 	KitImages      repository.KeycapKitImageStore
 	KeyboardImages repository.KeyboardImageStore
 	SwitchImages   repository.SwitchImageStore
 	ECPartImages   repository.ECPartImageStore
+	ArtisanImages  repository.ArtisanImageStore
 	KeyboardRepo   repository.KeyboardRepository
 	SwitchRepo     repository.SwitchRepository
 	ECPartRepo     repository.ECPartRepository
 	KeycapSetRepo  repository.KeycapSetRepository
+	ArtisanRepo    repository.ArtisanRepository
 }
 
-// ToAPI maps a repository.Build to its wire representation, resolving the
-// Keyboard/Switch/KeycapSet references it carries into denormalized
-// objects so a client can render the build without follow-up requests. A
-// reference that can't be resolved, any other repository error, b.BuildDate
-// not matching dateLayout, or an image failing to sign fails it.
+// ToAPI resolves every part the build references into a denormalized
+// object, so a client can render the build without follow-up requests. A
+// part that can't be resolved, any other repository error, a malformed
+// BuildDate, or an image failing to sign fails it.
 //
-// The owner always sees their own Stabs.Price and TotalCost; a non-owner
-// sees them only if ownerPrefs.ShowPriceToOthers. A build's Keyboard,
-// Switches, and KeycapKits all belong to the same owner as the build
-// itself, so ownerPrefs (looked up once for the build's owner) governs
-// price visibility across the whole composite.
+// The owner always sees Stabs.Price and TotalCost; anyone else only if
+// ownerPrefs.ShowPriceToOthers. Every part belongs to the build's owner, so
+// ownerPrefs governs prices across the whole build.
 func (b Build) ToAPI(ctx context.Context, build repository.Build, isOwner bool, ownerPrefs repository.ProfilePreferences) (api.Build, error) {
 	showPrice := ownerPrefs.ShowPriceSingle(isOwner)
 	buildDate, err := b.dateToAPI(build.BuildDate)
@@ -72,6 +70,11 @@ func (b Build) ToAPI(ctx context.Context, build repository.Build, isOwner bool, 
 		return api.Build{}, err
 	}
 
+	artisans, artisansCost, err := b.artisanRefsToAPI(ctx, build.UserID, build.Artisans, isOwner)
+	if err != nil {
+		return api.Build{}, err
+	}
+
 	out := api.Build{
 		Id:            build.ID,
 		Keyboard:      keyboardRef,
@@ -84,6 +87,7 @@ func (b Build) ToAPI(ctx context.Context, build repository.Build, isOwner bool, 
 		Switches:      switches,
 		EcParts:       ecParts,
 		KeycapSets:    keycapSets,
+		Artisans:      artisans,
 		BuildDate:     buildDate,
 		Notes:         build.Notes,
 		Visibility:    ownerVisibility(build.Visibility, isOwner),
@@ -96,7 +100,7 @@ func (b Build) ToAPI(ctx context.Context, build repository.Build, isOwner bool, 
 			stabsPrice = build.Stabs.Price
 		}
 		out.TotalCost = roundCents(sumKnownCosts(
-			kb.Purchase.Price, plate.Price(), pcb.Price(), switchesCost, ecPartsCost, keycapKitsCost, stabsPrice))
+			kb.Purchase.Price, plate.Price(), pcb.Price(), switchesCost, ecPartsCost, keycapKitsCost, artisansCost, stabsPrice))
 	}
 	out.Currency = ownerPrefs.CurrencyFor(out.TotalCost)
 
@@ -121,6 +125,7 @@ func (b Build) ToRepo(in api.BuildInput) repository.Build {
 		Switches:      b.switchEntriesToRepo(in.Switches),
 		ECParts:       b.ecPartEntriesToRepo(in.EcParts),
 		KeycapKits:    b.keycapKitEntriesToRepo(in.KeycapKits),
+		Artisans:      b.artisansToRepo(in.Artisans),
 		BuildDate:     b.dateToRepo(in.BuildDate),
 		Notes:         in.Notes,
 		Visibility:    repository.Visibility(in.Visibility),
@@ -241,6 +246,14 @@ func (b Build) ecPartEntriesToRepo(entries *[]api.BuildECPartEntry) []repository
 	}
 
 	return out
+}
+
+func (b Build) artisansToRepo(ids *[]string) []string {
+	if ids == nil {
+		return nil
+	}
+
+	return *ids
 }
 
 func (b Build) keycapKitEntriesToRepo(entries *[]api.BuildKeycapKitEntry) []repository.BuildKeycapKitEntry {
@@ -529,6 +542,51 @@ func (b Build) ecPartEntriesResolvedToAPI(
 				entryCost := *unitPrice * float64(e.Count)
 				costs[i] = &entryCost
 			}
+		})
+	}
+	wg.Wait()
+
+	if err := errors.Join(errs...); err != nil {
+		return nil, nil, err
+	}
+
+	return &out, sumKnownCosts(costs...), nil
+}
+
+// artisanRefsToAPI also returns the summed price of the artisans that have
+// one.
+func (b Build) artisanRefsToAPI(
+	ctx context.Context, ownerID string, ids []string, isOwner bool,
+) (*[]api.BuildArtisanRef, *float64, error) {
+	if ids == nil {
+		return nil, nil, nil //nolint:nilnil // no artisans is a valid, expected result
+	}
+
+	out := make([]api.BuildArtisanRef, len(ids))
+	costs := make([]*float64, len(ids))
+	errs := make([]error, len(ids))
+
+	var wg sync.WaitGroup
+	for i, id := range ids {
+		wg.Go(func() {
+			a, err := b.ArtisanRepo.Get(ctx, ownerID, id)
+			if err != nil {
+				errs[i] = fmt.Errorf("getting artisan %q: %w", id, err)
+				return
+			}
+
+			out[i] = api.BuildArtisanRef{Id: a.ID, Maker: a.Maker, Name: a.Name, Colorway: a.Colorway}
+
+			if a.ImagePath != nil && servedInRef(a.ImageStatus, isOwner) {
+				url, err := b.ArtisanImages.SignGet(ctx, *a.ImagePath)
+				if err != nil {
+					errs[i] = fmt.Errorf("signing artisan image for artisan %q: %w", id, err)
+					return
+				}
+				out[i].ImageUrl = &url
+			}
+
+			costs[i] = a.Purchase.Price
 		})
 	}
 	wg.Wait()

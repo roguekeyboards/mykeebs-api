@@ -234,7 +234,7 @@ func buildKey(ownerID, buildID string) map[string]types.AttributeValue {
 
 // Update rewrites the caller's build from the request body and re-diffs its
 // ref-markers, in one TransactWriteItems: an Update action on the build item
-// (SET body fields + Switches/ECParts/KeycapKits, images/next unnamed so they carry
+// (SET body fields + Switches/ECParts/KeycapKits/Artisans, images/next unnamed so they carry
 // forward, cond attribute_exists(id)) plus a marker Put/Delete per
 // reference delta. The pre-Get is for the old marker set, not carry-forward.
 // A cancellation is classified: build-item ConditionalCheckFailed means the
@@ -251,6 +251,7 @@ func (r *BuildRepository) Update(ctx context.Context, b repository.Build) (*repo
 		Set(expression.Name("ec_parts"), expression.Value(b.ECParts)).
 		Set(expression.Name("build_type"), expression.Value(b.EffectiveBuildType())).
 		Set(expression.Name("keycap_kits"), expression.Value(b.KeycapKits)).
+		Set(expression.Name("artisans"), expression.Value(b.Artisans)).
 		Set(expression.Name("visibility"), expression.Value(b.Visibility))
 	update = setOrRemovePtr(update, "plate", b.Plate)
 	update = setOrRemovePtr(update, "pcb", b.PCB)

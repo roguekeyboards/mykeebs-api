@@ -811,6 +811,18 @@ func buildInputFromResolved(full api.Build, m *idMap) (api.BuildInput, error) {
 		input.KeycapKits = &entries
 	}
 
+	if full.Artisans != nil {
+		ids := make([]string, 0, len(*full.Artisans))
+		for _, a := range *full.Artisans {
+			art, ok := m.Artisans[a.Id]
+			if !ok {
+				return api.BuildInput{}, fmt.Errorf("artisan %s is not in the id map; restore artisans first", a.Id)
+			}
+			ids = append(ids, art.NewID)
+		}
+		input.Artisans = &ids
+	}
+
 	return input, nil
 }
 

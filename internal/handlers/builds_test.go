@@ -39,6 +39,7 @@ type CreateBuildSuite struct {
 	mockSwitchRepo     *mocks.MockSwitchRepository
 	mockECPartRepo     *mocks.MockECPartRepository
 	mockKeycapSetRepo  *mocks.MockKeycapSetRepository
+	mockArtisanRepo    *mocks.MockArtisanRepository
 	handler            http.HandlerFunc
 }
 
@@ -57,6 +58,7 @@ func (s *CreateBuildSuite) SetupTest() {
 	s.mockSwitchRepo = mocks.NewMockSwitchRepository(s.T())
 	s.mockECPartRepo = mocks.NewMockECPartRepository(s.T())
 	s.mockKeycapSetRepo = mocks.NewMockKeycapSetRepository(s.T())
+	s.mockArtisanRepo = mocks.NewMockArtisanRepository(s.T())
 	br := repoapi.Build{
 		Images:         s.mockImages,
 		KitImages:      s.mockKitImages,
@@ -66,7 +68,7 @@ func (s *CreateBuildSuite) SetupTest() {
 		SwitchRepo:     s.mockSwitchRepo,
 		KeycapSetRepo:  s.mockKeycapSetRepo,
 	}
-	s.handler = CreateBuild(s.mockBuildRepo, br, s.mockKeyboardRepo, s.mockSwitchRepo, s.mockECPartRepo, s.mockKeycapSetRepo)
+	s.handler = CreateBuild(s.mockBuildRepo, br, s.mockKeyboardRepo, s.mockSwitchRepo, s.mockECPartRepo, s.mockKeycapSetRepo, s.mockArtisanRepo)
 }
 
 // stubOwnedKeyboard arranges keyboardRepo.Get to report "kb1" as existing
@@ -407,6 +409,7 @@ type UpdateBuildSuite struct {
 	mockSwitchRepo     *mocks.MockSwitchRepository
 	mockECPartRepo     *mocks.MockECPartRepository
 	mockKeycapSetRepo  *mocks.MockKeycapSetRepository
+	mockArtisanRepo    *mocks.MockArtisanRepository
 	handler            http.HandlerFunc
 }
 
@@ -425,6 +428,7 @@ func (s *UpdateBuildSuite) SetupTest() {
 	s.mockSwitchRepo = mocks.NewMockSwitchRepository(s.T())
 	s.mockECPartRepo = mocks.NewMockECPartRepository(s.T())
 	s.mockKeycapSetRepo = mocks.NewMockKeycapSetRepository(s.T())
+	s.mockArtisanRepo = mocks.NewMockArtisanRepository(s.T())
 	br := repoapi.Build{
 		Images:         s.mockImages,
 		KitImages:      s.mockKitImages,
@@ -434,7 +438,7 @@ func (s *UpdateBuildSuite) SetupTest() {
 		SwitchRepo:     s.mockSwitchRepo,
 		KeycapSetRepo:  s.mockKeycapSetRepo,
 	}
-	s.handler = UpdateBuild(s.mockBuildRepo, br, s.mockKeyboardRepo, s.mockSwitchRepo, s.mockECPartRepo, s.mockKeycapSetRepo)
+	s.handler = UpdateBuild(s.mockBuildRepo, br, s.mockKeyboardRepo, s.mockSwitchRepo, s.mockECPartRepo, s.mockKeycapSetRepo, s.mockArtisanRepo)
 }
 
 func (s *UpdateBuildSuite) stubOwnedKeyboard() {
@@ -619,6 +623,7 @@ type ListBuildsSuite struct {
 	mockSwitchRepo    *mocks.MockSwitchRepository
 	mockECPartRepo    *mocks.MockECPartRepository
 	mockKeycapSetRepo *mocks.MockKeycapSetRepository
+	mockArtisanRepo   *mocks.MockArtisanRepository
 	mockImages        *mocks.MockBuildImageStore
 	prefs             repository.ProfilePreferences
 	handler           http.HandlerFunc
@@ -634,6 +639,7 @@ func (s *ListBuildsSuite) SetupTest() {
 	s.mockSwitchRepo = mocks.NewMockSwitchRepository(s.T())
 	s.mockECPartRepo = mocks.NewMockECPartRepository(s.T())
 	s.mockKeycapSetRepo = mocks.NewMockKeycapSetRepository(s.T())
+	s.mockArtisanRepo = mocks.NewMockArtisanRepository(s.T())
 	s.mockImages = mocks.NewMockBuildImageStore(s.T())
 	s.prefs = repository.ProfilePreferences{}
 	br := repoapi.Build{
@@ -988,6 +994,7 @@ type GetBuildSuite struct {
 	mockSwitchRepo     *mocks.MockSwitchRepository
 	mockECPartRepo     *mocks.MockECPartRepository
 	mockKeycapSetRepo  *mocks.MockKeycapSetRepository
+	mockArtisanRepo    *mocks.MockArtisanRepository
 	prefs              repository.ProfilePreferences
 	handler            http.HandlerFunc
 }
@@ -1006,6 +1013,7 @@ func (s *GetBuildSuite) SetupTest() {
 	s.mockSwitchRepo = mocks.NewMockSwitchRepository(s.T())
 	s.mockECPartRepo = mocks.NewMockECPartRepository(s.T())
 	s.mockKeycapSetRepo = mocks.NewMockKeycapSetRepository(s.T())
+	s.mockArtisanRepo = mocks.NewMockArtisanRepository(s.T())
 	s.prefs = repository.ProfilePreferences{}
 	br := repoapi.Build{
 		Images:         s.mockImages,

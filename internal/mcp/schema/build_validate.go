@@ -1,6 +1,11 @@
 package schema
 
-import "github.com/roguekeyboards/mykeebs-api/internal/mcp/validate"
+import (
+	"fmt"
+	"strings"
+
+	"github.com/roguekeyboards/mykeebs-api/internal/mcp/validate"
+)
 
 // Validate implements [validate.Validatable].
 func (in GetBuildInput) Validate(v *validate.V) {
@@ -27,6 +32,15 @@ func (in BuildInput) Validate(v *validate.V) {
 		kv := v.Index("keycap_kits", i)
 		kv.NotBlank("keycap_set", e.KeycapSet)
 		kv.NotBlank("kit", e.Kit)
+	}
+	seen := map[string]bool{}
+	for i, id := range in.Artisans {
+		field := fmt.Sprintf("artisans[%d]", i)
+		v.NotBlank(field, id)
+		if strings.TrimSpace(id) != "" && seen[id] {
+			v.Fail(field, "must not repeat an earlier artisan")
+		}
+		seen[id] = true
 	}
 	v.Date("build_date", in.BuildDate)
 	checkVisibility(v, in.Visibility)

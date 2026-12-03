@@ -28,14 +28,22 @@ type artisanHandlerSuite struct {
 	repo       *mocks.MockArtisanRepository
 	images     *mocks.MockArtisanImageStore
 	keycapSets *mocks.MockKeycapSetRepository
+	builds     *mocks.MockBuildRepository
 	prefs      repository.ProfilePreferences
+	usedBy     []repository.Build
 }
 
 func (s *artisanHandlerSuite) SetupTest() {
 	s.repo = mocks.NewMockArtisanRepository(s.T())
 	s.images = mocks.NewMockArtisanImageStore(s.T())
 	s.keycapSets = mocks.NewMockKeycapSetRepository(s.T())
+	s.builds = mocks.NewMockBuildRepository(s.T())
 	s.prefs = repository.ProfilePreferences{Currency: "USD"}
+	s.usedBy = nil
+	s.builds.EXPECT().List(mock.Anything, "alice", mock.Anything, "", mock.Anything, "").
+		RunAndReturn(func(context.Context, string, []repository.Visibility, string, int, string) ([]repository.Build, string, error) {
+			return s.usedBy, "", nil
+		}).Maybe()
 }
 
 func (s *artisanHandlerSuite) mapper() repoapi.Artisan {
@@ -80,7 +88,7 @@ func (s *ListArtisansSuite) serve(ctx context.Context, query string) *httptest.R
 	req := s.request(ctx, http.MethodGet, "")
 	req.URL.RawQuery = query
 	rec := httptest.NewRecorder()
-	ListArtisans(s.repo, s.mapper())(rec, req)
+	ListArtisans(s.repo, s.builds, s.mapper())(rec, req)
 	return rec
 }
 
@@ -98,6 +106,22 @@ func (s *ListArtisansSuite) TestOwner_ListsEveryVisibilityWithPrices() {
 	s.Require().Len(*page.Items, 1)
 	s.Equal(new(35.0), (*page.Items)[0].Purchase.Price)
 	s.Equal(new("next"), page.NextCursor)
+}
+
+func (s *ListArtisansSuite) TestAvailable_FalseOnlyForArtisanOnCurrentBuild() {
+	delivered := repository.ArtisanPurchase{OrderStatus: new("Delivered")}
+	s.repo.EXPECT().List(mock.Anything, "alice", mock.Anything, "", 0, "").
+		Return([]repository.Artisan{{UserID: "alice", ID: "a1", Purchase: delivered}, {UserID: "alice", ID: "a2", Purchase: delivered}}, "", nil)
+	s.usedBy = []repository.Build{{Keyboard: "kb1", Artisans: []string{"a1"}}}
+
+	rec := s.serve(s.ownerCtx(), "")
+
+	s.Equal(http.StatusOK, rec.Code)
+	var page api.ArtisanListPage
+	s.Require().NoError(json.Unmarshal(rec.Body.Bytes(), &page))
+	s.Require().Len(*page.Items, 2)
+	s.False((*page.Items)[0].Available)
+	s.True((*page.Items)[1].Available)
 }
 
 func (s *ListArtisansSuite) TestNonOwnerWithoutShowPriceToOthers_OmitsPrices() {
@@ -143,7 +167,7 @@ func TestGetArtisanSuite(t *testing.T) {
 
 func (s *GetArtisanSuite) serve(ctx context.Context) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
-	GetArtisan(s.repo, s.mapper())(rec, s.request(ctx, http.MethodGet, "", "artisanId", "a1"))
+	GetArtisan(s.repo, s.builds, s.mapper())(rec, s.request(ctx, http.MethodGet, "", "artisanId", "a1"))
 	return rec
 }
 
@@ -273,7 +297,7 @@ func TestUpdateArtisanSuite(t *testing.T) {
 
 func (s *UpdateArtisanSuite) serve(ctx context.Context, body string) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
-	UpdateArtisan(s.repo, s.keycapSets, s.mapper())(rec, s.request(ctx, http.MethodPut, body, "artisanId", "a1"))
+	UpdateArtisan(s.repo, s.keycapSets, s.builds, s.mapper())(rec, s.request(ctx, http.MethodPut, body, "artisanId", "a1"))
 	return rec
 }
 
@@ -314,12 +338,23 @@ func TestDeleteArtisanSuite(t *testing.T) {
 }
 
 func (s *DeleteArtisanSuite) serve(ctx context.Context) *httptest.ResponseRecorder {
+	return s.serveQuery(ctx, "")
+}
+
+func (s *DeleteArtisanSuite) serveQuery(ctx context.Context, query string) *httptest.ResponseRecorder {
+	req := s.request(ctx, http.MethodDelete, "", "artisanId", "a1")
+	req.URL.RawQuery = query
 	rec := httptest.NewRecorder()
-	DeleteArtisan(s.repo, s.images)(rec, s.request(ctx, http.MethodDelete, "", "artisanId", "a1"))
+	DeleteArtisan(s.repo, s.builds, mocks.NewMockBuildImageStore(s.T()), s.images)(rec, req)
 	return rec
 }
 
+func (s *DeleteArtisanSuite) noBuilds() {
+	s.builds.EXPECT().FindBuildsReferencingArtisan(mock.Anything, "alice", "a1").Return(nil, nil)
+}
+
 func (s *DeleteArtisanSuite) TestDeletes() {
+	s.noBuilds()
 	s.repo.EXPECT().Get(mock.Anything, "alice", "a1").Return(&repository.Artisan{ID: "a1"}, nil)
 	s.repo.EXPECT().Delete(mock.Anything, "a1").Return(nil)
 
@@ -327,12 +362,14 @@ func (s *DeleteArtisanSuite) TestDeletes() {
 }
 
 func (s *DeleteArtisanSuite) TestDeleteFails_Returns500() {
+	s.noBuilds()
 	s.repo.EXPECT().Get(mock.Anything, "alice", "a1").Return(nil, errors.New("boom"))
 
 	s.Equal(http.StatusInternalServerError, s.serve(s.ownerCtx()).Code)
 }
 
 func (s *DeleteArtisanSuite) TestAlreadyGone_Returns204() {
+	s.noBuilds()
 	s.repo.EXPECT().Get(mock.Anything, "alice", "a1").Return(nil, repository.ErrNotFound)
 
 	s.Equal(http.StatusNoContent, s.serve(s.ownerCtx()).Code)
@@ -340,6 +377,31 @@ func (s *DeleteArtisanSuite) TestAlreadyGone_Returns204() {
 
 func (s *DeleteArtisanSuite) TestNotOwner_Returns404() {
 	s.Equal(http.StatusNotFound, s.serve(s.otherCtx()).Code)
+}
+
+func (s *DeleteArtisanSuite) TestUsedByBuild_Returns409() {
+	s.builds.EXPECT().FindBuildsReferencingArtisan(mock.Anything, "alice", "a1").Return([]string{"b1"}, nil)
+
+	s.Equal(http.StatusConflict, s.serve(s.ownerCtx()).Code)
+}
+
+func (s *DeleteArtisanSuite) TestCascade_Returns200WithDeletedBuilds() {
+	s.builds.EXPECT().FindBuildsReferencingArtisan(mock.Anything, "alice", "a1").Return([]string{"b1"}, nil)
+	s.builds.EXPECT().Get(mock.Anything, "alice", "b1").Return(&repository.Build{ID: "b1"}, nil)
+	s.builds.EXPECT().Delete(mock.Anything, "b1").Return(nil)
+	s.repo.EXPECT().Get(mock.Anything, "alice", "a1").Return(&repository.Artisan{ID: "a1"}, nil)
+	s.repo.EXPECT().Delete(mock.Anything, "a1").Return(nil)
+
+	rec := s.serveQuery(s.ownerCtx(), "on_delete=cascade")
+
+	s.Equal(http.StatusOK, rec.Code)
+	var got api.CascadeDeleteResult
+	s.Require().NoError(json.Unmarshal(rec.Body.Bytes(), &got))
+	s.Equal([]string{"b1"}, got.DeletedBuildIds)
+}
+
+func (s *DeleteArtisanSuite) TestUnknownOnDelete_Returns400() {
+	s.Equal(http.StatusBadRequest, s.serveQuery(s.ownerCtx(), "on_delete=detach").Code)
 }
 
 type SetArtisanImageSuite struct {

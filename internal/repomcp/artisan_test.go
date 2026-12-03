@@ -5,6 +5,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/roguekeyboards/mykeebs-api/internal/availability"
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
@@ -51,13 +52,14 @@ func (s *ArtisanMCPSuite) TestToMCP_MapsAllFields() {
 		Purchase:    &schema.ArtisanPurchase{Vendor: new("NovelKeys"), Price: new(10.0), Currency: new("USD"), OrderStatus: new("Delivered")},
 		Notes:       new("anodized"),
 		Visibility:  new("public"),
+		Available:   true,
 		HasImage:    true,
 		ImageStatus: new("pending"),
-	}, Artisan{}.ToMCP(artisanFixture(), true, repository.ProfilePreferences{Currency: "USD"}))
+	}, Artisan{}.ToMCP(artisanFixture(), true, repository.ProfilePreferences{Currency: "USD"}, availability.Usage{}))
 }
 
 func (s *ArtisanMCPSuite) TestToMCP_NonOwner_HidesPendingImagePriceAndVisibility() {
-	out := Artisan{}.ToMCP(artisanFixture(), false, repository.ProfilePreferences{Currency: "USD"})
+	out := Artisan{}.ToMCP(artisanFixture(), false, repository.ProfilePreferences{Currency: "USD"}, availability.Usage{})
 
 	s.Nil(out.Visibility)
 	s.False(out.HasImage)
@@ -68,8 +70,8 @@ func (s *ArtisanMCPSuite) TestToMCP_NonOwner_HidesPendingImagePriceAndVisibility
 func (s *ArtisanMCPSuite) TestToMCPSummary_PriceFollowsShowPriceToMe() {
 	a := artisanFixture()
 
-	s.Nil(Artisan{}.ToMCPSummary(a, true, repository.ProfilePreferences{}).Price)
-	s.Equal(new(10.0), Artisan{}.ToMCPSummary(a, true, repository.ProfilePreferences{ShowPriceToMe: true}).Price)
+	s.Nil(Artisan{}.ToMCPSummary(a, true, repository.ProfilePreferences{}, availability.Usage{}).Price)
+	s.Equal(new(10.0), Artisan{}.ToMCPSummary(a, true, repository.ProfilePreferences{ShowPriceToMe: true}, availability.Usage{}).Price)
 }
 
 func (s *ArtisanMCPSuite) TestFromMCP_MapsAllFields() {

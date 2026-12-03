@@ -51,9 +51,8 @@ Shared business rules (deliberately transport-neutral, called by both REST and M
 - `deskmatrefs/` — validates a Deskmat's keycap set reference names one of the caller's keycap sets. Reads treat a reference to a since-deleted set as absent; deleting a keycap set never touches deskmats.
 - `deskmatdelete/` — deletes a deskmat's images, then the deskmat, behind the REST delete and MCP `delete_deskmat`. No build references a deskmat, so nothing blocks or cascades.
 - `artisanrefs/` — the same keycap set reference rule as `deskmatrefs/`, for an Artisan.
-- `artisandelete/` — deletes an artisan's image, then the artisan, behind the REST delete and MCP `delete_artisan`. No build references an artisan yet, so nothing blocks or cascades.
 - `buildrefs/` — validates a Build's references: they name live resources the caller owns, and the build lists the part kind its build type takes.
-- `cascadedelete/` — the block/cascade/detach `on_delete` policy for items still referenced by Builds.
+- `cascadedelete/` — the block/cascade `on_delete` policy for items still referenced by Builds.
 - `accountdelete/` — deletes a whole account (images by key prefix, items by `user_id` partition, then the profile), behind the REST profile delete and MCP `delete_profile`.
 - `profileread/` — resolves a profile identifier and applies the discoverable-or-owner visibility rule.
 - `profilevalidate/` — field-level rules for a profile's writable body.

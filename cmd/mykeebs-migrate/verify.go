@@ -516,6 +516,21 @@ func compareBuildRefs(dump, live api.Build, m *idMap) string {
 			return fmt.Sprintf("keycap kit %d ref: want set %s kit %s, live has set %s kit %s", i, wantSet, wantKit, liveKits[i].KeycapSet, liveKits[i].Kit)
 		}
 	}
+
+	dumpArtisans := derefArtisans(dump.Artisans)
+	liveArtisans := derefArtisans(live.Artisans)
+	if len(dumpArtisans) != len(liveArtisans) {
+		return fmt.Sprintf("artisan count: dump %d, live %d", len(dumpArtisans), len(liveArtisans))
+	}
+	for i := range dumpArtisans {
+		want := ""
+		if art, ok := m.Artisans[dumpArtisans[i].Id]; ok {
+			want = art.NewID
+		}
+		if got := liveArtisans[i].Id; want == "" || got != want {
+			return fmt.Sprintf("artisan[%d] ref: want %s, live has %s", i, want, got)
+		}
+	}
 	return ""
 }
 
@@ -543,6 +558,13 @@ func derefSwitches(p *[]api.BuildSwitchEntryResolved) []api.BuildSwitchEntryReso
 }
 
 func derefECParts(p *[]api.BuildECPartEntryResolved) []api.BuildECPartEntryResolved {
+	if p == nil {
+		return nil
+	}
+	return *p
+}
+
+func derefArtisans(p *[]api.BuildArtisanRef) []api.BuildArtisanRef {
 	if p == nil {
 		return nil
 	}

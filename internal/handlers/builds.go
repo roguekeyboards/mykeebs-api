@@ -29,8 +29,9 @@ func validateBuildReferences(
 	switchRepo repository.SwitchRepository,
 	ecPartRepo repository.ECPartRepository,
 	keycapSetRepo repository.KeycapSetRepository,
+	artisanRepo repository.ArtisanRepository,
 ) (ok bool) {
-	fieldErrs, err := buildrefs.ValidateReferences(ctx, ownerID, b, keyboardRepo, switchRepo, ecPartRepo, keycapSetRepo)
+	fieldErrs, err := buildrefs.ValidateReferences(ctx, ownerID, b, keyboardRepo, switchRepo, ecPartRepo, keycapSetRepo, artisanRepo)
 	if err != nil {
 		log.FromContext(ctx).Error("validating build references", log.Error, err)
 		problem.Internal(w, "failed to validate build")
@@ -190,6 +191,7 @@ func CreateBuild(
 	switchRepo repository.SwitchRepository,
 	ecPartRepo repository.ECPartRepository,
 	keycapSetRepo repository.KeycapSetRepository,
+	artisanRepo repository.ArtisanRepository,
 ) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -211,7 +213,7 @@ func CreateBuild(
 			return
 		}
 
-		if !validateBuildReferences(r.Context(), w, ownerID, b, keyboardRepo, switchRepo, ecPartRepo, keycapSetRepo) {
+		if !validateBuildReferences(r.Context(), w, ownerID, b, keyboardRepo, switchRepo, ecPartRepo, keycapSetRepo, artisanRepo) {
 			return
 		}
 
@@ -268,6 +270,7 @@ func UpdateBuild(
 	switchRepo repository.SwitchRepository,
 	ecPartRepo repository.ECPartRepository,
 	keycapSetRepo repository.KeycapSetRepository,
+	artisanRepo repository.ArtisanRepository,
 ) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -290,7 +293,7 @@ func UpdateBuild(
 			return
 		}
 
-		if !validateBuildReferences(r.Context(), w, ownerID, b, keyboardRepo, switchRepo, ecPartRepo, keycapSetRepo) {
+		if !validateBuildReferences(r.Context(), w, ownerID, b, keyboardRepo, switchRepo, ecPartRepo, keycapSetRepo, artisanRepo) {
 			return
 		}
 

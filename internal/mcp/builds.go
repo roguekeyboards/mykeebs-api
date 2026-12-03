@@ -77,6 +77,7 @@ func handleListBuilds(
 	switchRepo repository.SwitchRepository,
 	ecPartRepo repository.ECPartRepository,
 	keycapSetRepo repository.KeycapSetRepository,
+	artisanRepo repository.ArtisanRepository,
 	prefs repository.PreferencesReader,
 ) mcp.ToolHandlerFor[schema.ListBuildsInput, schema.ListBuildsOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.ListBuildsInput) (*mcp.CallToolResult, schema.ListBuildsOutput, error) {
@@ -108,6 +109,7 @@ func handleListBuilds(
 			SwitchRepo:    switchRepo,
 			ECPartRepo:    ecPartRepo,
 			KeycapSetRepo: keycapSetRepo,
+			ArtisanRepo:   artisanRepo,
 		}
 
 		items := make([]schema.BuildSummary, len(builds))
@@ -178,6 +180,7 @@ func handleCreateBuild(
 	switchRepo repository.SwitchRepository,
 	ecPartRepo repository.ECPartRepository,
 	keycapSetRepo repository.KeycapSetRepository,
+	artisanRepo repository.ArtisanRepository,
 	prefs repository.PreferencesReader,
 ) mcp.ToolHandlerFor[schema.CreateBuildInput, schema.CreateBuildOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.CreateBuildInput) (*mcp.CallToolResult, schema.CreateBuildOutput, error) {
@@ -191,7 +194,7 @@ func handleCreateBuild(
 			return nil, schema.CreateBuildOutput{}, errNoCaller
 		}
 
-		fieldErrs, err := buildrefs.ValidateReferences(ctx, ownerID, b, keyboardRepo, switchRepo, ecPartRepo, keycapSetRepo)
+		fieldErrs, err := buildrefs.ValidateReferences(ctx, ownerID, b, keyboardRepo, switchRepo, ecPartRepo, keycapSetRepo, artisanRepo)
 		if err != nil {
 			log.FromContext(ctx).Error("validating build references", log.Error, err)
 			return nil, schema.CreateBuildOutput{}, errors.New("failed to validate build")
@@ -231,6 +234,7 @@ func handleUpdateBuild(
 	switchRepo repository.SwitchRepository,
 	ecPartRepo repository.ECPartRepository,
 	keycapSetRepo repository.KeycapSetRepository,
+	artisanRepo repository.ArtisanRepository,
 	prefs repository.PreferencesReader,
 ) mcp.ToolHandlerFor[schema.UpdateBuildInput, schema.UpdateBuildOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.UpdateBuildInput) (*mcp.CallToolResult, schema.UpdateBuildOutput, error) {
@@ -244,7 +248,7 @@ func handleUpdateBuild(
 			return nil, schema.UpdateBuildOutput{}, errNoCaller
 		}
 
-		fieldErrs, err := buildrefs.ValidateReferences(ctx, ownerID, b, keyboardRepo, switchRepo, ecPartRepo, keycapSetRepo)
+		fieldErrs, err := buildrefs.ValidateReferences(ctx, ownerID, b, keyboardRepo, switchRepo, ecPartRepo, keycapSetRepo, artisanRepo)
 		if err != nil {
 			log.FromContext(ctx).Error("validating build references", log.Error, err)
 			return nil, schema.UpdateBuildOutput{}, errors.New("failed to validate build")

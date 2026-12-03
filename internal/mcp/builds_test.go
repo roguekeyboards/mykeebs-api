@@ -32,6 +32,7 @@ type HandleCreateBuildSuite struct {
 	mockSwitches  *mocks.MockSwitchRepository
 	mockECParts   *mocks.MockECPartRepository
 	mockKeycaps   *mocks.MockKeycapSetRepository
+	mockArtisans  *mocks.MockArtisanRepository
 }
 
 func TestHandleCreateBuildSuite(t *testing.T) {
@@ -47,10 +48,11 @@ func (s *HandleCreateBuildSuite) SetupTest() {
 	s.mockSwitches = mocks.NewMockSwitchRepository(s.T())
 	s.mockECParts = mocks.NewMockECPartRepository(s.T())
 	s.mockKeycaps = mocks.NewMockKeycapSetRepository(s.T())
+	s.mockArtisans = mocks.NewMockArtisanRepository(s.T())
 }
 
 func (s *HandleCreateBuildSuite) handler() mcp.ToolHandlerFor[schema.CreateBuildInput, schema.CreateBuildOutput] {
-	return handleCreateBuild(s.mockBuilds, s.mockKeyboards, s.mockSwitches, s.mockECParts, s.mockKeycaps, s.mockPrefs)
+	return handleCreateBuild(s.mockBuilds, s.mockKeyboards, s.mockSwitches, s.mockECParts, s.mockKeycaps, s.mockArtisans, s.mockPrefs)
 }
 
 // stubOwnedKeyboard arranges keyboardRepo.Get to report "kb-1" as existing
@@ -251,6 +253,7 @@ type HandleUpdateBuildSuite struct {
 	mockSwitches  *mocks.MockSwitchRepository
 	mockECParts   *mocks.MockECPartRepository
 	mockKeycaps   *mocks.MockKeycapSetRepository
+	mockArtisans  *mocks.MockArtisanRepository
 }
 
 func TestHandleUpdateBuildSuite(t *testing.T) {
@@ -266,10 +269,11 @@ func (s *HandleUpdateBuildSuite) SetupTest() {
 	s.mockSwitches = mocks.NewMockSwitchRepository(s.T())
 	s.mockECParts = mocks.NewMockECPartRepository(s.T())
 	s.mockKeycaps = mocks.NewMockKeycapSetRepository(s.T())
+	s.mockArtisans = mocks.NewMockArtisanRepository(s.T())
 }
 
 func (s *HandleUpdateBuildSuite) handler() mcp.ToolHandlerFor[schema.UpdateBuildInput, schema.UpdateBuildOutput] {
-	return handleUpdateBuild(s.mockBuilds, s.mockKeyboards, s.mockSwitches, s.mockECParts, s.mockKeycaps, s.mockPrefs)
+	return handleUpdateBuild(s.mockBuilds, s.mockKeyboards, s.mockSwitches, s.mockECParts, s.mockKeycaps, s.mockArtisans, s.mockPrefs)
 }
 
 func (s *HandleUpdateBuildSuite) stubOwnedKeyboard() {
@@ -366,6 +370,7 @@ type HandleListBuildsSuite struct {
 	mockSwitches  *mocks.MockSwitchRepository
 	mockECParts   *mocks.MockECPartRepository
 	mockKeycaps   *mocks.MockKeycapSetRepository
+	mockArtisans  *mocks.MockArtisanRepository
 	mockPrefs     *mocks.MockPreferencesReader
 }
 
@@ -379,6 +384,7 @@ func (s *HandleListBuildsSuite) SetupTest() {
 	s.mockSwitches = mocks.NewMockSwitchRepository(s.T())
 	s.mockECParts = mocks.NewMockECPartRepository(s.T())
 	s.mockKeycaps = mocks.NewMockKeycapSetRepository(s.T())
+	s.mockArtisans = mocks.NewMockArtisanRepository(s.T())
 	s.mockPrefs = mocks.NewMockPreferencesReader(s.T())
 }
 
@@ -388,7 +394,7 @@ func (s *HandleListBuildsSuite) handler() mcp.ToolHandlerFor[schema.ListBuildsIn
 		Return(repository.ProfilePreferences{}, nil).
 		Maybe()
 
-	return handleListBuilds(s.mockBuilds, s.mockKeyboards, s.mockSwitches, s.mockECParts, s.mockKeycaps, s.mockPrefs)
+	return handleListBuilds(s.mockBuilds, s.mockKeyboards, s.mockSwitches, s.mockECParts, s.mockKeycaps, s.mockArtisans, s.mockPrefs)
 }
 
 func (s *HandleListBuildsSuite) TestEmpty_ReturnsEmptyList() {

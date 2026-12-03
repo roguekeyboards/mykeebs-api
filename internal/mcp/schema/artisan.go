@@ -2,10 +2,11 @@ package schema
 
 // ListArtisansInput is the list_artisans tool input.
 type ListArtisansInput struct {
-	UserID      string `json:"user_id,omitempty" jsonschema:"whose collection to list; omit for your own"`
-	KeycapSetID string `json:"keycap_set_id,omitempty" jsonschema:"if set, only return artisans that go with this keycap set"`
-	Limit       *int   `json:"limit,omitempty" jsonschema:"maximum number of artisans to return (1-100, default 20)"`
-	Cursor      string `json:"cursor,omitempty" jsonschema:"resume from a previous call's next_cursor"`
+	UserID        string `json:"user_id,omitempty" jsonschema:"whose collection to list; omit for your own"`
+	KeycapSetID   string `json:"keycap_set_id,omitempty" jsonschema:"if set, only return artisans that go with this keycap set"`
+	AvailableOnly bool   `json:"available_only,omitempty" jsonschema:"only return artisans that are available for a new build. Applied to each page after it's read, so a page can hold fewer than limit, even none, while next_cursor is still set"`
+	Limit         *int   `json:"limit,omitempty" jsonschema:"maximum number of artisans to return (1-100, default 20)"`
+	Cursor        string `json:"cursor,omitempty" jsonschema:"resume from a previous call's next_cursor"`
 }
 
 // ListArtisansOutput is the list_artisans tool output.
@@ -21,6 +22,7 @@ type ArtisanSummary struct {
 	Name        string   `json:"name" jsonschema:"the sculpt's name"`
 	Colorway    *string  `json:"colorway,omitempty" jsonschema:"the artisan's colorway"`
 	OrderStatus *string  `json:"order_status,omitempty" jsonschema:"where the order stands, e.g. ordered or delivered"`
+	Available   bool     `json:"available" jsonschema:"whether the artisan is free for a new build: its purchase is Delivered and it isn't on any keyboard's current build (its newest by build_date, one without a build_date counting as oldest)"`
 	HasImage    bool     `json:"has_image" jsonschema:"whether this artisan has an image you can see (its owner sees it whatever its moderation status, anyone else only once approved)"`
 	Price       *float64 `json:"price,omitempty" jsonschema:"price paid; present for the owner only if their show_price_to_me preference is set, and for any other caller only if the owner's show_price_to_others is"`
 	Currency    *string  `json:"currency,omitempty" jsonschema:"the owner's display currency (an ISO 4217 code) for price; present exactly when price is"`
@@ -63,11 +65,13 @@ type UpdateArtisanOutput struct {
 // DeleteArtisanInput is the delete_artisan tool input.
 type DeleteArtisanInput struct {
 	ArtisanID string `json:"artisan_id" jsonschema:"the id of the artisan to delete"`
+	OnDelete  string `json:"on_delete,omitempty" jsonschema:"how to handle an artisan still used by a build: block (default) or cascade"`
 }
 
-// DeleteArtisanOutput is the delete_artisan tool output. Deleting is
-// idempotent, so there is no payload.
-type DeleteArtisanOutput struct{}
+// DeleteArtisanOutput is the delete_artisan tool's output.
+type DeleteArtisanOutput struct {
+	DeletedBuildIDs []string `json:"deleted_build_ids,omitempty" jsonschema:"ids of builds also deleted, when on_delete was cascade"`
+}
 
 // ArtisanInput is the writable half of an artisan, shared by create_artisan
 // and update_artisan.
@@ -97,6 +101,7 @@ type Artisan struct {
 	Material    *string          `json:"material,omitempty" jsonschema:"what it's made of"`
 	KeycapSetID *string          `json:"keycap_set_id,omitempty" jsonschema:"the id of the owner's keycap set this artisan goes with; call get_keycap_set for its details. Absent when none was given or that set has since been deleted"`
 	Purchase    *ArtisanPurchase `json:"purchase,omitempty" jsonschema:"where it was bought and the order's status"`
+	Available   bool             `json:"available" jsonschema:"whether the artisan is free for a new build: its purchase is Delivered and it isn't on any keyboard's current build (its newest by build_date, one without a build_date counting as oldest)"`
 	Notes       *string          `json:"notes,omitempty" jsonschema:"free-form notes"`
 	Visibility  *string          `json:"visibility,omitempty" jsonschema:"who can read this artisan; one of \"public\", \"authenticated\", \"private\"; only ever present for the artisan's owner"`
 	HasImage    bool             `json:"has_image" jsonschema:"whether this artisan has an image you can see (its owner sees it whatever its moderation status, anyone else only once approved)"`
