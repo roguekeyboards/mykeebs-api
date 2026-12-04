@@ -667,7 +667,7 @@ func verifyArrayImages(ctx context.Context, itemDir string, liveBody []byte, map
 }
 
 // verifyKitImages checks each live kit's image against its dumped kit's,
-// both ways. Run it after compareKeycapSets has matched the kits.
+// both ways.
 func verifyKitImages(ctx context.Context, setDir string, liveBody []byte, mapped *mappedKeycaps) (verifyStatus, string) {
 	var live struct {
 		Kits []struct {
