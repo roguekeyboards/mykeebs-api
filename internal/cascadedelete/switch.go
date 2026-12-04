@@ -9,18 +9,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// DeleteSwitch deletes the switch identified by (ownerID, switchID),
-// applying onDelete's policy toward any build that still references it:
-//
-//   - OnDeleteBlock: if any build references switchID, deletes nothing and
-//     returns a *BlockedError listing those build ids.
-//   - OnDeleteCascade: deletes every build referencing switchID first, then
-//     the switch. Returns the deleted build ids.
-//
-// Each item's S3 image objects are deleted before its DynamoDB record, so
-// a failed call can be retried to completion. A missing switch is not an
-// error. DeleteSwitch does no authorization; ownerID must already be the
-// caller's own subject.
+// DeleteSwitch deletes a switch, applying onDelete to the builds that use it.
 func DeleteSwitch(
 	ctx context.Context,
 	switchRepo repository.SwitchRepository,

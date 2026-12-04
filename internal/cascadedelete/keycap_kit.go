@@ -9,19 +9,8 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// DeleteKeycapKit deletes the kit identified by (setID, kitID) from the
-// caller's keycap set, applying onDelete's policy toward any build that
-// still references it:
-//
-//   - OnDeleteBlock: if any build references (setID, kitID), deletes
-//     nothing and returns a *BlockedError listing those build ids.
-//   - OnDeleteCascade: deletes every build referencing (setID, kitID)
-//     first, then the kit. Returns the deleted build ids.
-//
-// Each item's S3 image objects are deleted before its DynamoDB record, so
-// a failed call can be retried to completion. A missing kit is not an
-// error. DeleteKeycapKit does no authorization; ownerID must already be the
-// caller's own subject.
+// DeleteKeycapKit deletes a kit from a keycap set, applying onDelete to the
+// builds that use it.
 func DeleteKeycapKit(
 	ctx context.Context,
 	keycapSetRepo repository.KeycapSetRepository,

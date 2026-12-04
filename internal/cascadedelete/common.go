@@ -8,22 +8,19 @@ import (
 	"strings"
 )
 
-// OnDelete controls how a DeleteX call behaves when the item is still
-// referenced by one or more builds.
+// OnDelete is what a DeleteX call does with builds that still reference the
+// item.
 type OnDelete string
 
 const (
-	// OnDeleteBlock is the default: DeleteX fails with a *BlockedError if
-	// the item is still referenced by any build.
+	// OnDeleteBlock is the default: it fails with a *BlockedError.
 	OnDeleteBlock OnDelete = "block"
-	// OnDeleteCascade deletes the item and every build that references it,
-	// in full.
+	// OnDeleteCascade deletes the referencing builds too.
 	OnDeleteCascade OnDelete = "cascade"
 )
 
-// ParseOnDelete maps a raw on_delete value to an OnDelete. Surrounding whitespace is trimmed first; an
-// empty result defaults to OnDeleteBlock. ok is false if raw is non-empty
-// and isn't block or cascade.
+// ParseOnDelete parses a raw on_delete value, treating blank as
+// OnDeleteBlock. ok is false for anything but block or cascade.
 func ParseOnDelete(raw string) (onDelete OnDelete, ok bool) {
 	trimmed := OnDelete(strings.TrimSpace(raw))
 	switch trimmed {
@@ -36,12 +33,10 @@ func ParseOnDelete(raw string) (onDelete OnDelete, ok bool) {
 	}
 }
 
-// ErrBlocked is returned, as a *BlockedError, by a DeleteX call in block
-// mode when the item is still referenced by at least one build.
+// ErrBlocked matches a *BlockedError.
 var ErrBlocked = errors.New("item is still referenced by at least one build")
 
-// BlockedError carries the ids of the builds blocking a DeleteX call. It
-// matches [errors.Is](err, ErrBlocked).
+// BlockedError lists the builds blocking a delete.
 type BlockedError struct {
 	BuildIDs []string
 }
@@ -55,8 +50,7 @@ func (e *BlockedError) Is(target error) bool {
 	return target == ErrBlocked
 }
 
-// Result is a DeleteX call's success return value. DeletedBuildIDs is
-// empty except in cascade mode.
+// Result lists the builds a cascade deleted.
 type Result struct {
 	DeletedBuildIDs []string
 }

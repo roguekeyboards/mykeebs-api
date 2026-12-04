@@ -9,18 +9,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// DeleteECPart deletes the EC part identified by (ownerID, ecPartID),
-// applying onDelete's policy toward any build that still references it:
-//
-//   - OnDeleteBlock: if any build references ecPartID, deletes nothing and
-//     returns a *BlockedError listing those build ids.
-//   - OnDeleteCascade: deletes every build referencing ecPartID first, then
-//     the part. Returns the deleted build ids.
-//
-// Each item's S3 image objects are deleted before its DynamoDB record, so
-// a failed call can be retried to completion. A missing part is not an
-// error. DeleteECPart does no authorization; ownerID must already be the
-// caller's own subject.
+// DeleteECPart deletes an EC part, applying onDelete to the builds that use it.
 func DeleteECPart(
 	ctx context.Context,
 	ecPartRepo repository.ECPartRepository,

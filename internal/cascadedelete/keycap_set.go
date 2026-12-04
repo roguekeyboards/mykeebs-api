@@ -27,19 +27,8 @@ func deleteKeycapSetImages(ctx context.Context, images repository.KeycapKitImage
 	return errors.Join(errs...)
 }
 
-// DeleteKeycapSet deletes the keycap set identified by (ownerID, setID),
-// applying onDelete's policy toward any build that still references any
-// kit in the set:
-//
-//   - OnDeleteBlock: if any build references any kit in setID, deletes
-//     nothing and returns a *BlockedError listing those build ids.
-//   - OnDeleteCascade: deletes every build referencing any kit in setID
-//     first, then the set. Returns the deleted build ids.
-//
-// Each item's S3 image objects are deleted before its DynamoDB record, so
-// a failed call can be retried to completion. A missing set is not an
-// error. DeleteKeycapSet does no authorization; ownerID must already be the
-// caller's own subject.
+// DeleteKeycapSet deletes a keycap set, applying onDelete to the builds that
+// use any of its kits.
 func DeleteKeycapSet(
 	ctx context.Context,
 	keycapSetRepo repository.KeycapSetRepository,

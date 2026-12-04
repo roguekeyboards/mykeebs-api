@@ -9,18 +9,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// DeleteArtisan deletes the artisan identified by (ownerID, artisanID),
-// applying onDelete's policy toward any build that still references it:
-//
-//   - OnDeleteBlock: if any build references artisanID, deletes nothing and
-//     returns a *BlockedError listing those build ids.
-//   - OnDeleteCascade: deletes every build referencing artisanID first, then
-//     the artisan. Returns the deleted build ids.
-//
-// Each item's S3 image objects are deleted before its DynamoDB record, so
-// a failed call can be retried to completion. A missing artisan is not an
-// error. DeleteArtisan does no authorization; ownerID must already be the
-// caller's own subject.
+// DeleteArtisan deletes an artisan, applying onDelete to the builds that use it.
 func DeleteArtisan(
 	ctx context.Context,
 	artisanRepo repository.ArtisanRepository,

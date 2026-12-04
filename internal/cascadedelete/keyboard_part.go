@@ -9,11 +9,8 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// DeleteKeyboardPlate deletes the plate identified by (keyboardID, plateID)
-// from the caller's keyboard, applying onDelete's policy toward any build
-// whose plate is plateID - see [DeleteKeycapKit] for the block/cascade
-// semantics. A plate has no image, so only cascaded builds' images are
-// cleaned up. Returns [repository.ErrNotFound] if the keyboard doesn't exist.
+// DeleteKeyboardPlate deletes a keyboard's plate, applying onDelete to the
+// builds that use it.
 func DeleteKeyboardPlate(
 	ctx context.Context,
 	keyboardRepo repository.KeyboardRepository,
@@ -41,9 +38,8 @@ func DeleteKeyboardPCB(
 	return deleteKeyboardPart(ctx, buildRepo, buildImages, ownerID, keyboardID, "PCB", pcbID, onDelete, uses, del)
 }
 
-// deleteKeyboardPart finds the part's builds through the keyboard's
-// reverse-reference markers - a part has none of its own - keeping those
-// that uses reports, then blocks or cascades like the other DeleteX calls.
+// deleteKeyboardPart finds a part's builds through the keyboard's markers,
+// since a part has none of its own.
 func deleteKeyboardPart(
 	ctx context.Context,
 	buildRepo repository.BuildRepository,

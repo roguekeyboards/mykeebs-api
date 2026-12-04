@@ -39,18 +39,7 @@ func deleteKeyboardImages(ctx context.Context, images repository.KeyboardImageSt
 	return errors.Join(errs...)
 }
 
-// DeleteKeyboard deletes the keyboard identified by (ownerID, keyboardID),
-// applying onDelete's policy toward any build that still references it:
-//
-//   - OnDeleteBlock: if any build references keyboardID, deletes nothing
-//     and returns a *BlockedError listing those build ids.
-//   - OnDeleteCascade: deletes every build referencing keyboardID first,
-//     then the keyboard. Returns the deleted build ids.
-//
-// Each item's S3 image objects are deleted before its DynamoDB record, so
-// a failed call can be retried to completion. A missing keyboard is not an
-// error. DeleteKeyboard does no authorization; ownerID must already be the
-// caller's own subject.
+// DeleteKeyboard deletes a keyboard, applying onDelete to the builds that use it.
 func DeleteKeyboard(
 	ctx context.Context,
 	keyboardRepo repository.KeyboardRepository,
