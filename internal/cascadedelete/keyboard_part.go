@@ -38,8 +38,6 @@ func DeleteKeyboardPCB(
 	return deleteKeyboardPart(ctx, buildRepo, buildImages, ownerID, keyboardID, "PCB", pcbID, onDelete, uses, del)
 }
 
-// deleteKeyboardPart finds a part's builds through the keyboard's markers,
-// since a part has none of its own.
 func deleteKeyboardPart(
 	ctx context.Context,
 	buildRepo repository.BuildRepository,
