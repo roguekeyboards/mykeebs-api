@@ -97,8 +97,6 @@ func (s *DeleteKeyboardSuite) TestBlock_ImageDeleteFails_ReturnsErrorWithoutDele
 	)
 
 	s.Require().Error(err)
-	// mockKeyboards has no .EXPECT() for Delete - verifies the DB record
-	// was never touched, so a retry can safely re-attempt the S3 delete.
 }
 
 func (s *DeleteKeyboardSuite) TestBlock_ReferencingBuilds_ReturnsBlockedError_DeletesNothing() {
@@ -117,9 +115,6 @@ func (s *DeleteKeyboardSuite) TestBlock_ReferencingBuilds_ReturnsBlockedError_De
 	s.Require().ErrorAs(err, &blocked)
 	s.ElementsMatch([]string{"build-1", "build-2"}, blocked.BuildIDs)
 
-	// mockKeyboards has no .EXPECT() calls set up - mockery's mock.Mock
-	// fails the test if Get/Delete is called unexpectedly, verifying
-	// nothing was deleted.
 }
 
 func (s *DeleteKeyboardSuite) TestCascade_NoReferencingBuilds_DeletesOnlyKeyboard() {
@@ -198,8 +193,6 @@ func (s *DeleteKeyboardSuite) TestCascade_BuildImageDeleteFails_ReturnsErrorWith
 	)
 
 	s.Require().Error(err)
-	// mockBuilds has no .EXPECT() for Delete, mockKeyboards has none at
-	// all - verifies neither the build nor the keyboard was touched.
 }
 
 func (s *DeleteKeyboardSuite) TestCascade_BuildDeleteFails_ReturnsErrorWithoutDeletingKeyboard() {
@@ -219,7 +212,6 @@ func (s *DeleteKeyboardSuite) TestCascade_BuildDeleteFails_ReturnsErrorWithoutDe
 	)
 
 	s.Require().Error(err)
-	// mockKeyboards has no .EXPECT() - verifies Delete was never reached.
 }
 
 func (s *DeleteKeyboardSuite) TestUnknownOnDelete_ReturnsError_CallsNothing() {
@@ -229,8 +221,6 @@ func (s *DeleteKeyboardSuite) TestUnknownOnDelete_ReturnsError_CallsNothing() {
 	)
 
 	s.Require().Error(err)
-	// mockKeyboards and mockBuilds have no .EXPECT() calls set up -
-	// verifies the unknown value is rejected before any repository call.
 }
 
 func (s *DeleteKeyboardSuite) TestFindReferencingBuildsFails_ReturnsError() {

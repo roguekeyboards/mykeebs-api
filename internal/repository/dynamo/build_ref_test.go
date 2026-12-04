@@ -206,8 +206,6 @@ func (s *BuildRefSuite) TestFindBuildsReferencingKeycapSet_UsesBeginsWithPrefix(
 
 	mockClient.EXPECT().
 		Query(mock.Anything, mock.MatchedBy(func(in *dynamodb.QueryInput) bool {
-			// begins_with queries can't also equality-match ref_id, so this
-			// must be recognizable as a prefix query, not an exact match.
 			return *in.TableName == "build-table" && *in.IndexName == "BuildRefIndex" &&
 				in.ExpressionAttributeValues[":1"].(*types.AttributeValueMemberS).Value == "ks1#"
 		})).
@@ -217,6 +215,31 @@ func (s *BuildRefSuite) TestFindBuildsReferencingKeycapSet_UsesBeginsWithPrefix(
 
 	s.Require().NoError(err)
 	s.Empty(buildIDs)
+}
+
+func (s *BuildRefSuite) TestFindBuildsReferencingKeycapSet_BuildUsingSeveralKits_ListedOnce() {
+	mockClient := mocks.NewMockDynamoAPI(s.T())
+	repo := &BuildRepository{client: mockClient, tableName: "build-table"}
+
+	marker := func(kitID, buildID string) map[string]types.AttributeValue {
+		return map[string]types.AttributeValue{
+			"ref_id":   &types.AttributeValueMemberS{Value: "ks1#" + kitID},
+			"build_id": &types.AttributeValueMemberS{Value: buildID},
+		}
+	}
+	mockClient.EXPECT().
+		Query(mock.Anything, mock.Anything).
+		Return(&dynamodb.QueryOutput{Items: []map[string]types.AttributeValue{
+			marker("base", "b2"),
+			marker("base", "b1"),
+			marker("novelties", "b2"),
+			marker("spacebars", "b2"),
+		}}, nil)
+
+	buildIDs, err := repo.FindBuildsReferencingKeycapSet(s.T().Context(), "alice", "ks1")
+
+	s.Require().NoError(err)
+	s.Equal([]string{"b1", "b2"}, buildIDs)
 }
 
 func (s *BuildRefSuite) TestDeriveRefMarkers_ECParts() {

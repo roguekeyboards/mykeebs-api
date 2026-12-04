@@ -14,16 +14,10 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// buildRefIndexName is BuildRefIndex, the GSI (user_id HASH / ref_id RANGE)
-// that answers "which builds reference entity X" via the refMarker items
-// this file writes alongside real Build items. See template.yaml's
-// BuildTable resource.
 const buildRefIndexName = "BuildRefIndex"
 
-// refMarker is one (build, referenced-entity) pointer, written into
-// BuildTable alongside the real Build item so BuildRefIndex can answer
-// "which builds reference entity X" without a table Scan. See
-// [deriveRefMarkers] for how a Build's reference fields become markers.
+// refMarker is stored as its own item so BuildRefIndex can find a build by
+// what it references.
 type refMarker struct {
 	ownerID string
 	refType repository.RefType
@@ -31,26 +25,15 @@ type refMarker struct {
 	buildID string
 }
 
-// sortKey is the marker item's "id" attribute - synthetic, never a real
-// build id, so it can never collide with a real Build item in the same
-// table. The "z" prefix is deliberate: it sorts after every character a
-// build id (a lowercase hex UUIDv4) can contain, so a user_id partition
-// Query in default ascending order scans every real Build before it reaches
-// any marker - List's key condition stops at refMarkerPrefix, so it never
-// reads a marker.
 func (m refMarker) sortKey() string {
 	return fmt.Sprintf("%s%s#%s#%s", refMarkerPrefix, m.refType, m.refID, m.buildID)
 }
 
+// The z sorts markers after every build id, so List never reads one.
 const refMarkerPrefix = "zREF#"
 
-// deriveRefMarkers computes the full set of refMarkers for b's current
-// Keyboard/Switches/ECParts/KeycapKits/Artisans. A KeycapKit's refID is the composite
-// "<KeycapSetID>#<KitID>", so a whole-KeycapSet delete can find every
-// referencing build via a begins_with(ref_id, "<SetID>#") query without a
-// separate set-level marker - a Build never references a bare KeycapSet
-// without a specific kit. Duplicate markers are collapsed, since one
-// transaction can't write the same item twice.
+// deriveRefMarkers collapses duplicates, since one transaction can't write
+// the same item twice.
 func deriveRefMarkers(ownerID string, b repository.Build) []refMarker {
 	var markers []refMarker
 
@@ -79,10 +62,6 @@ func deriveRefMarkers(ownerID string, b repository.Build) []refMarker {
 	return slices.Compact(markers)
 }
 
-// diffRefMarkers returns the markers present in newMarkers but not
-// oldMarkers (toAdd), and the markers present in oldMarkers but not
-// newMarkers (toRemove). Used by Update to write only the reference deltas
-// rather than deleting and recreating every marker on every write.
 func diffRefMarkers(oldMarkers, newMarkers []refMarker) (toAdd, toRemove []refMarker) {
 	oldSet := make(map[refMarker]bool, len(oldMarkers))
 	for _, m := range oldMarkers {
@@ -107,9 +86,6 @@ func diffRefMarkers(oldMarkers, newMarkers []refMarker) (toAdd, toRemove []refMa
 	return toAdd, toRemove
 }
 
-// putMarkerTransactItem builds the TransactWriteItem that creates m in
-// tableName, for inclusion alongside the base Build item's own write in one
-// TransactWriteItems call.
 func putMarkerTransactItem(tableName string, m refMarker) types.TransactWriteItem {
 	return types.TransactWriteItem{
 		Put: &types.Put{
@@ -126,8 +102,6 @@ func putMarkerTransactItem(tableName string, m refMarker) types.TransactWriteIte
 	}
 }
 
-// deleteMarkerTransactItem builds the TransactWriteItem that removes m from
-// tableName.
 func deleteMarkerTransactItem(tableName string, m refMarker) types.TransactWriteItem {
 	return types.TransactWriteItem{
 		Delete: &types.Delete{
@@ -160,18 +134,13 @@ func (r *BuildRepository) FindBuildsReferencingArtisan(ctx context.Context, owne
 	return r.findReferencingBuilds(ctx, ownerID, repository.RefTypeArtisan, artisanID)
 }
 
-// FindBuildsReferencingKeycapKit implements repository.BuildRepository. The
-// composite "<KeycapSetID>#<KitID>" ref_id format is a dynamo-package
-// implementation detail - callers pass the two ids separately.
+// FindBuildsReferencingKeycapKit implements repository.BuildRepository.
 func (r *BuildRepository) FindBuildsReferencingKeycapKit(ctx context.Context, ownerID, keycapSetID, kitID string) ([]string, error) {
 	refID := fmt.Sprintf("%s#%s", keycapSetID, kitID)
 	return r.findReferencingBuilds(ctx, ownerID, repository.RefTypeKeycapKit, refID)
 }
 
-// FindBuildsReferencingKeycapSet implements repository.BuildRepository. It
-// matches every kit in keycapSetID via a begins_with prefix query - a Build
-// never references a bare KeycapSet without a specific kit, so there's no
-// separate set-level marker to look up directly (see deriveRefMarkers).
+// FindBuildsReferencingKeycapSet implements repository.BuildRepository.
 func (r *BuildRepository) FindBuildsReferencingKeycapSet(ctx context.Context, ownerID, keycapSetID string) ([]string, error) {
 	prefix := keycapSetID + "#"
 	expr, err := expression.NewBuilder().
@@ -182,13 +151,15 @@ func (r *BuildRepository) FindBuildsReferencingKeycapSet(ctx context.Context, ow
 		return nil, fmt.Errorf("building reverse-lookup prefix expression for keycap set %q: %w", keycapSetID, err)
 	}
 
-	return r.queryReferencingBuilds(ctx, repository.RefTypeKeycapKit, prefix, expr)
+	buildIDs, err := r.queryReferencingBuilds(ctx, repository.RefTypeKeycapKit, prefix, expr)
+	if err != nil {
+		return nil, err
+	}
+
+	slices.Sort(buildIDs)
+	return slices.Compact(buildIDs), nil
 }
 
-// findReferencingBuilds is the shared exact-match implementation behind the
-// three FindBuildsReferencingX methods that look up by a single ref_id
-// (KeycapSet is the exception - it prefix-matches, see
-// FindBuildsReferencingKeycapSet).
 func (r *BuildRepository) findReferencingBuilds(ctx context.Context, ownerID string, refType repository.RefType, refID string) ([]string, error) {
 	expr, err := expression.NewBuilder().
 		WithKeyCondition(expression.Key("user_id").Equal(expression.Value(ownerID)).

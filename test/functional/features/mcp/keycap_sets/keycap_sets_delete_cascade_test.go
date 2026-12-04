@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 
 	"github.com/google/uuid"
+	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -104,6 +105,94 @@ var _ = Describe("Deleting a keycap set with a kit that is still referenced by a
 				getBuild, getErr := client.CallTool(ctx, "get_build", map[string]any{"build_id": buildID})
 				Expect(getErr).NotTo(HaveOccurred())
 				Expect(getBuild.IsError).To(BeTrue())
+			})
+		})
+	})
+})
+
+var _ = Describe("Deleting a keycap set a build uses several kits of, over MCP", func() {
+	var (
+		client     *api.MCPClient
+		result     *sdkmcp.CallToolResult
+		ownerID    string
+		setID      string
+		kitIDs     []string
+		buildID    string
+		keyboardID string
+		setGone    bool
+		buildGone  bool
+	)
+
+	BeforeEach(func(ctx SpecContext) {
+		result = nil
+		setGone = false
+		buildGone = false
+		setID = "mcp-cascade-kits-keycap-set-" + uuid.NewString()
+		kitIDs = []string{"mcp-cascade-kit-base-" + uuid.NewString(), "mcp-cascade-kit-novelties-" + uuid.NewString()}
+		buildID = "mcp-cascade-kits-build-" + uuid.NewString()
+		keyboardID = "mcp-cascade-kits-keyboard-" + uuid.NewString()
+
+		client, ownerID = api.NewAuthenticatedMCPClient(ctx)
+
+		Expect(db.SeedKeycapSetWithKits(ctx, ownerID, setID, kitIDs, "private")).To(Succeed())
+		Expect(db.SeedKeyboard(ctx, ownerID, keyboardID, "private")).To(Succeed())
+		Expect(db.SeedBuildWithKeycapKitsAndKeyboard(ctx, ownerID, buildID, keyboardID, setID, kitIDs, "private")).To(Succeed())
+	})
+
+	AfterEach(func(ctx SpecContext) {
+		if !buildGone {
+			Expect(db.DeleteBuildWithKeycapKitsAndKeyboard(ctx, ownerID, buildID, keyboardID, setID, kitIDs)).To(Succeed())
+		}
+		if !setGone {
+			Expect(db.DeleteKeycapSet(ctx, ownerID, setID)).To(Succeed())
+		}
+		Expect(db.DeleteKeyboard(ctx, ownerID, keyboardID)).To(Succeed())
+	})
+
+	Context("given on_delete is block", func() {
+		When("the delete_keycap_set tool is called", func() {
+			BeforeEach(func(ctx SpecContext) {
+				var err error
+				result, err = client.CallTool(ctx, "delete_keycap_set", map[string]any{
+					"keycap_set_id": setID,
+					"on_delete":     "block",
+				})
+				Expect(err).NotTo(HaveOccurred())
+			})
+
+			It("fails, listing the build once", func() {
+				Expect(result.IsError).To(BeTrue())
+				Expect(result.Content[0].(*sdkmcp.TextContent).Text).To(Equal("keycap set is still referenced by builds: " + buildID))
+			})
+		})
+	})
+
+	Context("given on_delete is cascade", func() {
+		When("the delete_keycap_set tool is called", func() {
+			BeforeEach(func(ctx SpecContext) {
+				var err error
+				result, err = client.CallTool(ctx, "delete_keycap_set", map[string]any{
+					"keycap_set_id": setID,
+					"on_delete":     "cascade",
+				})
+				Expect(err).NotTo(HaveOccurred())
+				if !result.IsError {
+					setGone = true
+					buildGone = true
+				}
+			})
+
+			It("lists the deleted build once", func() {
+				Expect(result.IsError).To(BeFalse())
+
+				raw, err := json.Marshal(result.StructuredContent)
+				Expect(err).NotTo(HaveOccurred())
+
+				var out struct {
+					DeletedBuildIDs []string `json:"deleted_build_ids"`
+				}
+				Expect(json.Unmarshal(raw, &out)).To(Succeed())
+				Expect(out.DeletedBuildIDs).To(Equal([]string{buildID}))
 			})
 		})
 	})

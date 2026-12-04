@@ -9,11 +9,8 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// DeleteKeyboardPlate deletes the plate identified by (keyboardID, plateID)
-// from the caller's keyboard, applying onDelete's policy toward any build
-// whose plate is plateID - see [DeleteKeycapKit] for the block/cascade
-// semantics. A plate has no image, so only cascaded builds' images are
-// cleaned up. Returns ErrNotFound (wrapped) if the keyboard doesn't exist.
+// DeleteKeyboardPlate deletes a keyboard's plate, applying onDelete to the
+// builds that use it.
 func DeleteKeyboardPlate(
 	ctx context.Context,
 	keyboardRepo repository.KeyboardRepository,
@@ -41,9 +38,6 @@ func DeleteKeyboardPCB(
 	return deleteKeyboardPart(ctx, buildRepo, buildImages, ownerID, keyboardID, "PCB", pcbID, onDelete, uses, del)
 }
 
-// deleteKeyboardPart finds the part's builds through the keyboard's
-// reverse-reference markers - a part has none of its own - keeping those
-// that uses reports, then blocks or cascades like the other DeleteX calls.
 func deleteKeyboardPart(
 	ctx context.Context,
 	buildRepo repository.BuildRepository,
@@ -68,10 +62,7 @@ func deleteKeyboardPart(
 	fetchErrs := make([]error, len(candidateIDs))
 	var fetchWG sync.WaitGroup
 	for i, id := range candidateIDs {
-		fetchWG.Add(1)
-		go func(i int, id string) {
-			defer fetchWG.Done()
-
+		fetchWG.Go(func() {
 			b, err := buildRepo.Get(ctx, ownerID, id)
 			if errors.Is(err, repository.ErrNotFound) {
 				return
@@ -81,7 +72,7 @@ func deleteKeyboardPart(
 				return
 			}
 			fetched[i] = b
-		}(i, id)
+		})
 	}
 	fetchWG.Wait()
 	if err := errors.Join(fetchErrs...); err != nil {
@@ -106,10 +97,7 @@ func deleteKeyboardPart(
 	errs := make([]error, len(builds))
 	var wg sync.WaitGroup
 	for i, b := range builds {
-		wg.Add(1)
-		go func(i int, b *repository.Build) {
-			defer wg.Done()
-
+		wg.Go(func() {
 			if err := deleteBuildImages(ctx, buildImages, b); err != nil {
 				errs[i] = fmt.Errorf("deleting images for build %q using keyboard %s %q: %w", b.ID, kind, partID, err)
 				return
@@ -117,7 +105,7 @@ func deleteKeyboardPart(
 			if err := buildRepo.Delete(ctx, b.ID); err != nil {
 				errs[i] = fmt.Errorf("cascade-deleting build %q using keyboard %s %q: %w", b.ID, kind, partID, err)
 			}
-		}(i, b)
+		})
 	}
 	wg.Wait()
 

@@ -9,24 +9,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// ArtisanResult is a DeleteArtisan call's success return value.
-// DeletedBuildIDs is empty except in cascade mode.
-type ArtisanResult struct {
-	Result
-}
-
-// DeleteArtisan deletes the artisan identified by (ownerID, artisanID),
-// applying onDelete's policy toward any build that still references it:
-//
-//   - OnDeleteBlock: if any build references artisanID, deletes nothing and
-//     returns a *BlockedError listing those build ids.
-//   - OnDeleteCascade: deletes every build referencing artisanID first, then
-//     the artisan. Returns the deleted build ids.
-//
-// Each item's S3 image objects are deleted before its DynamoDB record, so
-// a failed call can be retried to completion. A missing artisan is not an
-// error. DeleteArtisan does no authorization; ownerID must already be the
-// caller's own subject.
+// DeleteArtisan deletes an artisan, applying onDelete to the builds that use it.
 func DeleteArtisan(
 	ctx context.Context,
 	artisanRepo repository.ArtisanRepository,
@@ -35,11 +18,11 @@ func DeleteArtisan(
 	artisanImages repository.ArtisanImageStore,
 	ownerID, artisanID string,
 	onDelete OnDelete,
-) (ArtisanResult, error) {
+) (Result, error) {
 	switch onDelete {
 	case OnDeleteBlock, OnDeleteCascade:
 	default:
-		return ArtisanResult{}, fmt.Errorf("deleting artisan %q: unknown on_delete value %q", artisanID, onDelete)
+		return Result{}, fmt.Errorf("deleting artisan %q: unknown on_delete value %q", artisanID, onDelete)
 	}
 
 	deleteArtisan := func() error {
@@ -63,14 +46,14 @@ func DeleteArtisan(
 
 	buildIDs, err := buildRepo.FindBuildsReferencingArtisan(ctx, ownerID, artisanID)
 	if err != nil {
-		return ArtisanResult{}, fmt.Errorf("finding builds referencing artisan %q: %w", artisanID, err)
+		return Result{}, fmt.Errorf("finding builds referencing artisan %q: %w", artisanID, err)
 	}
 
 	if onDelete == OnDeleteBlock {
 		if len(buildIDs) > 0 {
-			return ArtisanResult{}, &BlockedError{BuildIDs: buildIDs}
+			return Result{}, &BlockedError{BuildIDs: buildIDs}
 		}
-		return ArtisanResult{}, deleteArtisan()
+		return Result{}, deleteArtisan()
 	}
 
 	errs := make([]error, len(buildIDs))
@@ -97,12 +80,12 @@ func DeleteArtisan(
 	wg.Wait()
 
 	if err := errors.Join(errs...); err != nil {
-		return ArtisanResult{}, err
+		return Result{}, err
 	}
 
 	if err := deleteArtisan(); err != nil {
-		return ArtisanResult{}, fmt.Errorf("deleting artisan %q after cascading %d build(s): %w", artisanID, len(buildIDs), err)
+		return Result{}, fmt.Errorf("deleting artisan %q after cascading %d build(s): %w", artisanID, len(buildIDs), err)
 	}
 
-	return ArtisanResult{Result: Result{DeletedBuildIDs: buildIDs}}, nil
+	return Result{DeletedBuildIDs: buildIDs}, nil
 }
