@@ -250,3 +250,92 @@ var _ = Describe("Deleting a keycap set with multiple kits referenced by differe
 		})
 	})
 })
+
+var _ = Describe("Deleting a keycap set a build uses several kits of", func() {
+	var (
+		resp       *http.Response
+		keycapSets *api.KeycapSetsClient
+		ownerID    string
+		ownerToken string
+		keyboardID string
+		setID      string
+		kitIDs     []string
+		buildID    string
+		setGone    bool
+		buildGone  bool
+	)
+
+	BeforeEach(func(ctx SpecContext) {
+		resp = nil
+		keycapSets = api.NewKeycapSetsClient()
+		setGone = false
+		buildGone = false
+
+		var err error
+		ownerToken, ownerID, err = api.NewAuthIdentity(ctx)
+		Expect(err).NotTo(HaveOccurred())
+
+		keyboardID = "cascade-kits-fixture-keyboard-" + uuid.NewString()
+		setID = "cascade-kits-keycap-set-" + uuid.NewString()
+		kitIDs = []string{"cascade-kit-base-" + uuid.NewString(), "cascade-kit-novelties-" + uuid.NewString()}
+		buildID = "cascade-kits-build-" + uuid.NewString()
+
+		Expect(db.SeedKeyboard(ctx, ownerID, keyboardID, "private")).To(Succeed())
+		Expect(db.SeedKeycapSetWithKits(ctx, ownerID, setID, kitIDs, "private")).To(Succeed())
+		Expect(db.SeedBuildWithKeycapKitsAndKeyboard(ctx, ownerID, buildID, keyboardID, setID, kitIDs, "private")).To(Succeed())
+	})
+
+	AfterEach(func(ctx SpecContext) {
+		if !buildGone {
+			Expect(db.DeleteBuildWithKeycapKitsAndKeyboard(ctx, ownerID, buildID, keyboardID, setID, kitIDs)).To(Succeed())
+		}
+		if !setGone {
+			Expect(db.DeleteKeycapSet(ctx, ownerID, setID)).To(Succeed())
+		}
+		Expect(db.DeleteKeyboard(ctx, ownerID, keyboardID)).To(Succeed())
+	})
+
+	Context("given on_delete=block", func() {
+		When("deleting the set", func() {
+			BeforeEach(func(ctx SpecContext) {
+				var err error
+				resp, err = keycapSets.DeleteWithOnDelete(ctx, ownerID, setID, ownerToken, "block")
+				Expect(err).NotTo(HaveOccurred())
+			})
+
+			It("returns 409 listing the build once", func() {
+				Expect(resp.StatusCode).To(Equal(http.StatusConflict))
+
+				var body struct {
+					BlockingBuildIDs []string `json:"blocking_build_ids"`
+				}
+				Expect(json.NewDecoder(resp.Body).Decode(&body)).To(Succeed())
+				Expect(body.BlockingBuildIDs).To(Equal([]string{buildID}))
+			})
+		})
+	})
+
+	Context("given on_delete=cascade", func() {
+		When("deleting the set", func() {
+			BeforeEach(func(ctx SpecContext) {
+				var err error
+				resp, err = keycapSets.DeleteWithOnDelete(ctx, ownerID, setID, ownerToken, "cascade")
+				Expect(err).NotTo(HaveOccurred())
+				if resp.StatusCode == http.StatusOK {
+					setGone = true
+					buildGone = true
+				}
+			})
+
+			It("returns 200 listing the deleted build once", func() {
+				Expect(resp.StatusCode).To(Equal(http.StatusOK))
+
+				var body struct {
+					DeletedBuildIDs []string `json:"deleted_build_ids"`
+				}
+				Expect(json.NewDecoder(resp.Body).Decode(&body)).To(Succeed())
+				Expect(body.DeletedBuildIDs).To(Equal([]string{buildID}))
+			})
+		})
+	})
+})

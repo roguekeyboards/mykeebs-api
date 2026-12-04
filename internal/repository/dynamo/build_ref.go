@@ -81,8 +81,7 @@ func deriveRefMarkers(ownerID string, b repository.Build) []refMarker {
 
 // diffRefMarkers returns the markers present in newMarkers but not
 // oldMarkers (toAdd), and the markers present in oldMarkers but not
-// newMarkers (toRemove). Used by Update to write only the reference deltas
-// rather than deleting and recreating every marker on every write.
+// newMarkers (toRemove).
 func diffRefMarkers(oldMarkers, newMarkers []refMarker) (toAdd, toRemove []refMarker) {
 	oldSet := make(map[refMarker]bool, len(oldMarkers))
 	for _, m := range oldMarkers {
@@ -169,9 +168,7 @@ func (r *BuildRepository) FindBuildsReferencingKeycapKit(ctx context.Context, ow
 }
 
 // FindBuildsReferencingKeycapSet implements repository.BuildRepository. It
-// matches every kit in keycapSetID via a begins_with prefix query - a Build
-// never references a bare KeycapSet without a specific kit, so there's no
-// separate set-level marker to look up directly (see deriveRefMarkers).
+// prefix-matches the per-kit markers, since a build has no set-level one.
 func (r *BuildRepository) FindBuildsReferencingKeycapSet(ctx context.Context, ownerID, keycapSetID string) ([]string, error) {
 	prefix := keycapSetID + "#"
 	expr, err := expression.NewBuilder().
@@ -182,13 +179,16 @@ func (r *BuildRepository) FindBuildsReferencingKeycapSet(ctx context.Context, ow
 		return nil, fmt.Errorf("building reverse-lookup prefix expression for keycap set %q: %w", keycapSetID, err)
 	}
 
-	return r.queryReferencingBuilds(ctx, repository.RefTypeKeycapKit, prefix, expr)
+	buildIDs, err := r.queryReferencingBuilds(ctx, repository.RefTypeKeycapKit, prefix, expr)
+	if err != nil {
+		return nil, err
+	}
+
+	slices.Sort(buildIDs)
+	return slices.Compact(buildIDs), nil
 }
 
-// findReferencingBuilds is the shared exact-match implementation behind the
-// three FindBuildsReferencingX methods that look up by a single ref_id
-// (KeycapSet is the exception - it prefix-matches, see
-// FindBuildsReferencingKeycapSet).
+// findReferencingBuilds looks up builds by an exact ref_id.
 func (r *BuildRepository) findReferencingBuilds(ctx context.Context, ownerID string, refType repository.RefType, refID string) ([]string, error) {
 	expr, err := expression.NewBuilder().
 		WithKeyCondition(expression.Key("user_id").Equal(expression.Value(ownerID)).

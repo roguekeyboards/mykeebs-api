@@ -101,8 +101,6 @@ func (s *DeleteKeycapSetSuite) TestBlock_KitImageDeleteFails_ReturnsErrorWithout
 	)
 
 	s.Require().Error(err)
-	// mockKeycapSets has no .EXPECT() for Delete - verifies the DB record
-	// was never touched, so a retry can safely re-attempt the S3 delete.
 }
 
 func (s *DeleteKeycapSetSuite) TestBlock_ReferencingBuilds_ReturnsBlockedError_DeletesNothing() {
@@ -121,9 +119,6 @@ func (s *DeleteKeycapSetSuite) TestBlock_ReferencingBuilds_ReturnsBlockedError_D
 	s.Require().ErrorAs(err, &blocked)
 	s.ElementsMatch([]string{"build-1", "build-2"}, blocked.BuildIDs)
 
-	// mockKeycapSets has no .EXPECT() calls set up - mockery's mock.Mock
-	// fails the test if Get/Delete is called unexpectedly, verifying
-	// nothing was deleted.
 }
 
 func (s *DeleteKeycapSetSuite) TestCascade_NoReferencingBuilds_DeletesOnlySet() {
@@ -202,8 +197,6 @@ func (s *DeleteKeycapSetSuite) TestCascade_BuildImageDeleteFails_ReturnsErrorWit
 	)
 
 	s.Require().Error(err)
-	// mockBuilds has no .EXPECT() for Delete, mockKeycapSets has none at
-	// all - verifies neither the build nor the set was touched.
 }
 
 func (s *DeleteKeycapSetSuite) TestCascade_BuildDeleteFails_ReturnsErrorWithoutDeletingSet() {
@@ -223,7 +216,6 @@ func (s *DeleteKeycapSetSuite) TestCascade_BuildDeleteFails_ReturnsErrorWithoutD
 	)
 
 	s.Require().Error(err)
-	// mockKeycapSets has no .EXPECT() - verifies Delete was never reached.
 }
 
 func (s *DeleteKeycapSetSuite) TestUnknownOnDelete_ReturnsError_CallsNothing() {
@@ -233,8 +225,6 @@ func (s *DeleteKeycapSetSuite) TestUnknownOnDelete_ReturnsError_CallsNothing() {
 	)
 
 	s.Require().Error(err)
-	// mockKeycapSets and mockBuilds have no .EXPECT() calls set up -
-	// verifies the unknown value is rejected before any repository call.
 }
 
 func (s *DeleteKeycapSetSuite) TestFindReferencingBuildsFails_ReturnsError() {
@@ -265,6 +255,4 @@ func (s *DeleteKeycapSetSuite) TestBlock_GetSetNotFound_SucceedsIdempotently() {
 	)
 
 	s.Require().NoError(err, "a not-found set makes the delete idempotently succeed")
-	// mockKeycapSets has no .EXPECT() for Delete - verifies it was never
-	// reached.
 }

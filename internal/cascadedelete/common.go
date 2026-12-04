@@ -1,11 +1,5 @@
-// Package cascadedelete implements the block/cascade on_delete
-// policy for deleting an item that may still be referenced by one or more
-// Builds. Both the REST handlers
-// ([github.com/roguekeyboards/mykeebs-api/internal/handlers]) and the MCP tools
-// ([github.com/roguekeyboards/mykeebs-api/internal/mcp]) call the DeleteX function
-// for the entity being deleted directly and map its result/error to their
-// own response shape, rather than each reimplementing the
-// find-then-decide-then-delete flow.
+// Package cascadedelete applies the block/cascade on_delete policy to
+// deleting an item Builds may reference.
 package cascadedelete
 
 import (
@@ -27,8 +21,7 @@ const (
 	OnDeleteCascade OnDelete = "cascade"
 )
 
-// ParseOnDelete maps a raw on_delete value (a REST query param or MCP tool
-// input field) to an OnDelete. Surrounding whitespace is trimmed first; an
+// ParseOnDelete maps a raw on_delete value to an OnDelete. Surrounding whitespace is trimmed first; an
 // empty result defaults to OnDeleteBlock. ok is false if raw is non-empty
 // and isn't block or cascade.
 func ParseOnDelete(raw string) (onDelete OnDelete, ok bool) {
@@ -43,9 +36,8 @@ func ParseOnDelete(raw string) (onDelete OnDelete, ok bool) {
 	}
 }
 
-// ErrBlocked is returned by a DeleteX call in block mode when the item is
-// still referenced by at least one build. Callers use [errors.As] with
-// *BlockedError to get the blocking build ids.
+// ErrBlocked is returned, as a *BlockedError, by a DeleteX call in block
+// mode when the item is still referenced by at least one build.
 var ErrBlocked = errors.New("item is still referenced by at least one build")
 
 // BlockedError carries the ids of the builds blocking a DeleteX call. It

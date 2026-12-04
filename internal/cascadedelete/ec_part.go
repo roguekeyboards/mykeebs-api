@@ -9,12 +9,6 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// ECPartResult is a DeleteECPart call's success return value.
-// DeletedBuildIDs is empty except in cascade mode.
-type ECPartResult struct {
-	Result
-}
-
 // DeleteECPart deletes the EC part identified by (ownerID, ecPartID),
 // applying onDelete's policy toward any build that still references it:
 //
@@ -35,11 +29,11 @@ func DeleteECPart(
 	ecPartImages repository.ECPartImageStore,
 	ownerID, ecPartID string,
 	onDelete OnDelete,
-) (ECPartResult, error) {
+) (Result, error) {
 	switch onDelete {
 	case OnDeleteBlock, OnDeleteCascade:
 	default:
-		return ECPartResult{}, fmt.Errorf("deleting EC part %q: unknown on_delete value %q", ecPartID, onDelete)
+		return Result{}, fmt.Errorf("deleting EC part %q: unknown on_delete value %q", ecPartID, onDelete)
 	}
 
 	deletePart := func() error {
@@ -63,14 +57,14 @@ func DeleteECPart(
 
 	buildIDs, err := buildRepo.FindBuildsReferencingECPart(ctx, ownerID, ecPartID)
 	if err != nil {
-		return ECPartResult{}, fmt.Errorf("finding builds referencing EC part %q: %w", ecPartID, err)
+		return Result{}, fmt.Errorf("finding builds referencing EC part %q: %w", ecPartID, err)
 	}
 
 	if onDelete == OnDeleteBlock {
 		if len(buildIDs) > 0 {
-			return ECPartResult{}, &BlockedError{BuildIDs: buildIDs}
+			return Result{}, &BlockedError{BuildIDs: buildIDs}
 		}
-		return ECPartResult{}, deletePart()
+		return Result{}, deletePart()
 	}
 
 	errs := make([]error, len(buildIDs))
@@ -97,12 +91,12 @@ func DeleteECPart(
 	wg.Wait()
 
 	if err := errors.Join(errs...); err != nil {
-		return ECPartResult{}, err
+		return Result{}, err
 	}
 
 	if err := deletePart(); err != nil {
-		return ECPartResult{}, fmt.Errorf("deleting EC part %q after cascading %d build(s): %w", ecPartID, len(buildIDs), err)
+		return Result{}, fmt.Errorf("deleting EC part %q after cascading %d build(s): %w", ecPartID, len(buildIDs), err)
 	}
 
-	return ECPartResult{Result: Result{DeletedBuildIDs: buildIDs}}, nil
+	return Result{DeletedBuildIDs: buildIDs}, nil
 }

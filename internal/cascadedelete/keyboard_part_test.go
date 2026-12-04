@@ -32,8 +32,6 @@ func (s *DeleteKeyboardPartSuite) SetupTest() {
 	s.ctx = s.T().Context()
 }
 
-// keyboardBuilds stubs kb1's builds: b1 uses plate p1 and PCB b1, b2 uses
-// plate p2, and b3 was deleted after its marker was listed.
 func (s *DeleteKeyboardPartSuite) keyboardBuilds() {
 	s.mockBuilds.EXPECT().FindBuildsReferencingKeyboard(s.ctx, "alice", "kb1").Return([]string{"b1", "b2", "b3"}, nil)
 	s.mockBuilds.EXPECT().Get(s.ctx, "alice", "b1").

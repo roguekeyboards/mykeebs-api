@@ -95,8 +95,6 @@ func (s *DeleteSwitchSuite) TestBlock_ImageDeleteFails_ReturnsErrorWithoutDeleti
 	)
 
 	s.Require().Error(err)
-	// mockSwitches has no .EXPECT() for Delete - verifies the DB record
-	// was never touched, so a retry can safely re-attempt the S3 delete.
 }
 
 func (s *DeleteSwitchSuite) TestBlock_ReferencingBuilds_ReturnsBlockedError_DeletesNothing() {
@@ -115,9 +113,6 @@ func (s *DeleteSwitchSuite) TestBlock_ReferencingBuilds_ReturnsBlockedError_Dele
 	s.Require().ErrorAs(err, &blocked)
 	s.ElementsMatch([]string{"build-1", "build-2"}, blocked.BuildIDs)
 
-	// mockSwitches has no .EXPECT() calls set up - mockery's mock.Mock
-	// fails the test if Get/Delete is called unexpectedly, verifying
-	// nothing was deleted.
 }
 
 func (s *DeleteSwitchSuite) TestCascade_NoReferencingBuilds_DeletesOnlySwitch() {
@@ -196,8 +191,6 @@ func (s *DeleteSwitchSuite) TestCascade_BuildImageDeleteFails_ReturnsErrorWithou
 	)
 
 	s.Require().Error(err)
-	// mockBuilds has no .EXPECT() for Delete, mockSwitches has none at
-	// all - verifies neither the build nor the switch was touched.
 }
 
 func (s *DeleteSwitchSuite) TestCascade_BuildDeleteFails_ReturnsErrorWithoutDeletingSwitch() {
@@ -217,7 +210,6 @@ func (s *DeleteSwitchSuite) TestCascade_BuildDeleteFails_ReturnsErrorWithoutDele
 	)
 
 	s.Require().Error(err)
-	// mockSwitches has no .EXPECT() - verifies Delete was never reached.
 }
 
 func (s *DeleteSwitchSuite) TestUnknownOnDelete_ReturnsError_CallsNothing() {
@@ -227,8 +219,6 @@ func (s *DeleteSwitchSuite) TestUnknownOnDelete_ReturnsError_CallsNothing() {
 	)
 
 	s.Require().Error(err)
-	// mockSwitches and mockBuilds have no .EXPECT() calls set up - verifies
-	// the unknown value is rejected before any repository call.
 }
 
 func (s *DeleteSwitchSuite) TestFindReferencingBuildsFails_ReturnsError() {

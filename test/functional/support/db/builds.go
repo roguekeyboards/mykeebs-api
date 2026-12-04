@@ -323,14 +323,18 @@ func SeedBuildWithKeycapKit(ctx context.Context, ownerID, id, keycapSetID, kitID
 	})
 }
 
-// SeedBuildWithKeycapKitAndKeyboard is SeedBuildWithKeycapKit, but also sets
-// the build's keyboard field and writes the matching keyboard
-// reverse-reference marker - for specs that GET the build back and need a
-// real (resolvable) keyboard reference, unlike SeedBuildWithKeycapKit's
-// builds, which have none.
+// SeedBuildWithKeycapKitAndKeyboard is SeedBuildWithKeycapKit, but also
+// sets the build's keyboard and writes its keyboard reverse-reference marker.
 func SeedBuildWithKeycapKitAndKeyboard(ctx context.Context, ownerID, id, keyboardID, keycapSetID, kitID, visibility string) error {
-	if err := SeedBuildWithKeycapKit(ctx, ownerID, id, keycapSetID, kitID, visibility); err != nil {
-		return err
+	return SeedBuildWithKeycapKitsAndKeyboard(ctx, ownerID, id, keyboardID, keycapSetID, []string{kitID}, visibility)
+}
+
+// SeedBuildWithKeycapKitsAndKeyboard is SeedBuildWithKeycapKitAndKeyboard
+// with one keycap_kits[] entry, and marker, per kitID of keycapSetID.
+func SeedBuildWithKeycapKitsAndKeyboard(ctx context.Context, ownerID, id, keyboardID, keycapSetID string, kitIDs []string, visibility string) error {
+	kits := make([]map[string]any, len(kitIDs))
+	for i, kitID := range kitIDs {
+		kits[i] = map[string]any{"keycap_set": keycapSetID, "kit": kitID}
 	}
 
 	table := NewDynamoTable(ctx, support.BuildTableName())
@@ -338,38 +342,65 @@ func SeedBuildWithKeycapKitAndKeyboard(ctx context.Context, ownerID, id, keyboar
 		"user_id":     ownerID,
 		"id":          id,
 		"keyboard":    keyboardID,
-		"keycap_kits": []map[string]any{{"keycap_set": keycapSetID, "kit": kitID}},
+		"keycap_kits": kits,
 		"visibility":  visibility,
 		"images":      map[string]any{},
 	}); err != nil {
 		return err
 	}
 
-	return table.PutItem(ctx, map[string]any{
+	if err := table.PutItem(ctx, map[string]any{
 		"user_id":   ownerID,
 		"id":        keyboardRefMarkerSortKey(keyboardID, id),
 		"item_type": "build_ref_marker",
 		"ref_type":  "keyboard",
 		"ref_id":    keyboardID,
 		"build_id":  id,
-	})
+	}); err != nil {
+		return err
+	}
+
+	for _, kitID := range kitIDs {
+		if err := table.PutItem(ctx, map[string]any{
+			"user_id":   ownerID,
+			"id":        keycapKitRefMarkerSortKey(keycapSetID, kitID, id),
+			"item_type": "build_ref_marker",
+			"ref_type":  "keycap_kit",
+			"ref_id":    keycapKitRefID(keycapSetID, kitID),
+			"build_id":  id,
+		}); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // DeleteBuildWithKeycapKitAndKeyboard removes everything SeedBuildWithKeycapKitAndKeyboard wrote.
 func DeleteBuildWithKeycapKitAndKeyboard(ctx context.Context, ownerID, id, keyboardID, keycapSetID, kitID string) error {
+	return DeleteBuildWithKeycapKitsAndKeyboard(ctx, ownerID, id, keyboardID, keycapSetID, []string{kitID})
+}
+
+// DeleteBuildWithKeycapKitsAndKeyboard removes everything
+// SeedBuildWithKeycapKitsAndKeyboard wrote, attempting every delete.
+func DeleteBuildWithKeycapKitsAndKeyboard(ctx context.Context, ownerID, id, keyboardID, keycapSetID string, kitIDs []string) error {
 	table := NewDynamoTable(ctx, support.BuildTableName())
 
-	buildErr := table.DeleteItem(ctx, map[string]string{"user_id": ownerID, "id": id})
-	kitMarkerErr := table.DeleteItem(ctx, map[string]string{
-		"user_id": ownerID,
-		"id":      keycapKitRefMarkerSortKey(keycapSetID, kitID, id),
-	})
-	keyboardMarkerErr := table.DeleteItem(ctx, map[string]string{
-		"user_id": ownerID,
-		"id":      keyboardRefMarkerSortKey(keyboardID, id),
-	})
+	errs := []error{
+		table.DeleteItem(ctx, map[string]string{"user_id": ownerID, "id": id}),
+		table.DeleteItem(ctx, map[string]string{
+			"user_id": ownerID,
+			"id":      keyboardRefMarkerSortKey(keyboardID, id),
+		}),
+	}
+	for _, kitID := range kitIDs {
+		errs = append(errs, table.DeleteItem(ctx, map[string]string{
+			"user_id": ownerID,
+			"id":      keycapKitRefMarkerSortKey(keycapSetID, kitID, id),
+		}))
+	}
 
-	return errors.Join(buildErr, kitMarkerErr, keyboardMarkerErr)
+	return errors.Join(errs...)
 }
 
 // DeleteBuildWithKeycapKit removes the build with id, and its keycap kit

@@ -76,9 +76,6 @@ func (s *DeleteKeycapKitSuite) TestBlock_ImageDeleteFails_ReturnsErrorWithoutDel
 	)
 
 	s.Require().Error(err)
-	// mockKeycapSets has no .EXPECT() for DeleteKit - verifies the DB
-	// record was never touched, so a retry can safely re-attempt the S3
-	// delete.
 }
 
 func (s *DeleteKeycapKitSuite) TestBlock_ReferencingBuilds_ReturnsBlockedError_DeletesNothing() {
@@ -97,9 +94,6 @@ func (s *DeleteKeycapKitSuite) TestBlock_ReferencingBuilds_ReturnsBlockedError_D
 	s.Require().ErrorAs(err, &blocked)
 	s.ElementsMatch([]string{"build-1", "build-2"}, blocked.BuildIDs)
 
-	// mockKeycapSets has no .EXPECT() calls set up - mockery's mock.Mock
-	// fails the test if Get/DeleteKit is called unexpectedly, verifying
-	// nothing was deleted.
 }
 
 func (s *DeleteKeycapKitSuite) TestCascade_NoReferencingBuilds_DeletesOnlyKit() {
@@ -178,8 +172,6 @@ func (s *DeleteKeycapKitSuite) TestCascade_BuildImageDeleteFails_ReturnsErrorWit
 	)
 
 	s.Require().Error(err)
-	// mockBuilds has no .EXPECT() for Delete, mockKeycapSets has none at
-	// all - verifies neither the build nor the kit was touched.
 }
 
 func (s *DeleteKeycapKitSuite) TestCascade_BuildDeleteFails_ReturnsErrorWithoutDeletingKit() {
@@ -199,8 +191,6 @@ func (s *DeleteKeycapKitSuite) TestCascade_BuildDeleteFails_ReturnsErrorWithoutD
 	)
 
 	s.Require().Error(err)
-	// mockKeycapSets has no .EXPECT() - verifies DeleteKit was never
-	// reached.
 }
 
 func (s *DeleteKeycapKitSuite) TestUnknownOnDelete_ReturnsError_CallsNothing() {
@@ -210,8 +200,6 @@ func (s *DeleteKeycapKitSuite) TestUnknownOnDelete_ReturnsError_CallsNothing() {
 	)
 
 	s.Require().Error(err)
-	// mockKeycapSets and mockBuilds have no .EXPECT() calls set up -
-	// verifies the unknown value is rejected before any repository call.
 }
 
 func (s *DeleteKeycapKitSuite) TestFindReferencingBuildsFails_ReturnsError() {
@@ -258,8 +246,6 @@ func (s *DeleteKeycapKitSuite) TestBlock_KitNotInSet_SucceedsIdempotently() {
 	)
 
 	s.Require().NoError(err)
-	// mockKeycapSets has no .EXPECT() for DeleteKit - a kit not present in
-	// the set is idempotent, matching DeleteKit's own idempotency.
 }
 
 func (s *DeleteKeycapKitSuite) TestBlock_DeleteKitMutationConflict_PropagatesError() {
