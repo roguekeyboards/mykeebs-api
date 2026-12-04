@@ -21,7 +21,6 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/moderation"
 )
 
-// viewURLLifetime is how long a view URL works.
 const viewURLLifetime = 5 * time.Minute
 
 // CLI is the mykeebs-moderation command tree, parsed by Kong.
@@ -348,8 +347,7 @@ func (c *RedriveCmd) Run(ctx context.Context, st *stack) error {
 	return nil
 }
 
-// openBrowser best-effort opens url in the system browser. Failures are
-// ignored: the caller always prints the URL as a fallback.
+// openBrowser opens url in the system browser, ignoring failures.
 func openBrowser(ctx context.Context, url string) {
 	var name string
 	var args []string

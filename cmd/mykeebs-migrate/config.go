@@ -1,9 +1,7 @@
 package main
 
-// CLI is the mykeebs-migrate command tree, parsed by Kong. Every option binds to
-// an env var (MYKEEBS_-prefixed, matching the functional-test convention in
-// test/functional/support/env.go) as well as a flag, so it can be driven
-// either way.
+// CLI is the mykeebs-migrate command tree, parsed by Kong. Every option binds
+// to a MYKEEBS_-prefixed env var as well as a flag.
 type CLI struct {
 	Login   LoginCmd   `cmd:"" help:"Obtain an access token via a browser OAuth flow (Discord) and cache it."`
 	Dump    DumpCmd    `cmd:"" help:"Download your profile and every entity you own, plus their images, into a local directory."`

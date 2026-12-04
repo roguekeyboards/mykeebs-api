@@ -232,8 +232,7 @@ func buildAuthURL(authEndpoint, clientID, redirectURI, challenge, state string) 
 }
 
 // waitForCode serves the single redirect on ln, validates state, and returns
-// the authorization code. It also opens the system browser at the auth URL —
-// callers print the URL first as a fallback.
+// the authorization code.
 func waitForCode(ctx context.Context, ln net.Listener, wantState string) (string, error) {
 	type result struct {
 		code string
@@ -341,8 +340,7 @@ func exchangeCode(ctx context.Context, tokenEndpoint, clientID, redirectURI, cod
 	return tok, nil
 }
 
-// openBrowser best-effort opens url in the system browser. Failures are
-// ignored: the caller always prints the URL as a fallback.
+// openBrowser opens url in the system browser, ignoring failures.
 func openBrowser(ctx context.Context, url string) {
 	var name string
 	var args []string
@@ -354,6 +352,5 @@ func openBrowser(ctx context.Context, url string) {
 	default:
 		name, args = "xdg-open", []string{url}
 	}
-	// name is a fixed per-OS launcher; args is only the auth URL we built.
 	_ = exec.CommandContext(ctx, name, args...).Start() //nolint:gosec // fixed launcher, our own URL.
 }

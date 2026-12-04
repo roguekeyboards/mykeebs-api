@@ -106,9 +106,6 @@ func (c *DumpCmd) Run(ctx context.Context) error {
 	counts := map[string]int{}
 	totalImages := 0
 
-	// Builds reference the other entities; dump it last so its resolved body
-	// is captured after everything it points at (not strictly required, since
-	// the resolved GET body is stored verbatim, but it keeps the tree tidy).
 	conv := &imageConverter{}
 	for _, spec := range []entitySpec{keyboardsSpec, switchesSpec, ecPartsSpec} {
 		n, imgs, err := dumpSimpleCollection(ctx, client, c.Out, spec, conv)
