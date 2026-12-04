@@ -29,7 +29,6 @@ func (s *ManifestSuite) TestIDMap_IncrementalSaveAndReload() {
 	s.Equal("kb-new", reloaded.Keyboards["kb-old"].NewID)
 	s.Equal("i-new", reloaded.Keyboards["kb-old"].Images["i-old"])
 
-	// A second entity added and saved onto the reloaded map persists too.
 	reloaded.Switches["sw-old"] = &mappedEntity{NewID: "sw-new"}
 	s.Require().NoError(reloaded.save())
 

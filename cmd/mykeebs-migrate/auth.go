@@ -12,9 +12,7 @@ import (
 )
 
 // tokenSubject returns the "sub" claim of a JWT, decoded without signature
-// verification. The caller already obtained the token from a trusted issuer;
-// this only reads its subject back out to fill {userId} path segments. Mirrors
-// test/functional/support/api.TokenSubject.
+// verification.
 func tokenSubject(rawToken string) (string, error) {
 	parts := strings.Split(rawToken, ".")
 	if len(parts) != 3 {

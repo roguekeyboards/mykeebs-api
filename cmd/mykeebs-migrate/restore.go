@@ -109,8 +109,6 @@ func itemDirs(dumpDir, sub string) ([]string, error) {
 	return dirs, nil
 }
 
-// ---- keyboards ----
-
 func restoreKeyboards(ctx context.Context, client *apiClient, dumpDir string, m *idMap) error {
 	oldIDs, err := itemDirs(dumpDir, "keyboards")
 	if err != nil {
@@ -174,11 +172,8 @@ func restoreKeyboards(ctx context.Context, client *apiClient, dumpDir string, m 
 		if err := restoreArrayImages(ctx, client, itemDir,
 			client.userPath("keyboards/"+mapped.NewID+"/images"),
 			client.userPath("keyboards/"+mapped.NewID),
-			mapped); err != nil {
+			m, mapped); err != nil {
 			return fmt.Errorf("keyboard %s images: %w", mapped.NewID, err)
-		}
-		if err := m.save(); err != nil {
-			return err
 		}
 	}
 	return nil
@@ -232,8 +227,6 @@ func restoreKeyboardParts(ctx context.Context, client *apiClient, m *idMap, mapp
 	}
 	return nil
 }
-
-// ---- switches ----
 
 func restoreSwitches(ctx context.Context, client *apiClient, dumpDir string, m *idMap) error {
 	oldIDs, err := itemDirs(dumpDir, "switches")
@@ -294,8 +287,6 @@ func restoreSwitches(ctx context.Context, client *apiClient, dumpDir string, m *
 	return nil
 }
 
-// ---- EC parts ----
-
 func restoreECParts(ctx context.Context, client *apiClient, dumpDir string, m *idMap) error {
 	oldIDs, err := itemDirs(dumpDir, "ec-parts")
 	if err != nil {
@@ -352,8 +343,6 @@ func restoreECParts(ctx context.Context, client *apiClient, dumpDir string, m *i
 	}
 	return nil
 }
-
-// ---- keycap sets ----
 
 func restoreKeycapSets(ctx context.Context, client *apiClient, dumpDir string, m *idMap) error {
 	oldIDs, err := itemDirs(dumpDir, "keycap-sets")
@@ -465,8 +454,6 @@ func restoreKeycapSets(ctx context.Context, client *apiClient, dumpDir string, m
 	return nil
 }
 
-// ---- builds ----
-
 // restoreDeskmats runs after restoreKeycapSets, so a deskmat's keycap set
 // can be pointed at its restored id.
 func restoreDeskmats(ctx context.Context, client *apiClient, dumpDir string, m *idMap) error {
@@ -508,11 +495,8 @@ func restoreDeskmats(ctx context.Context, client *apiClient, dumpDir string, m *
 		if err := restoreArrayImages(ctx, client, itemDir,
 			client.userPath("deskmats/"+mapped.NewID+"/images"),
 			client.userPath("deskmats/"+mapped.NewID),
-			mapped); err != nil {
+			m, mapped); err != nil {
 			return fmt.Errorf("deskmat %s images: %w", mapped.NewID, err)
-		}
-		if err := m.save(); err != nil {
-			return err
 		}
 	}
 	return nil
@@ -634,39 +618,37 @@ func restoreBuilds(ctx context.Context, client *apiClient, dumpDir string, m *id
 		fmt.Printf("builds (%d)...\n", total)
 	}
 	for i, oldID := range oldIDs {
-		if _, done := m.Builds[oldID]; done {
-			skipResume("builds", i+1, total, oldID)
-			continue
-		}
 		itemDir := filepath.Join(dumpDir, "builds", oldID)
 
-		var full api.Build
-		if err := readUpgradedJSON(filepath.Join(itemDir, "item.json"), upgradeBuildJSON, &full); err != nil {
-			return err
+		mapped := m.Builds[oldID]
+		if mapped == nil {
+			var full api.Build
+			if err := readUpgradedJSON(filepath.Join(itemDir, "item.json"), upgradeBuildJSON, &full); err != nil {
+				return err
+			}
+			input, err := buildInputFromResolved(full, m)
+			if err != nil {
+				return fmt.Errorf("build %s: %w", oldID, err)
+			}
+			var created api.Build
+			if err := client.doJSON(ctx, http.MethodPost, client.userPath("builds"), input, &created); err != nil {
+				return fmt.Errorf("creating build (was %s): %w", oldID, err)
+			}
+			mapped = &mappedEntity{NewID: created.Id, Images: map[string]string{}}
+			m.Builds[oldID] = mapped
+			if err := m.save(); err != nil {
+				return err
+			}
+			progress("builds", i+1, total, oldID, created.Id)
+		} else {
+			skipResume("builds", i+1, total, oldID)
 		}
-		input, err := buildInputFromResolved(full, m)
-		if err != nil {
-			return fmt.Errorf("build %s: %w", oldID, err)
-		}
-		var created api.Build
-		if err := client.doJSON(ctx, http.MethodPost, client.userPath("builds"), input, &created); err != nil {
-			return fmt.Errorf("creating build (was %s): %w", oldID, err)
-		}
-		mapped := &mappedEntity{NewID: created.Id, Images: map[string]string{}}
-		m.Builds[oldID] = mapped
-		if err := m.save(); err != nil {
-			return err
-		}
-		progress("builds", i+1, total, oldID, created.Id)
 
 		if err := restoreArrayImages(ctx, client, itemDir,
-			client.userPath("builds/"+created.Id+"/images"),
-			client.userPath("builds/"+created.Id),
-			mapped); err != nil {
-			return fmt.Errorf("build %s images: %w", created.Id, err)
-		}
-		if err := m.save(); err != nil {
-			return err
+			client.userPath("builds/"+mapped.NewID+"/images"),
+			client.userPath("builds/"+mapped.NewID),
+			m, mapped); err != nil {
+			return fmt.Errorf("build %s images: %w", mapped.NewID, err)
 		}
 	}
 	return nil
@@ -826,13 +808,11 @@ func buildInputFromResolved(full api.Build, m *idMap) (api.BuildInput, error) {
 	return input, nil
 }
 
-// ---- shared image restore ----
-
 // restoreArrayImages walks itemDir/images/images.manifest.json, re-uploading
 // each image via the two-step POST-then-PUT, then re-fetching the parent to
 // verify the stored bytes hash-match the dump. mapped.Images gains
-// old_image_id -> new_image_id for each.
-func restoreArrayImages(ctx context.Context, client *apiClient, itemDir, imagesPath, parentPath string, mapped *mappedEntity) error {
+// old_image_id -> new_image_id for each, and m is saved after every upload.
+func restoreArrayImages(ctx context.Context, client *apiClient, itemDir, imagesPath, parentPath string, m *idMap, mapped *mappedEntity) error {
 	manifestPath := filepath.Join(itemDir, "images", "images.manifest.json")
 	if _, err := os.Stat(manifestPath); os.IsNotExist(err) {
 		return nil
@@ -842,6 +822,9 @@ func restoreArrayImages(ctx context.Context, client *apiClient, itemDir, imagesP
 		return err
 	}
 
+	if mapped.Images == nil {
+		mapped.Images = map[string]string{}
+	}
 	for j, entry := range manifest {
 		if _, done := mapped.Images[entry.ImageID]; done {
 			continue
@@ -860,6 +843,9 @@ func restoreArrayImages(ctx context.Context, client *apiClient, itemDir, imagesP
 			return err
 		}
 		mapped.Images[entry.ImageID] = upload.ImageId
+		if err := m.save(); err != nil {
+			return err
+		}
 
 		if err := verifyParentImageHash(ctx, client, parentPath, upload.ImageId, entry.SHA256); err != nil {
 			return err

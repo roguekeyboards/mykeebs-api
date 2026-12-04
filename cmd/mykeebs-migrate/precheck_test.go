@@ -26,8 +26,6 @@ func (s *PrecheckSuite) SetupTest() {
 	s.dumpDir = s.T().TempDir()
 }
 
-// writeImage creates dir/name with size bytes (sparse, so large sizes are
-// cheap) and returns its manifest entry.
 func (s *PrecheckSuite) writeImage(dir, name string, size int64) imageManifestEntry {
 	s.Require().NoError(os.MkdirAll(dir, 0o750))
 	f, err := os.Create(filepath.Join(dir, name)) //nolint:gosec // test temp dir.
@@ -43,7 +41,6 @@ func (s *PrecheckSuite) writeJSON(path string, v any) {
 	s.Require().NoError(os.WriteFile(path, data, 0o600))
 }
 
-// arrayItem writes sub/id/images with one image per size.
 func (s *PrecheckSuite) arrayItem(sub, id string, sizes ...int64) {
 	imagesDir := filepath.Join(s.dumpDir, sub, id, "images")
 	manifest := make([]imageManifestEntry, len(sizes))
@@ -53,12 +50,10 @@ func (s *PrecheckSuite) arrayItem(sub, id string, sizes ...int64) {
 	s.writeJSON(filepath.Join(imagesDir, "images.manifest.json"), manifest)
 }
 
-// singleSlot writes dir/image.webp of size plus its manifest.
 func (s *PrecheckSuite) singleSlot(dir string, size int64) {
 	s.writeJSON(filepath.Join(dir, "image.manifest.json"), s.writeImage(dir, "image.webp", size))
 }
 
-// sizes returns n copies of size.
 func sizes(n int, size int64) []int64 {
 	out := make([]int64, n)
 	for i := range out {

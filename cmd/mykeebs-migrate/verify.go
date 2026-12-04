@@ -95,9 +95,8 @@ func (c *VerifyCmd) Run(ctx context.Context) error {
 	return nil
 }
 
-// jsonScalars strips server-owned / derived keys and reduces the rest to a
-// comparable map, so verify compares what a user actually supplied. Nested
-// objects are kept; arrays of images and resolved refs are dropped.
+// jsonScalars parses raw and drops id, user_id, every currency key and
+// dropKeys, leaving what a user supplied.
 func jsonScalars(raw []byte, dropKeys ...string) (map[string]any, error) {
 	var v map[string]any
 	if err := json.Unmarshal(raw, &v); err != nil {
@@ -141,6 +140,54 @@ func compareScalars(dumpRaw, liveRaw []byte, dropKeys ...string) (bool, string) 
 	return false, "scalar fields differ from the dump"
 }
 
+// compareKeycapSets compares a keycap set's supplied fields, its kits in order
+// and its primary kit, through mapped's old-to-new kit ids. Kit images are
+// left to verifyKitImages.
+func compareKeycapSets(dumpRaw, liveRaw []byte, mapped *mappedKeycaps) (bool, string) {
+	var dump, live map[string]any
+	if err := json.Unmarshal(dumpRaw, &dump); err != nil {
+		return false, "parsing dump: " + err.Error()
+	}
+	if err := json.Unmarshal(liveRaw, &live); err != nil {
+		return false, "parsing live keycap set: " + err.Error()
+	}
+	kits, _ := dump["kits"].([]any)
+	for _, k := range kits {
+		kit, ok := k.(map[string]any)
+		if !ok {
+			continue
+		}
+		oldID, _ := kit["kit_id"].(string)
+		newID, ok := mapped.Kits[oldID]
+		if !ok {
+			return false, "id map has no restored kit id for " + oldID
+		}
+		kit["kit_id"] = newID
+	}
+	if oldID, ok := dump["primary_kit_id"].(string); ok {
+		if newID, ok := mapped.Kits[oldID]; ok {
+			dump["primary_kit_id"] = newID
+		}
+	}
+	for _, v := range []map[string]any{dump, live} {
+		kits, _ := v["kits"].([]any)
+		for _, k := range kits {
+			if kit, ok := k.(map[string]any); ok {
+				delete(kit, "image")
+			}
+		}
+	}
+	dumpRaw, err := json.Marshal(dump)
+	if err != nil {
+		return false, err.Error()
+	}
+	liveRaw, err = json.Marshal(live)
+	if err != nil {
+		return false, err.Error()
+	}
+	return compareScalars(dumpRaw, liveRaw, "order_status", "total_cost")
+}
+
 // compareKeyboards compares a keyboard's supplied fields after upgrading a
 // legacy dump. Part ids are server-generated and total_cost is derived, so
 // neither is compared; parts are compared in order.
@@ -172,8 +219,6 @@ func compareKeyboards(dumpRaw, liveRaw []byte) (bool, string) {
 	}
 	return compareScalars(dumpRaw, liveRaw, "images", "total_cost")
 }
-
-// ---- per-entity verify ----
 
 func verifyKeyboards(ctx context.Context, client *apiClient, dumpDir string, m *idMap) []verifyResult {
 	var out []verifyResult
@@ -260,9 +305,7 @@ func verifyKeycapSets(ctx context.Context, client *apiClient, dumpDir string, m 
 			out = append(out, r)
 			continue
 		}
-		// kits[], primary_kit_id, order_status, and total_cost are all
-		// server-managed/derived relative to KeycapSetInput.
-		if ok, detail := compareScalars(dumpBody, liveBody, "kits", "primary_kit_id", "order_status", "total_cost"); !ok {
+		if ok, detail := compareKeycapSets(dumpBody, liveBody, mapped); !ok {
 			r.status, r.detail = statusFieldMismatch, detail
 			out = append(out, r)
 			continue
@@ -584,8 +627,6 @@ func flattenKits(p *[]api.BuildKeycapSetRef) []api.BuildKeycapKitEntry {
 	return out
 }
 
-// ---- image verification ----
-
 // verifyArrayImages checks that the live entity has one image per dump
 // manifest entry, matched by the id map, each hash-matching the dump.
 func verifyArrayImages(ctx context.Context, itemDir string, liveBody []byte, mapped *mappedEntity) (verifyStatus, string) {
@@ -625,39 +666,35 @@ func verifyArrayImages(ctx context.Context, itemDir string, liveBody []byte, map
 	return statusOK, ""
 }
 
-// verifyKitImages checks each dumped kit image against the live set.
+// verifyKitImages checks each live kit's image against its dumped kit's,
+// both ways. Run it after compareKeycapSets has matched the kits.
 func verifyKitImages(ctx context.Context, setDir string, liveBody []byte, mapped *mappedKeycaps) (verifyStatus, string) {
-	kitsDir := filepath.Join(setDir, "kits")
-	entries, err := os.ReadDir(kitsDir)
-	if os.IsNotExist(err) {
-		return statusOK, ""
+	var live struct {
+		Kits []struct {
+			KitID string `json:"kit_id"`
+			Image *struct {
+				URL string `json:"url"`
+			} `json:"image"`
+		} `json:"kits"`
 	}
-	if err != nil {
-		return statusImageHashMismatch, err.Error()
+	if err := json.Unmarshal(liveBody, &live); err != nil {
+		return statusImageHashMismatch, "reading kits: " + err.Error()
 	}
-	for _, e := range entries {
-		if !e.IsDir() {
-			continue
-		}
-		oldKitID := e.Name()
-		manifestPath := filepath.Join(kitsDir, oldKitID, "image.manifest.json")
-		if _, err := os.Stat(manifestPath); os.IsNotExist(err) {
-			continue
-		}
-		var entry imageManifestEntry
-		if err := readJSONFile(manifestPath, &entry); err != nil {
-			return statusImageHashMismatch, err.Error()
-		}
-		newKitID, ok := mapped.Kits[oldKitID]
+	oldKitIDs := make(map[string]string, len(mapped.Kits))
+	for oldID, newID := range mapped.Kits {
+		oldKitIDs[newID] = oldID
+	}
+	for _, kit := range live.Kits {
+		oldID, ok := oldKitIDs[kit.KitID]
 		if !ok {
-			return statusImageHashMismatch, "id map has no restored kit id for " + oldKitID
+			return statusImageHashMismatch, "id map has no dumped kit for live kit " + kit.KitID
 		}
-		url, err := kitImageURL(liveBody, newKitID)
-		if err != nil {
-			return statusImageHashMismatch, err.Error()
+		var url string
+		if kit.Image != nil {
+			url = kit.Image.URL
 		}
-		if st, detail := checkURLHash(ctx, url, entry.SHA256); st != statusOK {
-			return st, detail
+		if st, detail := verifySingleImage(ctx, filepath.Join(setDir, "kits", oldID), "image", url); st != statusOK {
+			return st, "kit " + kit.KitID + ": " + detail
 		}
 	}
 	return statusOK, ""

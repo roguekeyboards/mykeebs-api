@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -148,4 +149,55 @@ func (s *VerifySuite) TestCompareBuildRefs_ArtisanMissingLive_Mismatch() {
 	live := api.Build{BuildType: "MX", Keyboard: api.BuildKeyboardRef{Id: "kb-new"}}
 
 	s.Contains(compareBuildRefs(dump, live, s.ecBuildMap()), "artisan count")
+}
+
+func (s *VerifySuite) keycapMap() *mappedKeycaps {
+	return &mappedKeycaps{NewID: "set-new", Kits: map[string]string{"k1": "n1", "k2": "n2"}}
+}
+
+func (s *VerifySuite) TestCompareKeycapSets_KitsRemapped_Matches() {
+	dump := `{"id":"set-old","name":"X","primary_kit_id":"k2","order_status":"Delivered",` +
+		`"kits":[{"kit_id":"k1","name":"Base","image":{"url":"a"}},{"kit_id":"k2","name":"Novelties","purchase":{"price":10}}]}`
+	live := `{"id":"set-new","name":"X","primary_kit_id":"n2","total_cost":10,"currency":"USD",` +
+		`"kits":[{"kit_id":"n1","name":"Base","image":{"url":"b"}},{"kit_id":"n2","name":"Novelties","purchase":{"price":10,"currency":"USD"}}]}`
+
+	ok, detail := compareKeycapSets([]byte(dump), []byte(live), s.keycapMap())
+
+	s.True(ok, detail)
+}
+
+func (s *VerifySuite) TestCompareKeycapSets_KitPurchaseDiffers_Mismatch() {
+	dump := `{"name":"X","kits":[{"kit_id":"k1","name":"Base","purchase":{"price":10}}]}`
+	live := `{"name":"X","kits":[{"kit_id":"n1","name":"Base"}]}`
+
+	ok, _ := compareKeycapSets([]byte(dump), []byte(live), s.keycapMap())
+
+	s.False(ok)
+}
+
+func (s *VerifySuite) TestCompareKeycapSets_PrimaryKitDiffers_Mismatch() {
+	dump := `{"name":"X","primary_kit_id":"k1","kits":[{"kit_id":"k1","name":"Base"},{"kit_id":"k2","name":"Novelties"}]}`
+	live := `{"name":"X","primary_kit_id":"n2","kits":[{"kit_id":"n1","name":"Base"},{"kit_id":"n2","name":"Novelties"}]}`
+
+	ok, _ := compareKeycapSets([]byte(dump), []byte(live), s.keycapMap())
+
+	s.False(ok)
+}
+
+func (s *VerifySuite) TestCompareKeycapSets_UnmappedKit_Mismatch() {
+	dump := `{"name":"X","kits":[{"kit_id":"k9","name":"Base"}]}`
+	live := `{"name":"X","kits":[{"kit_id":"n9","name":"Base"}]}`
+
+	ok, detail := compareKeycapSets([]byte(dump), []byte(live), s.keycapMap())
+
+	s.False(ok)
+	s.Contains(detail, "k9")
+}
+
+func (s *VerifySuite) TestVerifyKitImages_LiveKitImageMissingFromDump_Mismatch() {
+	live := `{"kits":[{"kit_id":"n1","name":"Base","image":{"url":"http://127.0.0.1/unused"}}]}`
+
+	st, detail := verifyKitImages(context.Background(), s.T().TempDir(), []byte(live), s.keycapMap())
+
+	s.Equal(statusImageCountMismatch, st, detail)
 }

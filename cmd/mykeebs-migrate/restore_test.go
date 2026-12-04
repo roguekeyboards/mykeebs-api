@@ -4,10 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -352,8 +355,6 @@ func (s *RestoreSuite) TestRestoreKeyboards_ResumeSkipsPartsAlreadyMapped() {
 	s.Equal(map[string]string{"plate-a": "new-a", "plate-b": "new-b"}, m.Keyboards["kb-old"].Plates)
 }
 
-// writeKitDump writes a one-set, one-kit dump whose kit has an image, and
-// returns the dump dir and the image bytes.
 func (s *RestoreSuite) writeKitDump() (string, []byte) {
 	dumpDir := s.T().TempDir()
 	setDir := filepath.Join(dumpDir, "keycap-sets", "set-old")
@@ -372,8 +373,6 @@ func (s *RestoreSuite) writeKitDump() (string, []byte) {
 	return dumpDir, img
 }
 
-// kitServer serves the restored set, with its kit's image present once
-// uploaded (or from the start when hasImage), and records each request.
 func (s *RestoreSuite) kitServer(img []byte, hasImage bool, calls *[]string) *httptest.Server {
 	var srv *httptest.Server
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -452,4 +451,99 @@ func (s *RestoreSuite) TestBuildInputFromResolved_UnmappedArtisanIsError() {
 	_, err := buildInputFromResolved(full, s.fullMap())
 
 	s.Require().ErrorContains(err, "art-unknown")
+}
+
+func (s *RestoreSuite) writeBuildDump(images map[string][]byte, order []string) string {
+	dumpDir := s.T().TempDir()
+	itemDir := filepath.Join(dumpDir, "builds", "b-old")
+	s.Require().NoError(os.MkdirAll(filepath.Join(itemDir, "images"), 0o750))
+	s.Require().NoError(os.WriteFile(filepath.Join(itemDir, "item.json"), []byte(
+		`{"id":"b-old","keyboard":{"id":"kb-old"},"visibility":"private"}`,
+	), 0o600))
+	manifest := make([]imageManifestEntry, 0, len(order))
+	for _, id := range order {
+		name := id + ".webp"
+		s.Require().NoError(os.WriteFile(filepath.Join(itemDir, "images", name), images[id], 0o600))
+		manifest = append(manifest, imageManifestEntry{
+			ImageID: id, Filename: name, ContentType: "image/webp", Bytes: len(images[id]), SHA256: sha256Hex(images[id]),
+		})
+	}
+	data, err := json.Marshal(manifest)
+	s.Require().NoError(err)
+	s.Require().NoError(os.WriteFile(filepath.Join(itemDir, "images", "images.manifest.json"), data, 0o600))
+	return dumpDir
+}
+
+func (s *RestoreSuite) buildImageServer(failPut int, calls *[]string) *httptest.Server {
+	var srv *httptest.Server
+	stored := map[string][]byte{}
+	var order []string
+	puts := 0
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		*calls = append(*calls, r.Method+" "+r.URL.Path)
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/v1/users/u-1/builds":
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte(`{"id":"b-new"}`))
+		case r.Method == http.MethodPost && r.URL.Path == "/v1/users/u-1/builds/b-new/images":
+			id := fmt.Sprintf("img-new-%d", len(*calls))
+			w.WriteHeader(http.StatusCreated)
+			_, _ = fmt.Fprintf(w, `{"image_id":%q,"upload_url":%q}`, id, srv.URL+"/blob/"+id)
+		case r.Method == http.MethodPut:
+			puts++
+			if puts == failPut {
+				w.WriteHeader(http.StatusTooManyRequests)
+				return
+			}
+			id := strings.TrimPrefix(r.URL.Path, "/blob/")
+			body, _ := io.ReadAll(r.Body)
+			stored[id] = body
+			order = append(order, id)
+		case r.Method == http.MethodGet && r.URL.Path == "/v1/users/u-1/builds/b-new":
+			refs := make([]string, 0, len(order))
+			for _, id := range order {
+				refs = append(refs, fmt.Sprintf(`{"image_id":%q,"url":%q}`, id, srv.URL+"/blob/"+id))
+			}
+			_, _ = fmt.Fprintf(w, `{"id":"b-new","images":[%s]}`, strings.Join(refs, ","))
+		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/blob/"):
+			_, _ = w.Write(stored[strings.TrimPrefix(r.URL.Path, "/blob/")])
+		}
+	}))
+	return srv
+}
+
+func (s *RestoreSuite) TestRestoreBuilds_ImageFailureResumesWithoutReuploading() {
+	images := map[string][]byte{"img-a": []byte("image a"), "img-b": []byte("image b")}
+	dumpDir := s.writeBuildDump(images, []string{"img-a", "img-b"})
+	mapDir := s.T().TempDir()
+
+	var calls []string
+	failing := s.buildImageServer(2, &calls)
+	defer failing.Close()
+	m := newIDMap(mapDir, "u-1")
+	m.Keyboards["kb-old"] = &mappedEntity{NewID: "kb-new"}
+
+	err := restoreBuilds(context.Background(), &apiClient{baseURL: failing.URL, subject: "u-1", http: failing.Client()}, dumpDir, m)
+
+	s.Require().ErrorContains(err, "HTTP 429")
+	saved, err := loadOrNewIDMap(mapDir, "u-1")
+	s.Require().NoError(err)
+	s.Require().Contains(saved.Builds, "b-old")
+	s.Equal("b-new", saved.Builds["b-old"].NewID)
+	s.Equal([]string{"img-a"}, slices.Collect(maps.Keys(saved.Builds["b-old"].Images)))
+
+	calls = nil
+	working := s.buildImageServer(0, &calls)
+	defer working.Close()
+
+	err = restoreBuilds(context.Background(), &apiClient{baseURL: working.URL, subject: "u-1", http: working.Client()}, dumpDir, saved)
+
+	s.Require().NoError(err)
+	s.Equal([]string{
+		"POST /v1/users/u-1/builds/b-new/images",
+		"PUT /blob/img-new-1",
+		"GET /v1/users/u-1/builds/b-new",
+		"GET /blob/img-new-1",
+	}, calls)
+	s.Equal(map[string]string{"img-a": saved.Builds["b-old"].Images["img-a"], "img-b": "img-new-1"}, saved.Builds["b-old"].Images)
 }

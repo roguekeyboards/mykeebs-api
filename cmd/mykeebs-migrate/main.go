@@ -8,9 +8,7 @@ import (
 	"github.com/alecthomas/kong"
 )
 
-// Version is set at build time via -ldflags "-X main.Version=...". It is
-// recorded in a dump's manifest.json so a restore run can tell which build
-// produced the dump.
+// Version is set at build time via -ldflags "-X main.Version=..." and recorded in a dump's manifest.json.
 var Version = "dev"
 
 func main() {

@@ -40,8 +40,6 @@ func (s *ClientSuite) TestUserPath() {
 }
 
 func (s *ClientSuite) TestListAll_FollowsCursorAndStopsOnNull() {
-	// Three pages: cursor "" -> items 1,2 next "p2"; "p2" -> 3,4 next "p3";
-	// "p3" -> 5 next null.
 	p2, p3 := "p2", "p3"
 	pages := map[string]listPage{
 		"": {

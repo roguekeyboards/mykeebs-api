@@ -28,8 +28,6 @@ func TestImpersonateSuite(t *testing.T) {
 	suite.Run(t, new(ImpersonateSuite))
 }
 
-// SetupTest starts waitForSession on a free port; its outcome arrives on
-// s.got.
 func (s *ImpersonateSuite) SetupTest() {
 	lc := net.ListenConfig{}
 	ln, err := lc.Listen(context.Background(), "tcp", "127.0.0.1:0")
@@ -45,7 +43,6 @@ func (s *ImpersonateSuite) SetupTest() {
 	}()
 }
 
-// page fetches the impersonation page.
 func (s *ImpersonateSuite) page() string {
 	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, s.base+impersonationPath+"?token=t", nil)
 	s.Require().NoError(err)
@@ -57,7 +54,6 @@ func (s *ImpersonateSuite) page() string {
 	return string(body)
 }
 
-// nonce reads the nonce the page was rendered with.
 func (s *ImpersonateSuite) nonce() string {
 	m := regexp.MustCompile(`nonce: "([^"]+)"`).FindStringSubmatch(s.page())
 	s.Require().Len(m, 2)
