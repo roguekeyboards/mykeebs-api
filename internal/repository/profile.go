@@ -8,7 +8,8 @@ import (
 )
 
 // ProfileLink is one entry in a profile's links list. Both fields are
-// required and non-blank; validation lives in internal/profilevalidate.
+// required and non-blank; validation lives in
+// [github.com/roguekeyboards/mykeebs-api/internal/profilevalidate].
 type ProfileLink struct {
 	Name string `dynamodbav:"name" json:"name"`
 	URL  string `dynamodbav:"url"  json:"url"`
@@ -90,9 +91,7 @@ type Profile struct {
 	DiscordPK      *string `dynamodbav:"discord_pk,omitempty" json:"-"`
 }
 
-// PreferencesReader is the narrow slice of ProfileRepository that
-// price-gating code outside the profile handlers depends on.
-// ProfileRepository satisfies it structurally.
+// PreferencesReader reads an owner's profile preferences.
 type PreferencesReader interface {
 	GetPreferences(ctx context.Context, ownerID string) (ProfilePreferences, error)
 }
@@ -122,9 +121,9 @@ type ProfileRepository interface {
 	Create(ctx context.Context, p Profile) (*Profile, error)
 
 	// Update replaces the body-settable fields of the caller's profile
-	// (username, discoverable, discord_username, bio, links); AvatarPath
-	// carries forward from the stored item. An omitted body field is
-	// cleared. Returns ErrNotFound if the caller has no profile, or
+	// (username, discoverable, discord_username, bio, links, preferences);
+	// AvatarPath carries forward from the stored item. An omitted body field
+	// is cleared. Returns ErrNotFound if the caller has no profile, or
 	// ErrUsernameTaken if a changed username is claimed by a different user.
 	Update(ctx context.Context, p Profile) (*Profile, error)
 
@@ -135,8 +134,8 @@ type ProfileRepository interface {
 	Delete(ctx context.Context) error
 
 	// ListPublic returns a cursor-paginated page of discoverable profiles.
-	// At most one of usernamePrefix / discordPrefix may be set (the caller
-	// enforces this), each a begins_with filter on its directory index.
+	// usernamePrefix and discordPrefix are begins_with filters on their
+	// directory indexes; discordPrefix takes precedence if both are set.
 	ListPublic(ctx context.Context, usernamePrefix, discordPrefix string, limit int, cursor string) ([]Profile, string, error)
 
 	// SetAvatarPath sets the caller's profile's AvatarPath to key, with

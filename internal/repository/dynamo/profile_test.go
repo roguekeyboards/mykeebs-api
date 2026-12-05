@@ -43,7 +43,8 @@ func (s *ProfileRepositorySuite) TestGet_Succeeds() {
 	s.mockClient.EXPECT().
 		GetItem(mock.Anything, mock.MatchedBy(func(in *dynamodb.GetItemInput) bool {
 			userID, ok := in.Key["user_id"].(*types.AttributeValueMemberS)
-			return *in.TableName == "profile-table" && ok && userID.Value == "user-alice" && len(in.Key) == 1
+			return *in.TableName == "profile-table" && ok && userID.Value == "user-alice" && len(in.Key) == 1 &&
+				!aws.ToBool(in.ConsistentRead)
 		})).
 		Return(&dynamodb.GetItemOutput{
 			Item: map[string]types.AttributeValue{
@@ -165,8 +166,6 @@ func (s *ProfileRepositorySuite) TestGetPreferences_GetItemError_Propagates() {
 	s.NotErrorIs(err, repository.ErrNotFound)
 }
 
-// unmarshalProfileItem decodes the profile Put's item (TransactItems[0])
-// back into a repository.Profile for assertions on the derived attributes.
 func (s *ProfileRepositorySuite) unmarshalProfileItem(in *dynamodb.TransactWriteItemsInput) repository.Profile {
 	s.T().Helper()
 	var p repository.Profile
@@ -335,9 +334,6 @@ func (s *ProfileRepositorySuite) TestCreate_TransactWriteItemsError_Propagates()
 	s.Require().NotErrorIs(err, repository.ErrUsernameTaken)
 }
 
-// storedProfile is a GetItemOutput for the caller's existing profile;
-// Update reads it once to learn the current username and branch. extra
-// overlays or adds attributes.
 func storedProfile(extra map[string]types.AttributeValue) *dynamodb.GetItemOutput {
 	item := map[string]types.AttributeValue{
 		"user_id":      &types.AttributeValueMemberS{Value: "user-alice"},
@@ -352,7 +348,6 @@ func (s *ProfileRepositorySuite) updateCtx() context.Context {
 	return apictx.WithUserID(s.T().Context(), "user-alice")
 }
 
-// updatedProfileAttrs is a stand-in for an UpdateItem ALL_NEW response.
 func updatedProfileAttrs(extra map[string]types.AttributeValue) map[string]types.AttributeValue {
 	item := map[string]types.AttributeValue{
 		"user_id":      &types.AttributeValueMemberS{Value: "user-alice"},
@@ -370,7 +365,7 @@ func (s *ProfileRepositorySuite) TestUpdate_NoUserID_ReturnsErrNoUserID() {
 }
 
 func (s *ProfileRepositorySuite) TestUpdate_SameUsername_OneUpdateItem_NoTransaction() {
-	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).
+	s.mockClient.EXPECT().GetItem(mock.Anything, consistentRead()).
 		Return(storedProfile(nil), nil)
 
 	var captured *dynamodb.UpdateItemInput
@@ -382,8 +377,6 @@ func (s *ProfileRepositorySuite) TestUpdate_SameUsername_OneUpdateItem_NoTransac
 		Return(&dynamodb.UpdateItemOutput{Attributes: updatedProfileAttrs(map[string]types.AttributeValue{
 			"bio": &types.AttributeValueMemberS{Value: "updated"},
 		})}, nil)
-	// No EXPECT() on TransactWriteItems - a same-username Update is a single
-	// in-place write.
 
 	newBio := "updated"
 	got, err := s.repo.Update(s.updateCtx(), repository.Profile{
@@ -399,7 +392,7 @@ func (s *ProfileRepositorySuite) TestUpdate_SameUsername_OneUpdateItem_NoTransac
 }
 
 func (s *ProfileRepositorySuite) TestUpdate_SetsPreferences() {
-	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).
+	s.mockClient.EXPECT().GetItem(mock.Anything, consistentRead()).
 		Return(storedProfile(nil), nil)
 
 	var captured *dynamodb.UpdateItemInput
@@ -426,7 +419,7 @@ func (s *ProfileRepositorySuite) TestUpdate_SetsPreferences() {
 }
 
 func (s *ProfileRepositorySuite) TestUpdate_OmittingBioAndLinks_RemovesThem() {
-	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).
+	s.mockClient.EXPECT().GetItem(mock.Anything, consistentRead()).
 		Return(storedProfile(map[string]types.AttributeValue{
 			"bio": &types.AttributeValueMemberS{Value: "old bio"},
 		}), nil)
@@ -442,13 +435,10 @@ func (s *ProfileRepositorySuite) TestUpdate_OmittingBioAndLinks_RemovesThem() {
 	_, err := s.repo.Update(s.updateCtx(), repository.Profile{Username: "alice", Discoverable: true})
 	s.Require().NoError(err)
 
-	// bio and links are absent from the body -> REMOVE clauses.
 	s.True(removesAttr(captured, "bio"), "bio should be REMOVEd")
 	s.True(removesAttr(captured, "links"), "links should be REMOVEd")
 }
 
-// removesAttr reports whether in's UpdateExpression REMOVEs the given
-// attribute name (resolving the #placeholder via ExpressionAttributeNames).
 func removesAttr(in *dynamodb.UpdateItemInput, attr string) bool {
 	expr := *in.UpdateExpression
 	remove := ""
@@ -466,7 +456,6 @@ func removesAttr(in *dynamodb.UpdateItemInput, attr string) bool {
 	return false
 }
 
-// setsAttr is removesAttr's counterpart for the SET section.
 func setsAttr(in *dynamodb.UpdateItemInput, attr string) bool {
 	expr := *in.UpdateExpression
 	set := ""
@@ -485,7 +474,7 @@ func setsAttr(in *dynamodb.UpdateItemInput, attr string) bool {
 }
 
 func (s *ProfileRepositorySuite) TestUpdate_DoesNotNameAvatarPath_SoItCarriesForward() {
-	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).
+	s.mockClient.EXPECT().GetItem(mock.Anything, consistentRead()).
 		Return(storedProfile(nil), nil)
 
 	var captured *dynamodb.UpdateItemInput
@@ -503,13 +492,12 @@ func (s *ProfileRepositorySuite) TestUpdate_DoesNotNameAvatarPath_SoItCarriesFor
 
 	s.False(setsAttr(captured, "avatar_path"), "avatar_path must not be SET")
 	s.False(removesAttr(captured, "avatar_path"), "avatar_path must not be REMOVEd")
-	// ALL_NEW response still carries the stored avatar_path.
 	s.Require().NotNil(got.AvatarPath)
 	s.Equal(repository.ProfileImageKey("profiles/user-alice/avatar/up1"), *got.AvatarPath)
 }
 
 func (s *ProfileRepositorySuite) TestUpdate_FlipDiscoverableFalse_RemovesAllGSIKeys() {
-	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).
+	s.mockClient.EXPECT().GetItem(mock.Anything, consistentRead()).
 		Return(storedProfile(map[string]types.AttributeValue{
 			"discoverable_pk":  &types.AttributeValueMemberS{Value: "1"},
 			"discord_pk":       &types.AttributeValueMemberS{Value: "1"},
@@ -535,9 +523,7 @@ func (s *ProfileRepositorySuite) TestUpdate_FlipDiscoverableFalse_RemovesAllGSIK
 }
 
 func (s *ProfileRepositorySuite) TestUpdate_ChangedUsername_MovesClaimAtomically() {
-	// Update's branch Get, then renameProfile's per-attempt Get, both still
-	// "alice".
-	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).
+	s.mockClient.EXPECT().GetItem(mock.Anything, consistentRead()).
 		Return(storedProfile(nil), nil).Twice()
 
 	var captured *dynamodb.TransactWriteItemsInput
@@ -547,8 +533,7 @@ func (s *ProfileRepositorySuite) TestUpdate_ChangedUsername_MovesClaimAtomically
 			return true
 		})).
 		Return(&dynamodb.TransactWriteItemsOutput{}, nil)
-	// Success re-reads the profile to return it.
-	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).
+	s.mockClient.EXPECT().GetItem(mock.Anything, consistentRead()).
 		Return(storedProfile(map[string]types.AttributeValue{
 			"username": &types.AttributeValueMemberS{Value: "alice2"},
 		}), nil).Once()
@@ -559,7 +544,6 @@ func (s *ProfileRepositorySuite) TestUpdate_ChangedUsername_MovesClaimAtomically
 
 	s.Require().Len(captured.TransactItems, 3)
 
-	// Item 0 is an Update action on the profile item, not a Put.
 	profileUpdate := captured.TransactItems[0].Update
 	s.Require().NotNil(profileUpdate)
 	s.Nil(captured.TransactItems[0].Put)
@@ -571,7 +555,6 @@ func (s *ProfileRepositorySuite) TestUpdate_ChangedUsername_MovesClaimAtomically
 	s.Require().NotNil(claimDel)
 	s.Equal("profile-username-table", *claimDel.TableName)
 	s.Equal("alice", claimDel.Key["username"].(*types.AttributeValueMemberS).Value)
-	// Conditioned on user_id = caller, so a reissued claim is left alone.
 	ownerVal := ""
 	for _, v := range claimDel.ExpressionAttributeValues {
 		if sv, ok := v.(*types.AttributeValueMemberS); ok {
@@ -588,7 +571,7 @@ func (s *ProfileRepositorySuite) TestUpdate_ChangedUsername_MovesClaimAtomically
 }
 
 func (s *ProfileRepositorySuite) TestUpdate_NoProfile_ReturnsErrNotFound() {
-	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).
+	s.mockClient.EXPECT().GetItem(mock.Anything, consistentRead()).
 		Return(&dynamodb.GetItemOutput{Item: map[string]types.AttributeValue{}}, nil)
 
 	_, err := s.repo.Update(s.updateCtx(), repository.Profile{Username: "alice"})
@@ -597,7 +580,7 @@ func (s *ProfileRepositorySuite) TestUpdate_NoProfile_ReturnsErrNotFound() {
 }
 
 func (s *ProfileRepositorySuite) TestUpdate_SameUsername_ConditionFails_ReturnsErrNotFound() {
-	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).
+	s.mockClient.EXPECT().GetItem(mock.Anything, consistentRead()).
 		Return(storedProfile(nil), nil)
 	s.mockClient.EXPECT().UpdateItem(mock.Anything, mock.Anything).
 		Return(nil, &types.ConditionalCheckFailedException{})
@@ -608,7 +591,7 @@ func (s *ProfileRepositorySuite) TestUpdate_SameUsername_ConditionFails_ReturnsE
 }
 
 func (s *ProfileRepositorySuite) TestUpdate_ChangedUsernameClaimFails_ReturnsErrUsernameTaken() {
-	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).
+	s.mockClient.EXPECT().GetItem(mock.Anything, consistentRead()).
 		Return(storedProfile(nil), nil)
 	s.mockClient.EXPECT().
 		TransactWriteItems(mock.Anything, mock.Anything).
@@ -626,7 +609,7 @@ func (s *ProfileRepositorySuite) TestUpdate_ChangedUsernameClaimFails_ReturnsErr
 }
 
 func (s *ProfileRepositorySuite) TestUpdate_ChangedUsernameProfileGone_ReturnsErrNotFound() {
-	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).
+	s.mockClient.EXPECT().GetItem(mock.Anything, consistentRead()).
 		Return(storedProfile(nil), nil)
 	s.mockClient.EXPECT().
 		TransactWriteItems(mock.Anything, mock.Anything).
@@ -644,9 +627,7 @@ func (s *ProfileRepositorySuite) TestUpdate_ChangedUsernameProfileGone_ReturnsEr
 }
 
 func (s *ProfileRepositorySuite) TestUpdate_RenameTransactionConflict_RetriesThenSucceeds() {
-	// Every pre-success Get still reads "alice"; only the final read (after
-	// the transaction commits) shows "alice2".
-	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).
+	s.mockClient.EXPECT().GetItem(mock.Anything, consistentRead()).
 		Return(storedProfile(nil), nil).Times(3)
 	s.mockClient.EXPECT().
 		TransactWriteItems(mock.Anything, mock.Anything).
@@ -656,7 +637,7 @@ func (s *ProfileRepositorySuite) TestUpdate_RenameTransactionConflict_RetriesThe
 	s.mockClient.EXPECT().
 		TransactWriteItems(mock.Anything, mock.Anything).
 		Return(&dynamodb.TransactWriteItemsOutput{}, nil).Once()
-	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).
+	s.mockClient.EXPECT().GetItem(mock.Anything, consistentRead()).
 		Return(storedProfile(map[string]types.AttributeValue{
 			"username": &types.AttributeValueMemberS{Value: "alice2"},
 		}), nil).Once()
@@ -668,10 +649,7 @@ func (s *ProfileRepositorySuite) TestUpdate_RenameTransactionConflict_RetriesThe
 }
 
 func (s *ProfileRepositorySuite) TestUpdate_RenameClaimDeleteRaced_RetriesFromFreshRead() {
-	// The caller's own "alice" claim moved out from under the claim-delete
-	// (reason 1) - a concurrent rename of the same profile. Retry from a
-	// fresh read that now shows the new current username.
-	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).
+	s.mockClient.EXPECT().GetItem(mock.Anything, consistentRead()).
 		Return(storedProfile(nil), nil).Twice()
 	s.mockClient.EXPECT().
 		TransactWriteItems(mock.Anything, mock.Anything).
@@ -682,9 +660,7 @@ func (s *ProfileRepositorySuite) TestUpdate_RenameClaimDeleteRaced_RetriesFromFr
 				{Code: aws.String("None")},
 			},
 		}).Once()
-	// Retry: the profile now reads as "bob"; the transaction targets that
-	// claim and commits.
-	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).
+	s.mockClient.EXPECT().GetItem(mock.Anything, consistentRead()).
 		Return(storedProfile(map[string]types.AttributeValue{
 			"username": &types.AttributeValueMemberS{Value: "bob"},
 		}), nil).Once()
@@ -695,7 +671,7 @@ func (s *ProfileRepositorySuite) TestUpdate_RenameClaimDeleteRaced_RetriesFromFr
 			return true
 		})).
 		Return(&dynamodb.TransactWriteItemsOutput{}, nil).Once()
-	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).
+	s.mockClient.EXPECT().GetItem(mock.Anything, consistentRead()).
 		Return(storedProfile(map[string]types.AttributeValue{
 			"username": &types.AttributeValueMemberS{Value: "carol"},
 		}), nil).Once()
@@ -704,12 +680,11 @@ func (s *ProfileRepositorySuite) TestUpdate_RenameClaimDeleteRaced_RetriesFromFr
 
 	s.Require().NoError(err)
 	s.Equal("carol", got.Username)
-	// The retry's claim-delete keyed on the fresh username, not the stale one.
 	s.Equal("bob", captured.TransactItems[1].Delete.Key["username"].(*types.AttributeValueMemberS).Value)
 }
 
 func (s *ProfileRepositorySuite) TestUpdate_RenameConflictExhaustsRetries_ReturnsErrMutationConflict() {
-	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).
+	s.mockClient.EXPECT().GetItem(mock.Anything, consistentRead()).
 		Return(storedProfile(nil), nil)
 	s.mockClient.EXPECT().
 		TransactWriteItems(mock.Anything, mock.Anything).
@@ -729,8 +704,6 @@ func (s *ProfileRepositorySuite) TestSetAvatarPath_NoUserID_ReturnsErrNoUserID()
 }
 
 func (s *ProfileRepositorySuite) TestSetAvatarPath_OneUpdateItem_NoRead() {
-	// No GetItem - SetAvatarPath writes avatar_path directly under
-	// attribute_exists(user_id).
 	var captured *dynamodb.UpdateItemInput
 	s.mockClient.EXPECT().
 		UpdateItem(mock.Anything, mock.MatchedBy(func(in *dynamodb.UpdateItemInput) bool {
@@ -784,7 +757,6 @@ func (s *ProfileRepositorySuite) TestClearAvatarPath_RemovesAndReturnsClearedKey
 }
 
 func (s *ProfileRepositorySuite) TestClearAvatarPath_NoAvatarSet_ReturnsNil() {
-	// The REMOVE still runs; ALL_OLD without avatar_path means nothing was set.
 	s.mockClient.EXPECT().UpdateItem(mock.Anything, mock.Anything).
 		Return(&dynamodb.UpdateItemOutput{Attributes: map[string]types.AttributeValue{
 			"user_id": &types.AttributeValueMemberS{Value: "user-alice"},
@@ -813,7 +785,7 @@ func (s *ProfileRepositorySuite) TestDelete_NoUserID_ReturnsErrNoUserID() {
 }
 
 func (s *ProfileRepositorySuite) TestDelete_RemovesProfileAndClaimAtomically_BothConditioned() {
-	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).
+	s.mockClient.EXPECT().GetItem(mock.Anything, consistentRead()).
 		Return(storedProfile(nil), nil)
 
 	var captured *dynamodb.TransactWriteItemsInput
@@ -833,7 +805,6 @@ func (s *ProfileRepositorySuite) TestDelete_RemovesProfileAndClaimAtomically_Bot
 	s.Require().NotNil(profileDel)
 	s.Equal("profile-table", *profileDel.TableName)
 	s.Equal("user-alice", profileDel.Key["user_id"].(*types.AttributeValueMemberS).Value)
-	// Guards against deleting nothing when the profile was removed under us.
 	s.Require().NotNil(profileDel.ConditionExpression)
 	s.Contains(*profileDel.ConditionExpression, "attribute_exists")
 
@@ -841,8 +812,6 @@ func (s *ProfileRepositorySuite) TestDelete_RemovesProfileAndClaimAtomically_Bot
 	s.Require().NotNil(claimDel)
 	s.Equal("profile-username-table", *claimDel.TableName)
 	s.Equal("alice", claimDel.Key["username"].(*types.AttributeValueMemberS).Value)
-	// Guards against deleting a claim that has since been reissued to
-	// someone else (a rename or delete+recreate race).
 	s.Require().NotNil(claimDel.ConditionExpression)
 	ownerVal := ""
 	for _, v := range claimDel.ExpressionAttributeValues {
@@ -854,9 +823,7 @@ func (s *ProfileRepositorySuite) TestDelete_RemovesProfileAndClaimAtomically_Bot
 }
 
 func (s *ProfileRepositorySuite) TestDelete_ConcurrentRename_RetriesWithFreshUsername() {
-	// Attempt 1: profile still reads as "alice"; the claim-delete condition
-	// fails because a rename already moved the "alice" claim.
-	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).
+	s.mockClient.EXPECT().GetItem(mock.Anything, consistentRead()).
 		Return(storedProfile(nil), nil).Once()
 	s.mockClient.EXPECT().
 		TransactWriteItems(mock.Anything, mock.Anything).
@@ -867,12 +834,10 @@ func (s *ProfileRepositorySuite) TestDelete_ConcurrentRename_RetriesWithFreshUse
 			},
 		}).Once()
 
-	// Attempt 2: fresh Get returns the renamed profile; delete targets the
-	// new claim and succeeds.
 	renamed := storedProfile(map[string]types.AttributeValue{
 		"username": &types.AttributeValueMemberS{Value: "bob"},
 	})
-	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).Return(renamed, nil).Once()
+	s.mockClient.EXPECT().GetItem(mock.Anything, consistentRead()).Return(renamed, nil).Once()
 
 	var captured *dynamodb.TransactWriteItemsInput
 	s.mockClient.EXPECT().
@@ -889,7 +854,7 @@ func (s *ProfileRepositorySuite) TestDelete_ConcurrentRename_RetriesWithFreshUse
 }
 
 func (s *ProfileRepositorySuite) TestDelete_TransactionConflict_Retries() {
-	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).
+	s.mockClient.EXPECT().GetItem(mock.Anything, consistentRead()).
 		Return(storedProfile(nil), nil)
 	s.mockClient.EXPECT().
 		TransactWriteItems(mock.Anything, mock.Anything).
@@ -909,7 +874,7 @@ func (s *ProfileRepositorySuite) TestDelete_TransactionConflict_Retries() {
 }
 
 func (s *ProfileRepositorySuite) TestDelete_ConflictExhaustsRetries_ReturnsErrMutationConflict() {
-	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).
+	s.mockClient.EXPECT().GetItem(mock.Anything, consistentRead()).
 		Return(storedProfile(nil), nil)
 	s.mockClient.EXPECT().
 		TransactWriteItems(mock.Anything, mock.Anything).
@@ -926,7 +891,7 @@ func (s *ProfileRepositorySuite) TestDelete_ConflictExhaustsRetries_ReturnsErrMu
 }
 
 func (s *ProfileRepositorySuite) TestDelete_NoProfile_IsNoOpSuccess() {
-	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).
+	s.mockClient.EXPECT().GetItem(mock.Anything, consistentRead()).
 		Return(&dynamodb.GetItemOutput{Item: map[string]types.AttributeValue{}}, nil)
 
 	err := s.repo.Delete(s.updateCtx())
@@ -936,7 +901,7 @@ func (s *ProfileRepositorySuite) TestDelete_NoProfile_IsNoOpSuccess() {
 }
 
 func (s *ProfileRepositorySuite) TestDelete_GetError_Propagates() {
-	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).
+	s.mockClient.EXPECT().GetItem(mock.Anything, consistentRead()).
 		Return(nil, errors.New("dynamodb: throttled"))
 
 	err := s.repo.Delete(s.updateCtx())
@@ -946,7 +911,7 @@ func (s *ProfileRepositorySuite) TestDelete_GetError_Propagates() {
 }
 
 func (s *ProfileRepositorySuite) TestDelete_NonRetryableError_PropagatesWithoutRetry() {
-	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).
+	s.mockClient.EXPECT().GetItem(mock.Anything, consistentRead()).
 		Return(storedProfile(nil), nil).Once()
 	s.mockClient.EXPECT().
 		TransactWriteItems(mock.Anything, mock.Anything).
@@ -1000,6 +965,24 @@ func (s *ProfileRepositorySuite) TestResolveUsername_ClaimMissingUserID_IsError(
 
 	s.Require().Error(err)
 	s.NotErrorIs(err, repository.ErrNotFound)
+}
+
+func consistentRead() any {
+	return mock.MatchedBy(func(in *dynamodb.GetItemInput) bool { return aws.ToBool(in.ConsistentRead) })
+}
+
+func (s *ProfileRepositorySuite) TestListPublic_NoStoredPreferences_DefaultsApplied() {
+	s.mockClient.EXPECT().
+		Query(mock.Anything, mock.Anything).
+		Return(&dynamodb.QueryOutput{
+			Items: []map[string]types.AttributeValue{discoverableRow("user-alice", "alice")},
+		}, nil)
+
+	profiles, _, err := s.repo.ListPublic(s.T().Context(), "", "", 20, "")
+
+	s.Require().NoError(err)
+	s.Require().Len(profiles, 1)
+	s.Equal(repository.DefaultProfilePreferences(), profiles[0].Preferences)
 }
 
 func discoverableRow(userID, username string) map[string]types.AttributeValue {
@@ -1064,8 +1047,6 @@ func (s *ProfileRepositorySuite) TestListPublic_UsernamePrefix_AddsBeginsWith() 
 }
 
 func (s *ProfileRepositorySuite) TestListPublic_UsernamePrefix_Lowercased() {
-	// Stored usernames are all-lowercase, so a mixed-case caller prefix
-	// must be lowercased before the begins_with or it matches nothing.
 	s.mockClient.EXPECT().
 		Query(mock.Anything, mock.MatchedBy(func(in *dynamodb.QueryInput) bool {
 			return *in.IndexName == "DiscoverableUsernameIndex" &&
@@ -1164,7 +1145,6 @@ func (s *ProfileRepositorySuite) TestListPublic_InvalidCursor_ReturnsErrInvalidC
 }
 
 func (s *ProfileRepositorySuite) TestListPublic_CursorFromOtherFilter_ReturnsErrInvalidCursor() {
-	// Page 1: no filter -> a username-index cursor.
 	s.mockClient.EXPECT().
 		Query(mock.Anything, mock.Anything).
 		Return(&dynamodb.QueryOutput{
@@ -1179,14 +1159,11 @@ func (s *ProfileRepositorySuite) TestListPublic_CursorFromOtherFilter_ReturnsErr
 	_, cursor, err := s.repo.ListPublic(s.T().Context(), "", "", 20, "")
 	s.Require().NoError(err)
 
-	// Reusing it with a discord_username filter must be rejected, not passed
-	// to Query as a mismatched ExclusiveStartKey.
 	_, _, err = s.repo.ListPublic(s.T().Context(), "", "cool", 20, cursor)
 	s.Require().ErrorIs(err, repository.ErrInvalidCursor)
 }
 
 func (s *ProfileRepositorySuite) TestListPublic_CursorFromDifferentPrefix_SameIndex_ReturnsErrInvalidCursor() {
-	// Page 1: username=a -> a username-index cursor bound to prefix "a".
 	s.mockClient.EXPECT().
 		Query(mock.Anything, mock.Anything).
 		Return(&dynamodb.QueryOutput{
@@ -1202,8 +1179,6 @@ func (s *ProfileRepositorySuite) TestListPublic_CursorFromDifferentPrefix_SameIn
 	s.Require().NoError(err)
 	s.Require().NotEmpty(cursor)
 
-	// Replaying it under a narrower prefix on the same index must be
-	// rejected, not silently queried against the broader scan.
 	_, _, err = s.repo.ListPublic(s.T().Context(), "al", "", 20, cursor)
 	s.Require().ErrorIs(err, repository.ErrInvalidCursor)
 }
@@ -1237,7 +1212,6 @@ func (s *ProfileRepositorySuite) TestListPublic_CursorSamePrefix_RoundTrips() {
 }
 
 func (s *ProfileRepositorySuite) TestListPublic_DiscordCursorReplayedUnderUsernameFilter_ReturnsErrInvalidCursor() {
-	// Page 1: discord_username=cool -> a discord-index cursor.
 	s.mockClient.EXPECT().
 		Query(mock.Anything, mock.Anything).
 		Return(&dynamodb.QueryOutput{
@@ -1258,10 +1232,6 @@ func (s *ProfileRepositorySuite) TestListPublic_DiscordCursorReplayedUnderUserna
 }
 
 func (s *ProfileRepositorySuite) TestListPublic_ForgedCursorLabelsMatchButKeyDoesNot_ReturnsErrInvalidCursor() {
-	// A cursor whose idx/pfx labels claim the username index/prefix "a",
-	// but whose key attributes actually belong to the discord index. The
-	// label check alone would pass this straight to Query as a malformed
-	// ExclusiveStartKey; the structural check must catch it first.
 	forged, err := encodeCursor(map[string]types.AttributeValue{
 		"user_id":          &types.AttributeValueMemberS{Value: "user-alice"},
 		"discord_pk":       &types.AttributeValueMemberS{Value: "1"},
