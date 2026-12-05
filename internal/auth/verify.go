@@ -4,27 +4,20 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 )
 
 // Claims holds the subset of verified token claims the rest of the
-// application cares about. A struct (rather than a bare string) so more
-// fields can be added later without changing VerifyToken's signature.
+// application cares about.
 type Claims struct {
 	Subject string
-	// Expiry is the token's exp claim.
-	Expiry time.Time
 }
 
-// verifiedToken is the subset of *oidc.IDToken's behavior VerifyToken needs:
-// the claims go-oidc always parses (Subject, Expiry, Audience). A real
-// *oidc.IDToken satisfies this directly.
+// verifiedToken is the subset of *oidc.IDToken's claims VerifyToken needs.
 type verifiedToken interface {
 	audience() []string
 	subject() string
-	expiry() time.Time
 }
 
 // oidcToken adapts *oidc.IDToken to verifiedToken.
@@ -32,7 +25,6 @@ type oidcToken struct{ *oidc.IDToken }
 
 func (t oidcToken) audience() []string { return t.Audience }
 func (t oidcToken) subject() string    { return t.Subject }
-func (t oidcToken) expiry() time.Time  { return t.Expiry }
 
 // tokenVerifier is the single method of *oidc.IDTokenVerifier that Verifier
 // depends on. Depending on this interface rather than the concrete type lets
@@ -70,10 +62,7 @@ func NewVerifier(ctx context.Context, issuerURL, audience string) (*Verifier, er
 	}, nil
 }
 
-// NewVerifierForTesting constructs a Verifier from an already-configured
-// tokenVerifier, for tests in other packages that need to inject a mock
-// (internal/auth/mocks.MockTokenVerifier) without a real OIDC discovery
-// round-trip. Not used by production code - see NewVerifier for that.
+// NewVerifierForTesting returns a Verifier that verifies tokens with v.
 func NewVerifierForTesting(v tokenVerifier, audience string) *Verifier {
 	return &Verifier{verifier: v, audience: audience}
 }
@@ -93,7 +82,7 @@ func (v *Verifier) VerifyToken(ctx context.Context, rawToken string) (*Claims, e
 		return nil, fmt.Errorf("auth: verifying token: %w", err)
 	}
 
-	return &Claims{Subject: token.subject(), Expiry: token.expiry()}, nil
+	return &Claims{Subject: token.subject()}, nil
 }
 
 // checkAudience rejects token unless its aud claim contains v.audience.

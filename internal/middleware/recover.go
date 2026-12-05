@@ -9,8 +9,8 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/problem"
 )
 
-// Recover must stay wrapped inside Logging (see router.go), not the other
-// way around, or a recovered panic will skip the request-finished log.
+// Recover turns a panic into a 500 Problem response, unless a response has
+// already started. It must run inside [Logging].
 func Recover(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
@@ -24,9 +24,6 @@ func Recover(next http.Handler) http.Handler {
 
 			log.FromContext(r.Context()).Error("panic recovered", "panic", rec, "stack", string(debug.Stack()))
 
-			// A response already in flight can't be replaced - writing
-			// problem.Internal here would append a second, malformed body
-			// after whatever was already sent.
 			if !headerWritten(w) {
 				problem.Internal(w, "internal server error")
 			}

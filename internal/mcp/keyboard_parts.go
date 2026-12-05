@@ -62,12 +62,12 @@ func handleCreateKeyboardPlate(
 
 		ownerPrefs, err := callerPreferences(ctx, prefs)
 		if err != nil {
-			log.FromContext(ctx).Error("getting owner preferences", log.Error, err, log.KeyboardID, in.KeyboardID, log.KeyboardPlate, plate.ID)
+			log.FromContext(ctx).Error("getting owner preferences", log.Error, err, log.KeyboardID, in.KeyboardID, log.KeyboardPlateID, plate.ID)
 			return nil, schema.CreateKeyboardPlateOutput{}, errors.New("failed to create keyboard plate")
 		}
 
 		created, err := keyboardRepo.AddPlate(ctx, in.KeyboardID, plate)
-		if mutErr := handleMutationError(ctx, err, log.KeyboardID, in.KeyboardID, log.KeyboardPlate, plate.ID); mutErr != nil {
+		if mutErr := handleMutationError(ctx, err, log.KeyboardID, in.KeyboardID, log.KeyboardPlateID, plate.ID); mutErr != nil {
 			return nil, schema.CreateKeyboardPlateOutput{}, mutErr
 		}
 
@@ -90,12 +90,12 @@ func handleUpdateKeyboardPlate(
 
 		ownerPrefs, err := callerPreferences(ctx, prefs)
 		if err != nil {
-			log.FromContext(ctx).Error("getting owner preferences", log.Error, err, log.KeyboardID, in.KeyboardID, log.KeyboardPlate, in.PlateID)
+			log.FromContext(ctx).Error("getting owner preferences", log.Error, err, log.KeyboardID, in.KeyboardID, log.KeyboardPlateID, in.PlateID)
 			return nil, schema.UpdateKeyboardPlateOutput{}, errors.New("failed to update keyboard plate")
 		}
 
 		updated, err := keyboardRepo.UpdatePlate(ctx, in.KeyboardID, plate)
-		if mutErr := handleMutationError(ctx, err, log.KeyboardID, in.KeyboardID, log.KeyboardPlate, in.PlateID); mutErr != nil {
+		if mutErr := handleMutationError(ctx, err, log.KeyboardID, in.KeyboardID, log.KeyboardPlateID, in.PlateID); mutErr != nil {
 			return nil, schema.UpdateKeyboardPlateOutput{}, mutErr
 		}
 
@@ -118,7 +118,7 @@ func handleDeleteKeyboardPlate(
 		}
 
 		result, err := cascadedelete.DeleteKeyboardPlate(ctx, keyboardRepo, buildRepo, buildImages, ownerID, in.KeyboardID, in.PlateID, onDelete)
-		if mutErr := partDeleteError(ctx, err, "plate", log.KeyboardID, in.KeyboardID, log.KeyboardPlate, in.PlateID); mutErr != nil {
+		if mutErr := partDeleteError(ctx, err, "plate", log.KeyboardID, in.KeyboardID, log.KeyboardPlateID, in.PlateID); mutErr != nil {
 			return nil, schema.DeleteKeyboardPlateOutput{}, mutErr
 		}
 
@@ -140,12 +140,12 @@ func handleCreateKeyboardPCB(
 
 		ownerPrefs, err := callerPreferences(ctx, prefs)
 		if err != nil {
-			log.FromContext(ctx).Error("getting owner preferences", log.Error, err, log.KeyboardID, in.KeyboardID, log.KeyboardPCB, pcb.ID)
+			log.FromContext(ctx).Error("getting owner preferences", log.Error, err, log.KeyboardID, in.KeyboardID, log.KeyboardPCBID, pcb.ID)
 			return nil, schema.CreateKeyboardPCBOutput{}, errors.New("failed to create keyboard PCB")
 		}
 
 		created, err := keyboardRepo.AddPCB(ctx, in.KeyboardID, pcb)
-		if mutErr := handleMutationError(ctx, err, log.KeyboardID, in.KeyboardID, log.KeyboardPCB, pcb.ID); mutErr != nil {
+		if mutErr := handleMutationError(ctx, err, log.KeyboardID, in.KeyboardID, log.KeyboardPCBID, pcb.ID); mutErr != nil {
 			return nil, schema.CreateKeyboardPCBOutput{}, mutErr
 		}
 
@@ -168,12 +168,12 @@ func handleUpdateKeyboardPCB(
 
 		ownerPrefs, err := callerPreferences(ctx, prefs)
 		if err != nil {
-			log.FromContext(ctx).Error("getting owner preferences", log.Error, err, log.KeyboardID, in.KeyboardID, log.KeyboardPCB, in.PCBID)
+			log.FromContext(ctx).Error("getting owner preferences", log.Error, err, log.KeyboardID, in.KeyboardID, log.KeyboardPCBID, in.PCBID)
 			return nil, schema.UpdateKeyboardPCBOutput{}, errors.New("failed to update keyboard PCB")
 		}
 
 		updated, err := keyboardRepo.UpdatePCB(ctx, in.KeyboardID, pcb)
-		if mutErr := handleMutationError(ctx, err, log.KeyboardID, in.KeyboardID, log.KeyboardPCB, in.PCBID); mutErr != nil {
+		if mutErr := handleMutationError(ctx, err, log.KeyboardID, in.KeyboardID, log.KeyboardPCBID, in.PCBID); mutErr != nil {
 			return nil, schema.UpdateKeyboardPCBOutput{}, mutErr
 		}
 
@@ -196,7 +196,7 @@ func handleDeleteKeyboardPCB(
 		}
 
 		result, err := cascadedelete.DeleteKeyboardPCB(ctx, keyboardRepo, buildRepo, buildImages, ownerID, in.KeyboardID, in.PCBID, onDelete)
-		if mutErr := partDeleteError(ctx, err, "PCB", log.KeyboardID, in.KeyboardID, log.KeyboardPCB, in.PCBID); mutErr != nil {
+		if mutErr := partDeleteError(ctx, err, "PCB", log.KeyboardID, in.KeyboardID, log.KeyboardPCBID, in.PCBID); mutErr != nil {
 			return nil, schema.DeleteKeyboardPCBOutput{}, mutErr
 		}
 

@@ -3,7 +3,6 @@ package auth
 import (
 	"errors"
 	"testing"
-	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/stretchr/testify/mock"
@@ -29,16 +28,14 @@ func (s *VerifyTokenSuite) SetupTest() {
 }
 
 func (s *VerifyTokenSuite) TestValidToken_AudienceMatches_Succeeds() {
-	expiry := time.Now().Add(time.Hour)
 	s.mockVerifier.EXPECT().
 		Verify(mock.Anything, "raw-token").
-		Return(&oidc.IDToken{Subject: "user-123", Expiry: expiry, Audience: []string{"expected-audience"}}, nil)
+		Return(&oidc.IDToken{Subject: "user-123", Audience: []string{"expected-audience"}}, nil)
 
 	claims, err := s.verifier.VerifyToken(s.T().Context(), "raw-token")
 
 	s.Require().NoError(err)
 	s.Equal("user-123", claims.Subject)
-	s.Equal(expiry, claims.Expiry)
 }
 
 func (s *VerifyTokenSuite) TestValidToken_AudienceMismatches_Rejected() {
@@ -63,19 +60,13 @@ func (s *VerifyTokenSuite) TestInvalidToken_Rejected() {
 	s.Nil(claims)
 }
 
-// checkAudience is exercised directly (not through VerifyToken) so its
-// multi-value aud-containment behavior can be tested without a real
-// *oidc.IDToken (whose Claims() only works after a genuine Verify() call
-// populates its unexported raw payload).
 type fakeToken struct {
 	aud []string
 	sub string
-	exp time.Time
 }
 
 func (f fakeToken) audience() []string { return f.aud }
 func (f fakeToken) subject() string    { return f.sub }
-func (f fakeToken) expiry() time.Time  { return f.exp }
 
 func (s *VerifyTokenSuite) TestCheckAudience_AudContainsExpected_Succeeds() {
 	err := s.verifier.checkAudience(fakeToken{aud: []string{"expected-audience"}})
@@ -83,8 +74,6 @@ func (s *VerifyTokenSuite) TestCheckAudience_AudContainsExpected_Succeeds() {
 	s.NoError(err)
 }
 
-// Some IdPs carry aud as a multi-value array (e.g. [project_id, ...]),
-// not just the expected value alone - this must still succeed.
 func (s *VerifyTokenSuite) TestCheckAudience_AudIsMultiValueContainingExpected_Succeeds() {
 	err := s.verifier.checkAudience(fakeToken{aud: []string{"someone-else", "expected-audience"}})
 

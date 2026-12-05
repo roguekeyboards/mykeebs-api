@@ -24,17 +24,8 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/uploadlimit"
 )
 
-// New builds the application's http.Handler. verifier authenticates every
-// REST request and /mcp. Additional entities/routes are added here in
-// later issues, on this same handler.
-//
-// issuerURL configures the MCP endpoint's RFC 9728 Protected Resource
-// Metadata (the OIDC issuer MCP clients should authenticate against); the
-// metadata's "resource" field is derived per-request rather than passed in
-// statically — see [github.com/roguekeyboards/mykeebs-api/internal/mcp.Handlers]
-// for why. idpConsentPublicToken configures the GET /authorize consent
-// page (see internal/consent). version is advertised to MCP clients in the
-// server's initialize handshake.
+// New builds the application's http.Handler. version is advertised to MCP
+// clients.
 func New(
 	verifier *auth.Verifier,
 	switchRepo repository.SwitchRepository,
@@ -98,23 +89,15 @@ func New(
 
 	mux := http.NewServeMux()
 
-	// Not part of api/openapi.yaml, so not wrapped in validate - see
-	// internal/consent.
 	mux.Handle("GET /authorize", consent.Handler(idpConsentPublicToken, issuerURL))
 
-	// These pages moved to mykeebs.com; old links still reach them.
 	for _, path := range []string{"/privacy", "/terms", "/help/mcp"} {
 		mux.Handle("GET "+path, http.RedirectHandler("https://mykeebs.com"+path, http.StatusMovedPermanently))
 	}
 
-	// security: [] in api/openapi.yaml - always anonymous. No PUT/DELETE:
-	// lookup categories are static, deploy-time data (internal/lookup),
-	// not writable at runtime.
 	mux.Handle("GET /v1/lookups", validate(http.HandlerFunc(handlers.ListLookups)))
 	mux.Handle("GET /v1/lookups/{category}", validate(http.HandlerFunc(handlers.GetLookup)))
 
-	// security: [{}, BearerAuth] in api/openapi.yaml - anonymous callers see
-	// only public switches (see [github.com/roguekeyboards/mykeebs-api/internal/authz.ReadableVisibilities]).
 	mux.Handle("GET /v1/users/{userId}/switches",
 		middleware.OptionalAuth(verifier)(ownerPrefs(validate(handlers.ListSwitches(switchRepo, buildRepo, sr)))))
 	mux.Handle("GET /v1/users/{userId}/switches/{switchId}",
@@ -132,8 +115,6 @@ func New(
 	mux.Handle("DELETE /v1/users/{userId}/switches/{switchId}/image",
 		middleware.RequireAuthorizerIdentity(validate(handlers.DeleteSwitchImage(switchRepo, switchImageStore))))
 
-	// security: [{}, BearerAuth] in api/openapi.yaml - anonymous callers see
-	// only public EC parts.
 	mux.Handle("GET /v1/users/{userId}/ec-parts",
 		middleware.OptionalAuth(verifier)(ownerPrefs(validate(handlers.ListECParts(ecPartRepo, er)))))
 	mux.Handle("GET /v1/users/{userId}/ec-parts/{ecPartId}",
@@ -149,8 +130,6 @@ func New(
 	mux.Handle("DELETE /v1/users/{userId}/ec-parts/{ecPartId}/image",
 		middleware.RequireAuthorizerIdentity(validate(handlers.DeleteECPartImage(ecPartRepo, ecPartImageStore))))
 
-	// security: [{}, BearerAuth] in api/openapi.yaml - anonymous callers see
-	// only public keyboards (see [github.com/roguekeyboards/mykeebs-api/internal/authz.ReadableVisibilities]).
 	mux.Handle("GET /v1/users/{userId}/keyboards",
 		middleware.OptionalAuth(verifier)(ownerPrefs(validate(handlers.ListKeyboards(keyboardRepo, kr)))))
 	mux.Handle("GET /v1/users/{userId}/keyboards/{keyboardId}",
@@ -178,8 +157,6 @@ func New(
 	mux.Handle("DELETE /v1/users/{userId}/keyboards/{keyboardId}/images/{imageId}",
 		middleware.RequireAuthorizerIdentity(validate(handlers.DeleteKeyboardImage(keyboardRepo, keyboardImageStore))))
 
-	// security: [{}, BearerAuth] in api/openapi.yaml - anonymous callers see
-	// only public keycap sets (see [github.com/roguekeyboards/mykeebs-api/internal/authz.ReadableVisibilities]).
 	mux.Handle("GET /v1/users/{userId}/keycap-sets",
 		middleware.OptionalAuth(verifier)(ownerPrefs(validate(handlers.ListKeycapSets(keycapSetRepo, buildRepo, kcr)))))
 	mux.Handle("GET /v1/users/{userId}/keycap-sets/{keycapSetId}",
@@ -201,8 +178,6 @@ func New(
 	mux.Handle("DELETE /v1/users/{userId}/keycap-sets/{keycapSetId}/kits/{kitId}/image",
 		middleware.RequireAuthorizerIdentity(validate(handlers.DeleteKeycapKitImage(keycapSetRepo, imageStore))))
 
-	// security: [{}, BearerAuth] in api/openapi.yaml - anonymous callers see
-	// only public builds (see [github.com/roguekeyboards/mykeebs-api/internal/authz.ReadableVisibilities]).
 	mux.Handle("GET /v1/users/{userId}/builds",
 		middleware.OptionalAuth(verifier)(ownerPrefs(validate(handlers.ListBuilds(buildRepo, br)))))
 	mux.Handle("POST /v1/users/{userId}/builds",
@@ -218,8 +193,6 @@ func New(
 	mux.Handle("DELETE /v1/users/{userId}/builds/{buildId}/images/{imageId}",
 		middleware.RequireAuthorizerIdentity(validate(handlers.DeleteBuildImage(buildRepo, buildImageStore))))
 
-	// security: [{}, BearerAuth] in api/openapi.yaml - anonymous callers see
-	// only public deskmats.
 	mux.Handle("GET /v1/users/{userId}/deskmats",
 		middleware.OptionalAuth(verifier)(ownerPrefs(validate(handlers.ListDeskmats(deskmatRepo, dr)))))
 	mux.Handle("GET /v1/users/{userId}/deskmats/{deskmatId}",
@@ -235,8 +208,6 @@ func New(
 	mux.Handle("DELETE /v1/users/{userId}/deskmats/{deskmatId}/images/{imageId}",
 		middleware.RequireAuthorizerIdentity(validate(handlers.DeleteDeskmatImage(deskmatRepo, deskmatImageStore))))
 
-	// security: [{}, BearerAuth] in api/openapi.yaml - anonymous callers see
-	// only public artisans.
 	mux.Handle("GET /v1/users/{userId}/artisans",
 		middleware.OptionalAuth(verifier)(ownerPrefs(validate(handlers.ListArtisans(artisanRepo, buildRepo, ar)))))
 	mux.Handle("GET /v1/users/{userId}/artisans/{artisanId}",
@@ -252,46 +223,22 @@ func New(
 	mux.Handle("DELETE /v1/users/{userId}/artisans/{artisanId}/image",
 		middleware.RequireAuthorizerIdentity(validate(handlers.DeleteArtisanImage(artisanRepo, artisanImageStore))))
 
-	// security: [{}, BearerAuth] in api/openapi.yaml - anonymous callers may
-	// read discoverable profiles; the handler applies the
-	// discoverable-or-owner rule itself (see internal/profileread).
 	mux.Handle("GET /v1/profile/{identifier}",
 		middleware.OptionalAuth(verifier)(validate(handlers.GetProfile(profileRepo, pr))))
-	// Same path as the GET, POST only. Default OidcAuthorizer at the gateway
-	// (security: [BearerAuth] in api/openapi.yaml, no anonymous override);
-	// the handler requires {identifier} to be the caller's own subject via
-	// authz.IsOwner (a username there, or anyone else's subject, is 404).
 	mux.Handle("POST /v1/profile/{identifier}",
 		middleware.RequireAuthorizerIdentity(validate(handlers.CreateProfile(profileRepo, pr))))
-	// Same path/auth as the POST - PUT only. {identifier} must be the
-	// caller's own subject (authz.IsOwner); a full replace of the
-	// body-settable fields, avatar untouched.
 	mux.Handle("PUT /v1/profile/{identifier}",
 		middleware.RequireAuthorizerIdentity(validate(handlers.UpdateProfile(profileRepo, pr))))
-	// Same path/auth as the POST/PUT - DELETE only. {identifier} must be the
-	// caller's own subject (authz.IsOwner). Deletes the whole account, every
-	// item included; idempotent: nothing left is still 204.
 	mux.Handle("DELETE /v1/profile/{identifier}",
 		middleware.RequireAuthorizerIdentity(validate(handlers.DeleteProfile(account))))
-	// The public directory: anonymous OK, only discoverable profiles returned.
 	mux.Handle("GET /v1/profiles",
 		middleware.OptionalAuth(verifier)(validate(handlers.ListProfiles(profileRepo, pr))))
-	// Avatar upload/removal - single-slot image, the switch pattern. Default
-	// OidcAuthorizer at the gateway; {identifier} must be the caller's own
-	// subject (authz.IsOwner), and the response to POST is a presigned S3
-	// PUT URL, not the image bytes.
 	mux.Handle("POST /v1/profile/{identifier}/image",
 		middleware.RequireAuthorizerIdentity(validate(handlers.SetProfileImage(profileRepo, profileImageStore, uploads))))
 	mux.Handle("DELETE /v1/profile/{identifier}/image",
 		middleware.RequireAuthorizerIdentity(validate(handlers.DeleteProfileImage(profileRepo, profileImageStore))))
 
-	// MCP: /mcp verifies auth in-process (middleware.RequireAuth), not via
-	// API Gateway's native authorizer - see that middleware's doc comment
-	// for why (a spec-compliant 401 needs a WWW-Authenticate header naming
-	// the RFC 9728 metadata URL, which the gateway's own fixed rejection
-	// response can't carry). internal/gatewayroutes gives /mcp no gateway
-	// authorizer accordingly. Not wrapped in validate: api/openapi.yaml only covers
-	// the REST surface.
+	// Not wrapped in validate: api/openapi.yaml covers only REST.
 	mcpHandlers := mcp.New(switchRepo, switchImageStore, ecPartRepo, ecPartImageStore, deskmatRepo, deskmatImageStore, artisanRepo, artisanImageStore, keyboardRepo, keyboardImageStore, keycapSetRepo, imageStore, buildRepo, buildImageStore, profileRepo, profileImageStore, account, uploads, verifier, issuerURL, version)
 	mux.Handle("/mcp", mcpHandlers.Streamable)
 	mux.Handle(mcpHandlers.MetadataPath, mcpHandlers.Metadata)

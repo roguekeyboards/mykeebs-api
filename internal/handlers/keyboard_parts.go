@@ -59,20 +59,20 @@ func CreateKeyboardPlate(keyboardRepo repository.KeyboardRepository, kr repoapi.
 
 		ownerPrefs, err := ownerprefs.Get(r.Context())
 		if err != nil {
-			log.FromContext(r.Context()).Error("getting owner preferences", log.Error, err, log.KeyboardID, keyboardID, log.KeyboardPlate, plate.ID)
+			log.FromContext(r.Context()).Error("getting owner preferences", log.Error, err, log.KeyboardID, keyboardID, log.KeyboardPlateID, plate.ID)
 			problem.Internal(w, "failed to add plate")
 			return
 		}
 
 		created, err := keyboardRepo.AddPlate(r.Context(), keyboardID, plate)
-		if handleMutationError(w, r, err, log.KeyboardID, keyboardID, log.KeyboardPlate, plate.ID) {
+		if handleMutationError(w, r, err, log.KeyboardID, keyboardID, log.KeyboardPlateID, plate.ID) {
 			return
 		}
 
 		// isOwner: true - already gated by authz.IsOwner above.
 		out, err := kr.PlateToAPI(*created, true, ownerPrefs)
 		if err != nil {
-			log.FromContext(r.Context()).Error("mapping keyboard plate to API", log.Error, err, log.KeyboardID, keyboardID, log.KeyboardPlate, created.ID)
+			log.FromContext(r.Context()).Error("mapping keyboard plate to API", log.Error, err, log.KeyboardID, keyboardID, log.KeyboardPlateID, created.ID)
 			problem.Internal(w, "failed to add plate")
 			return
 		}
@@ -114,20 +114,20 @@ func UpdateKeyboardPlate(keyboardRepo repository.KeyboardRepository, kr repoapi.
 
 		ownerPrefs, err := ownerprefs.Get(r.Context())
 		if err != nil {
-			log.FromContext(r.Context()).Error("getting owner preferences", log.Error, err, log.KeyboardID, keyboardID, log.KeyboardPlate, plateID)
+			log.FromContext(r.Context()).Error("getting owner preferences", log.Error, err, log.KeyboardID, keyboardID, log.KeyboardPlateID, plateID)
 			problem.Internal(w, "failed to update plate")
 			return
 		}
 
 		updated, err := keyboardRepo.UpdatePlate(r.Context(), keyboardID, plate)
-		if handleMutationError(w, r, err, log.KeyboardID, keyboardID, log.KeyboardPlate, plateID) {
+		if handleMutationError(w, r, err, log.KeyboardID, keyboardID, log.KeyboardPlateID, plateID) {
 			return
 		}
 
 		// isOwner: true - already gated by authz.IsOwner above.
 		out, err := kr.PlateToAPI(*updated, true, ownerPrefs)
 		if err != nil {
-			log.FromContext(r.Context()).Error("mapping keyboard plate to API", log.Error, err, log.KeyboardID, keyboardID, log.KeyboardPlate, plateID)
+			log.FromContext(r.Context()).Error("mapping keyboard plate to API", log.Error, err, log.KeyboardID, keyboardID, log.KeyboardPlateID, plateID)
 			problem.Internal(w, "failed to update plate")
 			return
 		}
@@ -165,7 +165,7 @@ func DeleteKeyboardPlate(
 		}
 
 		result, err := cascadedelete.DeleteKeyboardPlate(r.Context(), keyboardRepo, buildRepo, buildImages, ownerID, keyboardID, plateID, onDelete)
-		writePartDeleteResult(w, r, result, err, onDelete, "plate", log.KeyboardID, keyboardID, log.KeyboardPlate, plateID)
+		writePartDeleteResult(w, r, result, err, onDelete, "plate", log.KeyboardID, keyboardID, log.KeyboardPlateID, plateID)
 	}
 }
 
@@ -198,20 +198,20 @@ func CreateKeyboardPCB(keyboardRepo repository.KeyboardRepository, kr repoapi.Ke
 
 		ownerPrefs, err := ownerprefs.Get(r.Context())
 		if err != nil {
-			log.FromContext(r.Context()).Error("getting owner preferences", log.Error, err, log.KeyboardID, keyboardID, log.KeyboardPCB, pcb.ID)
+			log.FromContext(r.Context()).Error("getting owner preferences", log.Error, err, log.KeyboardID, keyboardID, log.KeyboardPCBID, pcb.ID)
 			problem.Internal(w, "failed to add PCB")
 			return
 		}
 
 		created, err := keyboardRepo.AddPCB(r.Context(), keyboardID, pcb)
-		if handleMutationError(w, r, err, log.KeyboardID, keyboardID, log.KeyboardPCB, pcb.ID) {
+		if handleMutationError(w, r, err, log.KeyboardID, keyboardID, log.KeyboardPCBID, pcb.ID) {
 			return
 		}
 
 		// isOwner: true - already gated by authz.IsOwner above.
 		out, err := kr.PCBToAPI(*created, true, ownerPrefs)
 		if err != nil {
-			log.FromContext(r.Context()).Error("mapping keyboard PCB to API", log.Error, err, log.KeyboardID, keyboardID, log.KeyboardPCB, created.ID)
+			log.FromContext(r.Context()).Error("mapping keyboard PCB to API", log.Error, err, log.KeyboardID, keyboardID, log.KeyboardPCBID, created.ID)
 			problem.Internal(w, "failed to add PCB")
 			return
 		}
@@ -250,20 +250,20 @@ func UpdateKeyboardPCB(keyboardRepo repository.KeyboardRepository, kr repoapi.Ke
 
 		ownerPrefs, err := ownerprefs.Get(r.Context())
 		if err != nil {
-			log.FromContext(r.Context()).Error("getting owner preferences", log.Error, err, log.KeyboardID, keyboardID, log.KeyboardPCB, pcbID)
+			log.FromContext(r.Context()).Error("getting owner preferences", log.Error, err, log.KeyboardID, keyboardID, log.KeyboardPCBID, pcbID)
 			problem.Internal(w, "failed to update PCB")
 			return
 		}
 
 		updated, err := keyboardRepo.UpdatePCB(r.Context(), keyboardID, pcb)
-		if handleMutationError(w, r, err, log.KeyboardID, keyboardID, log.KeyboardPCB, pcbID) {
+		if handleMutationError(w, r, err, log.KeyboardID, keyboardID, log.KeyboardPCBID, pcbID) {
 			return
 		}
 
 		// isOwner: true - already gated by authz.IsOwner above.
 		out, err := kr.PCBToAPI(*updated, true, ownerPrefs)
 		if err != nil {
-			log.FromContext(r.Context()).Error("mapping keyboard PCB to API", log.Error, err, log.KeyboardID, keyboardID, log.KeyboardPCB, pcbID)
+			log.FromContext(r.Context()).Error("mapping keyboard PCB to API", log.Error, err, log.KeyboardID, keyboardID, log.KeyboardPCBID, pcbID)
 			problem.Internal(w, "failed to update PCB")
 			return
 		}
@@ -295,7 +295,7 @@ func DeleteKeyboardPCB(
 		}
 
 		result, err := cascadedelete.DeleteKeyboardPCB(r.Context(), keyboardRepo, buildRepo, buildImages, ownerID, keyboardID, pcbID, onDelete)
-		writePartDeleteResult(w, r, result, err, onDelete, "PCB", log.KeyboardID, keyboardID, log.KeyboardPCB, pcbID)
+		writePartDeleteResult(w, r, result, err, onDelete, "PCB", log.KeyboardID, keyboardID, log.KeyboardPCBID, pcbID)
 	}
 }
 

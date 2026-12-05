@@ -36,13 +36,3 @@ func (s *HandlerSuite) TestGet_ServesTheBrandedPage() {
 	s.Contains(rec.Body.String(), "<title>mykeebs — Sign in</title>")
 	s.Contains(rec.Body.String(), `id="switch-account"`)
 }
-
-func (s *HandlerSuite) TestNonGet_MethodNotAllowed() {
-	req := httptest.NewRequestWithContext(s.T().Context(), http.MethodPost, "/authorize", nil)
-	rec := httptest.NewRecorder()
-
-	Handler("public-token-test-abc123", "https://auth.example.com").ServeHTTP(rec, req)
-
-	s.Equal(http.StatusMethodNotAllowed, rec.Code)
-	s.Equal(http.MethodGet, rec.Header().Get("Allow"))
-}

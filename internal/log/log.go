@@ -5,26 +5,22 @@ import (
 	"log/slog"
 )
 
-// Structured logging field names, shared across internal/handlers so the
-// same concept (e.g. "the resource's own ID") always logs under the same
-// key regardless of which handler emits the line.
+// Structured logging field names.
 const (
-	Error          = "error"
-	KeyboardID     = "keyboard_id"
-	KeyboardPlate  = "keyboard_plate_id"
-	KeyboardPCB    = "keyboard_pcb_id"
-	SwitchID       = "switch_id"
-	ECPartID       = "ec_part_id"
-	DeskmatID      = "deskmat_id"
-	ArtisanID      = "artisan_id"
-	KeycapSetID    = "keycap_set_id"
-	KeycapKitID    = "keycap_kit_id"
-	KeycapKitImage = "keycap_kit_image"
-	BuildID        = "build_id"
-	ProfileID      = "profile_id"
-	LookupCategory = "lookup_category"
-	OwnerID        = "owner_id"
-	Visibility     = "visibility"
+	Error           = "error"
+	KeyboardID      = "keyboard_id"
+	KeyboardPlateID = "keyboard_plate_id"
+	KeyboardPCBID   = "keyboard_pcb_id"
+	SwitchID        = "switch_id"
+	ECPartID        = "ec_part_id"
+	DeskmatID       = "deskmat_id"
+	ArtisanID       = "artisan_id"
+	KeycapSetID     = "keycap_set_id"
+	KeycapKitID     = "keycap_kit_id"
+	BuildID         = "build_id"
+	ProfileID       = "profile_id"
+	OwnerID         = "owner_id"
+	Visibility      = "visibility"
 )
 
 type loggerKey struct{}
@@ -58,10 +54,7 @@ func FromContext(c context.Context) *slog.Logger {
 	return slog.Default()
 }
 
-// DeniedRead records a read denied by authorization. Callers report it as
-// not-found, so this line is the only thing telling an operator the item
-// existed - without it an authz regression looks like a missing row. Info,
-// not Error: a denial is expected traffic.
+// DeniedRead logs, at Info, a read that visibility denied.
 func DeniedRead(c context.Context, resource, ownerID, visibility, idKey, idValue string) {
 	FromContext(c).Info("read denied by visibility, reporting as not found",
 		"resource", resource,

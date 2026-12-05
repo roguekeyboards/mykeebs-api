@@ -34,7 +34,7 @@ mykeebs-api's backend has no IdP-specific code (the one exception is the `GET /a
 - Issues RS256-signed JWTs with standard `iss`, `aud`, and `exp` claims.
 - Includes a `sub` claim that's a stable, immutable identifier for the user — it's used as the partition key for every entity table, so it must never change or be reused for a different person.
 - Serves OAuth 2.0 Authorization Server Metadata (RFC 8414) at that issuer, so MCP clients doing OAuth discovery can find its authorization/token endpoints. The MCP endpoint advertises the issuer as its authorization server via RFC 9728 Protected Resource Metadata (`/.well-known/oauth-protected-resource`) — an IdP without RFC 8414 metadata breaks MCP client login even though REST and hand-issued tokens would still work fine.
-- Supports RFC 7591 Dynamic Client Registration, so an MCP client like Claude Code can register itself against mykeebs-api without a human manually provisioning it a client ID first. This requirement, together with the next one, rules out some managed IdP options that would otherwise fit.
+- Supports RFC 7591 Dynamic Client Registration or OAuth Client ID Metadata Documents (CIMD), so an MCP client like Claude Code can register itself against mykeebs-api without a human manually provisioning it a client ID first. This requirement, together with the next one, rules out some managed IdP options that would otherwise fit.
 - Supports RFC 8252 loopback wildcard-port redirect URIs, since that's how a locally-running MCP client completes its OAuth redirect.
 
 ## Getting started

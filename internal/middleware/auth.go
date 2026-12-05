@@ -9,21 +9,8 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/problem"
 )
 
-// OptionalAuth verifies the bearer token if one is present, for routes that
-// allow anonymous callers (e.g. reads on items whose visibility may permit
-// public or authenticated-but-not-owner access — see
-// [github.com/roguekeyboards/mykeebs-api/internal/authz]). A missing token is not
-// an error and the request proceeds with no user ID on its context; a
-// present-but-invalid token is still rejected with 401, since silently
-// treating it as anonymous would hide a real client error.
-//
-// Required-auth routes no longer have an equivalent in-process middleware:
-// they rely solely on API Gateway's native JWT authorizer (see
-// internal/gatewayroutes), which verifies the identical token before the
-// request ever reaches this process. An earlier version re-verified
-// in-process too, as deliberate defense-in-depth; that was re-examined and
-// dropped as redundant — the native authorizer is an AWS-verified check of
-// the same token, on the same class of mechanism.
+// OptionalAuth verifies the bearer token if one is present. A request with no
+// token proceeds anonymously; an invalid token gets a 401.
 func OptionalAuth(verifier *auth.Verifier) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -44,19 +31,9 @@ func OptionalAuth(verifier *auth.Verifier) func(http.Handler) http.Handler {
 	}
 }
 
-// RequireAuth verifies the bearer token in-process, unlike
-// RequireAuthorizerIdentity below which trusts API Gateway's native
-// authorizer already did so. Only /mcp uses this: the MCP spec requires a
-// 401 there to carry a WWW-Authenticate header naming the RFC 9728 metadata
-// URL, and neither API Gateway's native authorizer nor a custom Lambda
-// authorizer can add that header to their rejection - both reject before
-// Lambda ever runs, confirmed against a live deploy and AWS's own
-// authorizer response-format docs. internal/gatewayroutes gives /mcp no
-// gateway authorizer accordingly.
-//
-// metadataPath is built per-request from the request's scheme/Host, same
-// as internal/mcp/server.go's metadataHandler does for its "resource"
-// field.
+// RequireAuth verifies the bearer token in-process, answering a missing or
+// invalid one with a 401 whose WWW-Authenticate header names the RFC 9728
+// metadata URL built from metadataPath.
 func RequireAuth(verifier *auth.Verifier, metadataPath string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -77,38 +54,25 @@ func RequireAuth(verifier *auth.Verifier, metadataPath string) func(http.Handler
 	}
 }
 
-// unauthorizedWithMetadata writes a 401 carrying a WWW-Authenticate header
-// per RFC 9728 section 5.1, so an MCP client with no token yet can discover
-// the Protected Resource Metadata document from the rejection itself
-// (see RequireAuth).
 func unauthorizedWithMetadata(w http.ResponseWriter, r *http.Request, metadataPath, detail string) {
-	metadataURL := schemeOf(r) + "://" + r.Host + metadataPath
+	metadataURL := Origin(r) + metadataPath
 	w.Header().Set("WWW-Authenticate", `Bearer resource_metadata="`+metadataURL+`"`)
 	problem.Unauthorized(w, detail)
 }
 
-// schemeOf mirrors internal/mcp/server.go's identical helper - both need
-// the original client-facing scheme, which the aws-lambda-web-adapter proxy
-// hop would otherwise hide behind a plain http:// Host.
-func schemeOf(r *http.Request) string {
-	if fp := r.Header.Get("X-Forwarded-Proto"); fp != "" {
-		return fp
+// Origin returns the scheme://host the client sent r to, taking the scheme
+// from X-Forwarded-Proto (default https).
+func Origin(r *http.Request) string {
+	scheme := r.Header.Get("X-Forwarded-Proto")
+	if scheme == "" {
+		scheme = "https"
 	}
-	return "https"
+	return scheme + "://" + r.Host
 }
 
-// RequireAuthorizerIdentity reads the caller's identity from the
-// X-Amzn-Request-Context header API Gateway's native JWT authorizer
-// populates via aws-lambda-web-adapter (see authorizer_context.go) and
-// writes it into ctxpkg/logpkg, the same target OptionalAuth's
-// authenticate() writes to. Unlike OptionalAuth, a missing/unparseable
-// identity here IS an error (500, not 401) - reaching this middleware at
-// all means the route's Auth block has no NONE override, so API Gateway
-// already rejected any request without a valid token before it got here;
-// if this middleware still finds no identity, that's a misconfiguration
-// (e.g. this route wired to the wrong authorizer, or running outside API
-// Gateway/aws-lambda-web-adapter entirely), not a legitimate
-// unauthenticated request to reject with 401.
+// RequireAuthorizerIdentity puts the subject API Gateway's JWT authorizer
+// verified on the request context. A request without one is a
+// misconfiguration and gets a 500.
 func RequireAuthorizerIdentity(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		sub, ok := authorizerSubject(r)
@@ -131,9 +95,6 @@ func RequireAuthorizerIdentity(next http.Handler) http.Handler {
 func authenticate(r *http.Request, verifier *auth.Verifier, rawToken string) (*http.Request, error) {
 	claims, err := verifier.VerifyToken(r.Context(), rawToken)
 	if err != nil {
-		// Warn, not Error: an individual invalid/expired token from one
-		// client is expected traffic, not a bug - still worth a trace to
-		// spot a misconfigured client or repeated probing.
 		logpkg.FromContext(r.Context()).Warn("token verification failed", logpkg.Error, err)
 		return nil, err
 	}

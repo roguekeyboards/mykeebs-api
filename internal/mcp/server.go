@@ -149,14 +149,7 @@ func identityMiddleware() sdkmcp.Middleware {
 
 // ResourceURL is the MCP endpoint's URL as reached by r.
 func ResourceURL(r *http.Request) string {
-	return schemeOf(r) + "://" + r.Host + "/mcp"
-}
-
-func schemeOf(r *http.Request) string {
-	if fp := r.Header.Get("X-Forwarded-Proto"); fp != "" {
-		return fp
-	}
-	return "https"
+	return middleware.Origin(r) + "/mcp"
 }
 
 // metadataHandler serves RFC 9728 Protected Resource Metadata, building the
