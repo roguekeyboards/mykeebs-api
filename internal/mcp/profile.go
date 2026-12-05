@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/google/uuid"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -244,14 +243,8 @@ func validatedProfile(in schema.ProfileInput) (repository.Profile, error) {
 	p := repomcp.Profile{}.FromMCP(in)
 
 	profilevalidate.Normalize(&p)
-	fieldErrs := profilevalidate.Validate(p)
-	if len(fieldErrs) > 0 {
-		reasons := make([]string, len(fieldErrs))
-		for i, fe := range fieldErrs {
-			reasons[i] = fe.Name + ": " + fe.Reason
-		}
-
-		return repository.Profile{}, errors.New(strings.Join(reasons, "; "))
+	if err := profileErrors(profilevalidate.Validate(p)); err != nil {
+		return repository.Profile{}, err
 	}
 
 	return p, nil

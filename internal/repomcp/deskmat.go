@@ -1,19 +1,28 @@
 package repomcp
 
 import (
+	"context"
+
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// Deskmat maps repository.Deskmat to and from its MCP tool shape. Like
-// [Keyboard], it never signs image URLs; ToMCP reports only HasImages.
-type Deskmat struct{}
+// Deskmat maps repository.Deskmat to and from its MCP tool shape. ToMCP
+// reports only HasImages, never a signed URL.
+type Deskmat struct {
+	KeycapSetRepo repository.KeycapSetRepository
+}
 
 // ToMCP maps a repository.Deskmat to its MCP tool shape. The owner always
 // sees their own purchase.price; a non-owner sees it only if
-// ownerPrefs.ShowPriceToOthers. KeycapSetID passes through unchecked, even
-// if that set is gone.
-func (d Deskmat) ToMCP(dm repository.Deskmat, isOwner bool, ownerPrefs repository.ProfilePreferences) schema.Deskmat {
+// ownerPrefs.ShowPriceToOthers. KeycapSetID is left out when that set no
+// longer exists. Returns an error if the keycap set can't be read.
+func (d Deskmat) ToMCP(ctx context.Context, dm repository.Deskmat, isOwner bool, ownerPrefs repository.ProfilePreferences) (schema.Deskmat, error) {
+	keycapSetID, err := keycapSetIDToMCP(ctx, d.KeycapSetRepo, dm.UserID, dm.KeycapSetID)
+	if err != nil {
+		return schema.Deskmat{}, err
+	}
+
 	return schema.Deskmat{
 		ID:            dm.ID,
 		Brand:         dm.Brand,
@@ -23,12 +32,12 @@ func (d Deskmat) ToMCP(dm repository.Deskmat, isOwner bool, ownerPrefs repositor
 		ThicknessMM:   dm.ThicknessMM,
 		Material:      dm.Material,
 		StitchedEdges: dm.StitchedEdges,
-		KeycapSetID:   dm.KeycapSetID,
+		KeycapSetID:   keycapSetID,
 		Purchase:      d.purchaseToMCP(dm.Purchase, isOwner, ownerPrefs),
 		Notes:         dm.Notes,
 		Visibility:    ownerVisibility(dm.Visibility, isOwner),
 		HasImages:     d.hasImages(dm, isOwner),
-	}
+	}, nil
 }
 
 // ToMCPSummary lifts order_status and price out of purchase. The price is

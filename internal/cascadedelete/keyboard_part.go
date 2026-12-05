@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/roguekeyboards/mykeebs-api/internal/builddelete"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
@@ -98,7 +99,7 @@ func deleteKeyboardPart(
 	var wg sync.WaitGroup
 	for i, b := range builds {
 		wg.Go(func() {
-			if err := deleteBuildImages(ctx, buildImages, b); err != nil {
+			if err := builddelete.DeleteImages(ctx, buildImages, b); err != nil {
 				errs[i] = fmt.Errorf("deleting images for build %q using keyboard %s %q: %w", b.ID, kind, partID, err)
 				return
 			}

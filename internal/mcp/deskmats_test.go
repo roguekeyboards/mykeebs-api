@@ -79,7 +79,7 @@ func (s *HandleGetDeskmatSuite) get() (schema.GetDeskmatOutput, error) {
 }
 
 func (s *HandleGetDeskmatSuite) TestKeycapSetExists_KeepsID() {
-	s.repo.EXPECT().Get(mock.Anything, callerID, "dm1").Return(&repository.Deskmat{ID: "dm1", KeycapSetID: new("ks1"), Visibility: repository.VisibilityPrivate}, nil)
+	s.repo.EXPECT().Get(mock.Anything, callerID, "dm1").Return(&repository.Deskmat{ID: "dm1", UserID: callerID, KeycapSetID: new("ks1"), Visibility: repository.VisibilityPrivate}, nil)
 	s.keycapSets.EXPECT().Get(mock.Anything, callerID, "ks1").Return(&repository.KeycapSet{ID: "ks1"}, nil)
 	s.noPrefs()
 
@@ -90,7 +90,7 @@ func (s *HandleGetDeskmatSuite) TestKeycapSetExists_KeepsID() {
 }
 
 func (s *HandleGetDeskmatSuite) TestKeycapSetDeleted_OmitsID() {
-	s.repo.EXPECT().Get(mock.Anything, callerID, "dm1").Return(&repository.Deskmat{ID: "dm1", KeycapSetID: new("ks1"), Visibility: repository.VisibilityPrivate}, nil)
+	s.repo.EXPECT().Get(mock.Anything, callerID, "dm1").Return(&repository.Deskmat{ID: "dm1", UserID: callerID, KeycapSetID: new("ks1"), Visibility: repository.VisibilityPrivate}, nil)
 	s.keycapSets.EXPECT().Get(mock.Anything, callerID, "ks1").Return(nil, repository.ErrNotFound)
 	s.noPrefs()
 
@@ -101,8 +101,9 @@ func (s *HandleGetDeskmatSuite) TestKeycapSetDeleted_OmitsID() {
 }
 
 func (s *HandleGetDeskmatSuite) TestKeycapSetReadFails_ReturnsError() {
-	s.repo.EXPECT().Get(mock.Anything, callerID, "dm1").Return(&repository.Deskmat{ID: "dm1", KeycapSetID: new("ks1"), Visibility: repository.VisibilityPrivate}, nil)
+	s.repo.EXPECT().Get(mock.Anything, callerID, "dm1").Return(&repository.Deskmat{ID: "dm1", UserID: callerID, KeycapSetID: new("ks1"), Visibility: repository.VisibilityPrivate}, nil)
 	s.keycapSets.EXPECT().Get(mock.Anything, callerID, "ks1").Return(nil, errors.New("boom"))
+	s.noPrefs()
 
 	_, err := s.get()
 
@@ -137,7 +138,10 @@ func (s *HandleCreateDeskmatSuite) TestValidInput_Creates() {
 		Create(mock.Anything, mock.MatchedBy(func(dm repository.Deskmat) bool {
 			return dm.ID != "" && dm.Brand == "Omnitype" && *dm.Material == "Cork" && *dm.KeycapSetID == "ks1"
 		})).
-		RunAndReturn(func(_ context.Context, dm repository.Deskmat) (*repository.Deskmat, error) { return &dm, nil })
+		RunAndReturn(func(_ context.Context, dm repository.Deskmat) (*repository.Deskmat, error) {
+			dm.UserID = callerID
+			return &dm, nil
+		})
 
 	out, err := s.create(schema.DeskmatInput{Brand: "Omnitype", Name: "Deskpad", Material: new("Cork"), KeycapSetID: new("ks1"), Visibility: "public"})
 

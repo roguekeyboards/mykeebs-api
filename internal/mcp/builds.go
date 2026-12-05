@@ -4,15 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"sync"
 
 	"github.com/google/uuid"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/roguekeyboards/mykeebs-api/internal/authz"
+	"github.com/roguekeyboards/mykeebs-api/internal/builddelete"
 	"github.com/roguekeyboards/mykeebs-api/internal/buildrefs"
-	apictx "github.com/roguekeyboards/mykeebs-api/internal/ctx"
 	"github.com/roguekeyboards/mykeebs-api/internal/log"
 	"github.com/roguekeyboards/mykeebs-api/internal/lookup"
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
@@ -24,12 +23,6 @@ import (
 var errBuildAlreadyExists = errors.New("build already exists")
 
 var errBuildNotFound = errors.New("build not found")
-
-// errNoCaller mirrors [errNoTokenInfo]'s fail-closed shape: unreachable in
-// practice since [identityMiddleware] always sets a caller ID before a tool
-// handler runs, but this fails closed rather than validating references
-// against an empty ownerID if that wiring is ever broken.
-var errNoCaller = errors.New("no caller identity on context")
 
 var createBuildTool = &mcp.Tool{
 	Name:        "create_build",
@@ -117,17 +110,14 @@ func handleListBuilds(
 
 		var wg sync.WaitGroup
 		for i, b := range builds {
-			wg.Add(1)
-			go func(i int, b repository.Build) {
-				defer wg.Done()
-
+			wg.Go(func() {
 				summary, err := mapper.ToMCPSummary(ctx, b, isOwner, ownerPrefs)
 				if err != nil {
 					errs[i] = fmt.Errorf("mapping build %q to MCP summary: %w", b.ID, err)
 					return
 				}
 				items[i] = summary
-			}(i, b)
+			})
 		}
 		wg.Wait()
 
@@ -199,9 +189,9 @@ func handleCreateBuild(
 			return nil, schema.CreateBuildOutput{}, err
 		}
 
-		ownerID, ok := apictx.UserID(ctx)
-		if !ok {
-			return nil, schema.CreateBuildOutput{}, errNoCaller
+		ownerID, err := callerSubject(ctx)
+		if err != nil {
+			return nil, schema.CreateBuildOutput{}, err
 		}
 
 		fieldErrs, err := buildrefs.ValidateReferences(ctx, ownerID, b, keyboardRepo, switchRepo, ecPartRepo, keycapSetRepo, artisanRepo)
@@ -264,9 +254,9 @@ func handleUpdateBuild(
 			return nil, schema.UpdateBuildOutput{}, err
 		}
 
-		ownerID, ok := apictx.UserID(ctx)
-		if !ok {
-			return nil, schema.UpdateBuildOutput{}, errNoCaller
+		ownerID, err := callerSubject(ctx)
+		if err != nil {
+			return nil, schema.UpdateBuildOutput{}, err
 		}
 
 		fieldErrs, err := buildrefs.ValidateReferences(ctx, ownerID, b, keyboardRepo, switchRepo, ecPartRepo, keycapSetRepo, artisanRepo)
@@ -307,18 +297,6 @@ func handleUpdateBuild(
 	}
 }
 
-func buildRefErrors(fieldErrs []buildrefs.FieldError) error {
-	reasons := make([]string, len(fieldErrs))
-	for i, fe := range fieldErrs {
-		if fe.Value == "" {
-			reasons[i] = fe.Field + ": " + fe.Reason
-			continue
-		}
-		reasons[i] = fmt.Sprintf("%s: %q %s", fe.Field, fe.Value, fe.Reason)
-	}
-	return errors.New(strings.Join(reasons, "; "))
-}
-
 func validatedBuild(ctx context.Context, in schema.BuildInput) (repository.Build, error) {
 	b := repomcp.Build{}.FromMCP(in)
 
@@ -339,41 +317,11 @@ func handleDeleteBuild(
 			return nil, schema.DeleteBuildOutput{}, err
 		}
 
-		b, err := buildRepo.Get(ctx, ownerID, in.BuildID)
-		if errors.Is(err, repository.ErrNotFound) {
-			return nil, schema.DeleteBuildOutput{}, nil
-		}
-		if err != nil {
-			log.FromContext(ctx).Error("getting build", log.BuildID, in.BuildID, log.Error, err)
-			return nil, schema.DeleteBuildOutput{}, errors.New("failed to delete build")
-		}
-
-		var errsMu sync.Mutex
-		var errs []error
-		var wg sync.WaitGroup
-		for _, entry := range b.Images {
-			wg.Add(1)
-			go func(key repository.BuildImageKey) {
-				defer wg.Done()
-				if err := images.DeleteBuildImage(ctx, key); err != nil {
-					errsMu.Lock()
-					errs = append(errs, err)
-					errsMu.Unlock()
-				}
-			}(entry.Path)
-		}
-		wg.Wait()
-
-		if err := errors.Join(errs...); err != nil {
-			log.FromContext(ctx).Error("deleting build images", log.BuildID, in.BuildID, log.Error, err)
-			return nil, schema.DeleteBuildOutput{}, errors.New("failed to delete build")
-		}
-
-		err = buildRepo.Delete(ctx, in.BuildID)
+		err = builddelete.Delete(ctx, buildRepo, images, ownerID, in.BuildID)
 		if errors.Is(err, repository.ErrMutationConflict) {
 			return nil, schema.DeleteBuildOutput{}, handleTransactionError(ctx, err, log.BuildID, in.BuildID)
 		}
-		if err != nil && !errors.Is(err, repository.ErrNotFound) {
+		if err != nil {
 			log.FromContext(ctx).Error("deleting build", log.BuildID, in.BuildID, log.Error, err)
 			return nil, schema.DeleteBuildOutput{}, errors.New("failed to delete build")
 		}

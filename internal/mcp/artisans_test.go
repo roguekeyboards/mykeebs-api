@@ -111,7 +111,7 @@ func (s *HandleGetArtisanSuite) get() (schema.GetArtisanOutput, error) {
 }
 
 func (s *HandleGetArtisanSuite) TestKeycapSetExists_KeepsID() {
-	s.repo.EXPECT().Get(mock.Anything, callerID, "a1").Return(&repository.Artisan{ID: "a1", KeycapSetID: new("ks1"), Visibility: repository.VisibilityPrivate}, nil)
+	s.repo.EXPECT().Get(mock.Anything, callerID, "a1").Return(&repository.Artisan{ID: "a1", UserID: callerID, KeycapSetID: new("ks1"), Visibility: repository.VisibilityPrivate}, nil)
 	s.keycapSets.EXPECT().Get(mock.Anything, callerID, "ks1").Return(&repository.KeycapSet{ID: "ks1"}, nil)
 	s.noPrefs()
 
@@ -122,7 +122,7 @@ func (s *HandleGetArtisanSuite) TestKeycapSetExists_KeepsID() {
 }
 
 func (s *HandleGetArtisanSuite) TestKeycapSetDeleted_OmitsID() {
-	s.repo.EXPECT().Get(mock.Anything, callerID, "a1").Return(&repository.Artisan{ID: "a1", KeycapSetID: new("ks1"), Visibility: repository.VisibilityPrivate}, nil)
+	s.repo.EXPECT().Get(mock.Anything, callerID, "a1").Return(&repository.Artisan{ID: "a1", UserID: callerID, KeycapSetID: new("ks1"), Visibility: repository.VisibilityPrivate}, nil)
 	s.keycapSets.EXPECT().Get(mock.Anything, callerID, "ks1").Return(nil, repository.ErrNotFound)
 	s.noPrefs()
 
@@ -133,8 +133,9 @@ func (s *HandleGetArtisanSuite) TestKeycapSetDeleted_OmitsID() {
 }
 
 func (s *HandleGetArtisanSuite) TestKeycapSetReadFails_ReturnsError() {
-	s.repo.EXPECT().Get(mock.Anything, callerID, "a1").Return(&repository.Artisan{ID: "a1", KeycapSetID: new("ks1"), Visibility: repository.VisibilityPrivate}, nil)
+	s.repo.EXPECT().Get(mock.Anything, callerID, "a1").Return(&repository.Artisan{ID: "a1", UserID: callerID, KeycapSetID: new("ks1"), Visibility: repository.VisibilityPrivate}, nil)
 	s.keycapSets.EXPECT().Get(mock.Anything, callerID, "ks1").Return(nil, errors.New("boom"))
+	s.noPrefs()
 
 	_, err := s.get()
 
@@ -169,7 +170,10 @@ func (s *HandleCreateArtisanSuite) TestValidInput_Creates() {
 		Create(mock.Anything, mock.MatchedBy(func(a repository.Artisan) bool {
 			return a.ID != "" && a.Maker == "Rama Works" && *a.Material == "Brass" && *a.KeycapSetID == "ks1"
 		})).
-		RunAndReturn(func(_ context.Context, a repository.Artisan) (*repository.Artisan, error) { return &a, nil })
+		RunAndReturn(func(_ context.Context, a repository.Artisan) (*repository.Artisan, error) {
+			a.UserID = callerID
+			return &a, nil
+		})
 
 	out, err := s.create(schema.ArtisanInput{Maker: "Rama Works", Name: "Enter", Material: new("Brass"), KeycapSetID: new("ks1"), Visibility: "public"})
 

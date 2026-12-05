@@ -23,11 +23,9 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/uploadlimit"
 )
 
-// ListKeycapSets reads the {userId} path value and lists that owner's
-// keycap sets. Anonymous callers are allowed; visibility is scoped to what
-// the caller (if any) may read, per [authz.ReadableVisibilities]. Prices
-// follow [repository.ProfilePreferences.ShowPriceSummary], which only ever
-// hides prices [repoapi.KeycapSet.ToAPI] shows.
+// ListKeycapSets lists the {userId} owner's keycap sets the caller may read,
+// per [authz.ReadableVisibilities]. Prices follow
+// [repository.ProfilePreferences.ShowPriceSummary].
 func ListKeycapSets(repo repository.KeycapSetRepository, buildRepo repository.BuildRepository, kr repoapi.KeycapSet) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -70,10 +68,7 @@ func ListKeycapSets(repo repository.KeycapSetRepository, buildRepo repository.Bu
 		showPrice := ownerPrefs.ShowPriceSummary(isOwner)
 		var wg sync.WaitGroup
 		for i, ks := range sets {
-			wg.Add(1)
-			go func(i int, ks repository.KeycapSet) {
-				defer wg.Done()
-
+			wg.Go(func() {
 				item, err := kr.ToAPI(ctx, ks, isOwner, ownerPrefs, usage)
 				if err != nil {
 					errs[i] = fmt.Errorf("mapping keycap set %q to API: %w", ks.ID, err)
@@ -83,7 +78,7 @@ func ListKeycapSets(repo repository.KeycapSetRepository, buildRepo repository.Bu
 					kr.StripPrices(&item)
 				}
 				items[i] = item
-			}(i, ks)
+			})
 		}
 		wg.Wait()
 
@@ -104,11 +99,8 @@ func ListKeycapSets(repo repository.KeycapSetRepository, buildRepo repository.Bu
 	}
 }
 
-// GetKeycapSet reads the {userId} and {keycapSetId} path values. Anonymous callers
-// are allowed; a keycap set that exists but isn't readable by the caller
-// returns 404, not 403, to avoid revealing it exists. The owner always
-// sees each kit's price; a non-owner's visibility is gated by the owner's
-// Profile preferences - see [repoapi.KeycapSet.ToAPI].
+// GetKeycapSet returns 404, not 403, for a keycap set the caller can't read,
+// so its existence isn't revealed.
 func GetKeycapSet(repo repository.KeycapSetRepository, buildRepo repository.BuildRepository, kr repoapi.KeycapSet) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -166,13 +158,16 @@ func decodeKeycapSetInput(w http.ResponseWriter, r *http.Request) (ks repository
 		return repository.KeycapSet{}, false
 	}
 
-	return repoapi.KeycapSet{}.ToRepo(in), true
+	ks = repoapi.KeycapSet{}.ToRepo(in)
+
+	if !writeLookupErrors(w, lookup.ValidateKeycapSet(r.Context(), ks)) {
+		return repository.KeycapSet{}, false
+	}
+
+	return ks, true
 }
 
-// CreateKeycapSet reads the {userId} path value and requires an
-// authenticated caller. userId must be the caller's own subject; creating
-// in another user's collection returns 404, not 403, to avoid revealing it
-// exists.
+// CreateKeycapSet returns 404, not 403, when {userId} isn't the caller.
 func CreateKeycapSet(keycapSetRepo repository.KeycapSetRepository, kr repoapi.KeycapSet) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -187,10 +182,6 @@ func CreateKeycapSet(keycapSetRepo repository.KeycapSetRepository, kr repoapi.Ke
 			return
 		}
 
-		if !writeLookupErrors(w, lookup.ValidateKeycapSet(r.Context(), ks)) {
-			return
-		}
-
 		ks.ID = uuid.NewString()
 
 		ownerPrefs, err := ownerprefs.Get(r.Context())
@@ -202,9 +193,6 @@ func CreateKeycapSet(keycapSetRepo repository.KeycapSetRepository, kr repoapi.Ke
 
 		created, err := keycapSetRepo.Create(r.Context(), ks)
 		if errors.Is(err, repository.ErrAlreadyExists) {
-			// Practically unreachable - ID is a fresh UUID, not caller
-			// input - but Create's ConditionExpression guards a collision
-			// regardless, so surface it the same way CreateKeyboard does.
 			problem.Conflict(w, "keycap set already exists")
 			return
 		}
@@ -214,8 +202,7 @@ func CreateKeycapSet(keycapSetRepo repository.KeycapSetRepository, kr repoapi.Ke
 			return
 		}
 
-		// isOwner: true, already gated above - owner sees price unconditionally.
-		// A new set has no kits, so no build can use it.
+		// No build can use a set that didn't exist until now.
 		out, err := kr.ToAPI(r.Context(), *created, true, ownerPrefs, availability.Usage{})
 		if err != nil {
 			log.FromContext(r.Context()).Error("mapping keycap set to API", log.Error, err, log.KeycapSetID, created.ID)
@@ -229,10 +216,8 @@ func CreateKeycapSet(keycapSetRepo repository.KeycapSetRepository, kr repoapi.Ke
 	}
 }
 
-// UpdateKeycapSet reads the {userId} and {keycapSetId} path values and requires an
-// authenticated caller. userId must be the caller's own subject; updating
-// another user's keycap set, or one that doesn't exist, both return 404, to
-// avoid revealing it exists.
+// UpdateKeycapSet returns 404 when {userId} isn't the caller or the keycap
+// set doesn't exist.
 func UpdateKeycapSet(keycapSetRepo repository.KeycapSetRepository, buildRepo repository.BuildRepository, kr repoapi.KeycapSet) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -245,10 +230,6 @@ func UpdateKeycapSet(keycapSetRepo repository.KeycapSetRepository, buildRepo rep
 
 		ks, ok := decodeKeycapSetInput(w, r)
 		if !ok {
-			return
-		}
-
-		if !writeLookupErrors(w, lookup.ValidateKeycapSet(r.Context(), ks)) {
 			return
 		}
 
@@ -273,7 +254,6 @@ func UpdateKeycapSet(keycapSetRepo repository.KeycapSetRepository, buildRepo rep
 			return
 		}
 
-		// isOwner: true, already gated above - owner sees price unconditionally.
 		out, err := kr.ToAPI(r.Context(), *updated, true, ownerPrefs, usage)
 		if err != nil {
 			log.FromContext(r.Context()).Error("mapping keycap set to API", log.Error, err, log.KeycapSetID, updated.ID)
@@ -287,14 +267,8 @@ func UpdateKeycapSet(keycapSetRepo repository.KeycapSetRepository, buildRepo rep
 	}
 }
 
-// DeleteKeycapSet reads the {userId} and {keycapSetId} path values and requires an
-// authenticated caller. userId must be the caller's own subject; deleting
-// another user's keycap set returns 404, not 403, to avoid revealing it
-// exists. Idempotent: deleting a set that doesn't exist still returns 204.
-// The on_delete query param (default "block") controls what happens if a
-// build still references any kit in this set: see
-// [cascadedelete.DeleteKeycapSet], which also handles deleting any kit
-// images the set (and any cascaded builds) had.
+// DeleteKeycapSet returns 404 for another user's keycap set and applies the
+// on_delete query param (default block) per [cascadedelete.DeleteKeycapSet].
 func DeleteKeycapSet(
 	keycapSetRepo repository.KeycapSetRepository,
 	buildRepo repository.BuildRepository,
@@ -321,7 +295,7 @@ func DeleteKeycapSet(
 			problem.StillReferenced(w, "keycap set is still referenced by one or more builds", blocked.BuildIDs)
 			return
 		}
-		if err != nil && !errors.Is(err, repository.ErrNotFound) {
+		if err != nil {
 			log.FromContext(r.Context()).Error("deleting keycap set", log.Error, err, log.KeycapSetID, id)
 			problem.Internal(w, "failed to delete keycap set")
 			return
@@ -338,11 +312,8 @@ func DeleteKeycapSet(
 	}
 }
 
-// CreateKeycapKit reads the {userId} and {keycapSetId} (parent set) path values and
-// requires an authenticated caller. Kits have no independent visibility -
-// authorization is entirely the parent set's ownership. userId must be the
-// caller's own subject; adding a kit to another user's set, or to a set
-// that doesn't exist, both return 404, to avoid revealing it exists.
+// CreateKeycapKit returns 404 when {userId} isn't the caller or the set
+// doesn't exist.
 func CreateKeycapKit(keycapSetRepo repository.KeycapSetRepository, kr repoapi.KeycapSet) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -382,7 +353,6 @@ func CreateKeycapKit(keycapSetRepo repository.KeycapSetRepository, kr repoapi.Ke
 			return
 		}
 
-		// isOwner: true - already gated by authz.IsOwner above.
 		out, err := kr.KitToAPI(r.Context(), *created, true, ownerPrefs)
 		if err != nil {
 			log.FromContext(r.Context()).Error("mapping keycap kit to API", log.Error, err, log.KeycapSetID, setID, log.KeycapKitID, created.KitID)
@@ -396,12 +366,8 @@ func CreateKeycapKit(keycapSetRepo repository.KeycapSetRepository, kr repoapi.Ke
 	}
 }
 
-// UpdateKeycapKit reads the {userId}, {keycapSetId} (parent set), and {kitId} path
-// values and requires an authenticated caller. Kits have no independent
-// visibility - authorization is entirely the parent set's ownership.
-// userId must be the caller's own subject; updating a kit on another
-// user's set, a set that doesn't exist, or a kitId that doesn't exist
-// within it, all return 404, to avoid revealing it exists.
+// UpdateKeycapKit returns 404 when {userId} isn't the caller, or the set or
+// kit doesn't exist.
 func UpdateKeycapKit(keycapSetRepo repository.KeycapSetRepository, kr repoapi.KeycapSet) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -442,7 +408,6 @@ func UpdateKeycapKit(keycapSetRepo repository.KeycapSetRepository, kr repoapi.Ke
 			return
 		}
 
-		// isOwner: true - already gated by authz.IsOwner above.
 		out, err := kr.KitToAPI(r.Context(), *updated, true, ownerPrefs)
 		if err != nil {
 			log.FromContext(r.Context()).Error("mapping keycap kit to API", log.Error, err, log.KeycapSetID, setID, log.KeycapKitID, updated.KitID)
@@ -456,14 +421,9 @@ func UpdateKeycapKit(keycapSetRepo repository.KeycapSetRepository, kr repoapi.Ke
 	}
 }
 
-// DeleteKeycapKit reads the {userId}, {keycapSetId} (parent set), and {kitId} path
-// values and requires an authenticated caller. userId must be the caller's
-// own subject; deleting a kit from another user's set, or a set that
-// doesn't exist, both return 404. Idempotent: a kitId not present in the
-// set is not an error. The on_delete query param (default "block")
-// controls what happens if a build still references this kit: see
-// [cascadedelete.DeleteKeycapKit], which also handles deleting any image
-// the kit (and any cascaded builds) had.
+// DeleteKeycapKit returns 404 when {userId} isn't the caller or the set
+// doesn't exist, and 204 for a kit the set doesn't have. It applies the
+// on_delete query param (default block) per [cascadedelete.DeleteKeycapKit].
 func DeleteKeycapKit(
 	keycapSetRepo repository.KeycapSetRepository,
 	buildRepo repository.BuildRepository,
@@ -579,13 +539,8 @@ func SetKeycapKitImage(keycapSetRepo repository.KeycapSetRepository, images repo
 	}
 }
 
-// DeleteKeycapKitImage reads the {userId}, {keycapSetId} (parent set), and
-// {kitId} path values and requires an authenticated caller. userId must be
-// the caller's own subject; removing a kit's image on another user's set,
-// a set that doesn't exist, or a kitId that doesn't exist within it, all
-// return 404, to avoid revealing it exists. Idempotent: a kit with no
-// image already set is not an error. Deletes the S3 object before the DB
-// record, same retry-safety reasoning as [cascadedelete.DeleteKeycapSet].
+// DeleteKeycapKitImage deletes the object before the record, and returns 204
+// for a kit with no image.
 func DeleteKeycapKitImage(keycapSetRepo repository.KeycapSetRepository, images repository.KeycapKitImageStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")

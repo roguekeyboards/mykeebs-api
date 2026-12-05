@@ -26,11 +26,8 @@ func writePart(w http.ResponseWriter, status int, part any) {
 	_ = json.NewEncoder(w).Encode(part)
 }
 
-// CreateKeyboardPlate reads the {userId} and {keyboardId} path values and
-// requires an authenticated caller. A plate has no visibility of its own -
-// authorization is entirely the keyboard's ownership. userId must be the
-// caller's own subject; adding a plate to another user's keyboard, or to
-// one that doesn't exist, both return 404.
+// CreateKeyboardPlate returns 404 when {userId} isn't the caller or the
+// keyboard doesn't exist.
 func CreateKeyboardPlate(keyboardRepo repository.KeyboardRepository, kr repoapi.Keyboard) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -69,7 +66,6 @@ func CreateKeyboardPlate(keyboardRepo repository.KeyboardRepository, kr repoapi.
 			return
 		}
 
-		// isOwner: true - already gated by authz.IsOwner above.
 		out, err := kr.PlateToAPI(*created, true, ownerPrefs)
 		if err != nil {
 			log.FromContext(r.Context()).Error("mapping keyboard plate to API", log.Error, err, log.KeyboardID, keyboardID, log.KeyboardPlateID, created.ID)
@@ -81,10 +77,8 @@ func CreateKeyboardPlate(keyboardRepo repository.KeyboardRepository, kr repoapi.
 	}
 }
 
-// UpdateKeyboardPlate reads the {userId}, {keyboardId} and {plateId} path
-// values and requires an authenticated caller. userId must be the caller's
-// own subject; updating a plate on another user's keyboard, a keyboard
-// that doesn't exist, or a plateId it doesn't have, all return 404.
+// UpdateKeyboardPlate returns 404 when {userId} isn't the caller, or the
+// keyboard or plate doesn't exist.
 func UpdateKeyboardPlate(keyboardRepo repository.KeyboardRepository, kr repoapi.Keyboard) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -124,7 +118,6 @@ func UpdateKeyboardPlate(keyboardRepo repository.KeyboardRepository, kr repoapi.
 			return
 		}
 
-		// isOwner: true - already gated by authz.IsOwner above.
 		out, err := kr.PlateToAPI(*updated, true, ownerPrefs)
 		if err != nil {
 			log.FromContext(r.Context()).Error("mapping keyboard plate to API", log.Error, err, log.KeyboardID, keyboardID, log.KeyboardPlateID, plateID)
@@ -136,12 +129,9 @@ func UpdateKeyboardPlate(keyboardRepo repository.KeyboardRepository, kr repoapi.
 	}
 }
 
-// DeleteKeyboardPlate reads the {userId}, {keyboardId} and {plateId} path
-// values and requires an authenticated caller. userId must be the caller's
-// own subject; deleting a plate from another user's keyboard, or a
-// keyboard that doesn't exist, both return 404. Idempotent: a plateId the
-// keyboard doesn't have is not an error. The on_delete query param
-// (default "block") controls what happens if a build uses the plate: see
+// DeleteKeyboardPlate returns 404 when {userId} isn't the caller or the
+// keyboard doesn't exist, and 204 for a plate the keyboard doesn't have. It
+// applies the on_delete query param (default block) per
 // [cascadedelete.DeleteKeyboardPlate].
 func DeleteKeyboardPlate(
 	keyboardRepo repository.KeyboardRepository,
@@ -208,7 +198,6 @@ func CreateKeyboardPCB(keyboardRepo repository.KeyboardRepository, kr repoapi.Ke
 			return
 		}
 
-		// isOwner: true - already gated by authz.IsOwner above.
 		out, err := kr.PCBToAPI(*created, true, ownerPrefs)
 		if err != nil {
 			log.FromContext(r.Context()).Error("mapping keyboard PCB to API", log.Error, err, log.KeyboardID, keyboardID, log.KeyboardPCBID, created.ID)
@@ -260,7 +249,6 @@ func UpdateKeyboardPCB(keyboardRepo repository.KeyboardRepository, kr repoapi.Ke
 			return
 		}
 
-		// isOwner: true - already gated by authz.IsOwner above.
 		out, err := kr.PCBToAPI(*updated, true, ownerPrefs)
 		if err != nil {
 			log.FromContext(r.Context()).Error("mapping keyboard PCB to API", log.Error, err, log.KeyboardID, keyboardID, log.KeyboardPCBID, pcbID)

@@ -9,8 +9,8 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repoapi"
 )
 
-// ListLookups reads no path values and requires no auth. Returns category
-// names only, not their values (see [GetLookup] for that).
+// ListLookups returns the category names only; see [GetLookup] for their
+// values.
 func ListLookups(w http.ResponseWriter, r *http.Request) {
 	names := lookup.ListCategoryNames(r.Context())
 
@@ -19,7 +19,7 @@ func ListLookups(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(names)
 }
 
-// GetLookup reads the {category} path value and requires no auth.
+// GetLookup returns the {category} lookup's values.
 func GetLookup(w http.ResponseWriter, r *http.Request) {
 	category := r.PathValue("category")
 

@@ -107,8 +107,6 @@ func (s *HandleListSwitchesSuite) TestBuildsError_ReturnsError() {
 	s.Require().EqualError(err, "failed to list switches")
 }
 
-// The caller reading their own collection may see every tier; reading
-// someone else's is capped at public + authenticated.
 func (s *HandleListSwitchesSuite) TestOwnCollection_ReadsAllVisibilityTiers() {
 	s.mockRepo.EXPECT().
 		List(mock.Anything, callerID, []repository.Visibility{
@@ -219,7 +217,7 @@ func (s *HandleListSwitchesSuite) TestNoCallerIdentity_ReturnsError() {
 	handler := handleListSwitches(s.mockRepo, s.mockBuilds, s.mockPrefs)
 	_, _, err := handler(s.T().Context(), nil, schema.ListSwitchesInput{})
 
-	s.Require().ErrorIs(err, errNoCallerIdentity)
+	s.Require().ErrorIs(err, errNoCaller)
 }
 
 func (s *HandleListSwitchesSuite) TestRepositoryError_ReturnsError() {
@@ -327,8 +325,6 @@ func (s *HandleGetSwitchSuite) TestNotFound_ReturnsNotFound() {
 	s.Require().ErrorIs(err, errSwitchNotFound)
 }
 
-// An unreadable switch must be indistinguishable from a missing one, so a
-// caller can't probe for the existence of another user's private items.
 func (s *HandleGetSwitchSuite) TestOtherUsersPrivateSwitch_ReturnsNotFound() {
 	s.mockRepo.EXPECT().
 		Get(mock.Anything, otherID, "sw-1").
@@ -431,8 +427,6 @@ func (s *HandleGetSwitchSuite) TestRepositoryError_ReturnsError() {
 	s.Require().ErrorContains(err, "failed to get switch")
 }
 
-// validInput is the minimal body satisfying the required fields, for tests
-// that care about something other than required-field handling.
 func validInput() schema.SwitchInput {
 	return schema.SwitchInput{
 		Brand:      "Gateron",
@@ -711,8 +705,6 @@ func (s *HandleDeleteSwitchSuite) TestImageDeleteFails_ReturnsError_DoesNotDelet
 	_, _, err := handler(callerContext(s.T()), nil, schema.DeleteSwitchInput{SwitchID: "sw-1"})
 
 	s.Require().Error(err)
-	// mockSwitches has no .EXPECT() for Delete - verifies the DB record
-	// was never touched.
 }
 
 type HandleSetSwitchImageSuite struct {
@@ -733,13 +725,10 @@ func (s *HandleSetSwitchImageSuite) SetupTest() {
 	s.mockUploads = mocks.NewMockUploadCounter(s.T())
 }
 
-// previousSwitchImageKey is sw-1's image key before a replacement.
 func previousSwitchImageKey() repository.SwitchImageKey {
 	return repository.SwitchImageKey("switches/" + callerID + "/sw-1/image/old-upload")
 }
 
-// newSwitchImageKey matches a freshly minted per-upload key for sw-1, which
-// must never be the previous image's key.
 func newSwitchImageKey() any {
 	return mock.MatchedBy(func(k repository.SwitchImageKey) bool {
 		return strings.HasPrefix(string(k), "switches/"+callerID+"/sw-1/image/") && k != previousSwitchImageKey()
@@ -833,8 +822,6 @@ func (s *HandleSetSwitchImageSuite) TestPresignError_ReturnsError() {
 	_, err := s.call()
 
 	s.Require().Error(err)
-	// No .EXPECT() for Delete or SetImagePath - verifies neither the
-	// previous object nor the DB was touched when presigning fails.
 }
 
 func (s *HandleSetSwitchImageSuite) TestDeletePreviousError_ReturnsError() {
@@ -853,8 +840,6 @@ func (s *HandleSetSwitchImageSuite) TestDeletePreviousError_ReturnsError() {
 	_, err := s.call()
 
 	s.Require().Error(err)
-	// No .EXPECT() for SetImagePath - the pointer stays on the previous
-	// image, which still exists.
 }
 
 type HandleDeleteSwitchImageSuite struct {
@@ -945,8 +930,6 @@ func (s *HandleDeleteSwitchImageSuite) TestS3DeleteError_ReturnsError_DoesNotCle
 	_, _, err := handler(callerContext(s.T()), nil, schema.DeleteSwitchImageInput{SwitchID: "sw-1"})
 
 	s.Require().ErrorContains(err, "failed to delete switch image")
-	// mockSwitches has no .EXPECT() for ClearImagePath - verifies the DB
-	// record was never touched.
 }
 
 func (s *HandleCreateSwitchSuite) TestReturnsOwnersCurrencyWithPrice() {

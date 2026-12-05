@@ -10,9 +10,6 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// ImageModerationSuite covers who sees which images by moderation status:
-// the owner sees every image with its status; anyone else sees approved
-// images only, with no status.
 type ImageModerationSuite struct {
 	suite.Suite
 }

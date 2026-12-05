@@ -189,12 +189,8 @@ func validatedECPart(ctx context.Context, in schema.ECPartInput) (repository.ECP
 		return repository.ECPart{}, err
 	}
 
-	if fieldErrs := ecpartvalidate.Validate(p); len(fieldErrs) > 0 {
-		reasons := make([]string, len(fieldErrs))
-		for i, fe := range fieldErrs {
-			reasons[i] = fe.Field + ": " + fe.Reason
-		}
-		return repository.ECPart{}, errors.New(strings.Join(reasons, "; "))
+	if err := ecPartErrors(ecpartvalidate.Validate(p)); err != nil {
+		return repository.ECPart{}, err
 	}
 
 	return p, nil

@@ -23,10 +23,9 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/uploadlimit"
 )
 
-// ListECParts reads the {userId} path value and lists that owner's EC
-// parts, optionally only those of the part_type query param's type.
-// Anonymous callers are allowed; visibility is scoped to what the caller
-// (if any) may read, per [authz.ReadableVisibilities]. Prices follow
+// ListECParts lists the {userId} owner's EC parts the caller may read, per
+// [authz.ReadableVisibilities], optionally only those of the part_type query
+// param's type. Prices follow
 // [repository.ProfilePreferences.ShowPriceSummary].
 func ListECParts(repo repository.ECPartRepository, er repoapi.ECPart) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -91,9 +90,8 @@ func ListECParts(repo repository.ECPartRepository, er repoapi.ECPart) http.Handl
 	}
 }
 
-// GetECPart reads the {userId} and {ecPartId} path values. Anonymous
-// callers are allowed; a part that exists but isn't readable by the caller
-// returns 404, not 403, to avoid revealing it exists.
+// GetECPart returns 404, not 403, for an EC part the caller can't read, so
+// its existence isn't revealed.
 func GetECPart(repo repository.ECPartRepository, er repoapi.ECPart) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -151,21 +149,14 @@ func decodeECPartInput(w http.ResponseWriter, r *http.Request) (repository.ECPar
 		return repository.ECPart{}, false
 	}
 
-	if fieldErrs := ecpartvalidate.Validate(p); len(fieldErrs) > 0 {
-		invalidParams := make([]problem.InvalidParam, len(fieldErrs))
-		for i, fe := range fieldErrs {
-			invalidParams[i] = problem.InvalidParam{Name: fe.Field, Reason: fe.Reason}
-		}
-		problem.ValidationFailed(w, "one or more fields are invalid", invalidParams)
+	if !writeECPartErrors(w, ecpartvalidate.Validate(p)) {
 		return repository.ECPart{}, false
 	}
 
 	return p, true
 }
 
-// CreateECPart reads the {userId} path value and requires an authenticated
-// caller. userId must be the caller's own subject; creating in another
-// user's collection returns 404, not 403, to avoid revealing it exists.
+// CreateECPart returns 404, not 403, when {userId} isn't the caller.
 func CreateECPart(repo repository.ECPartRepository, er repoapi.ECPart) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !authz.IsOwner(r.Context(), r.PathValue("userId")) {
@@ -210,10 +201,8 @@ func CreateECPart(repo repository.ECPartRepository, er repoapi.ECPart) http.Hand
 	}
 }
 
-// UpdateECPart reads the {userId} and {ecPartId} path values and requires
-// an authenticated caller. userId must be the caller's own subject;
-// updating another user's part, or one that doesn't exist, both return
-// 404, to avoid revealing it exists.
+// UpdateECPart returns 404 when {userId} isn't the caller or the EC part
+// doesn't exist.
 func UpdateECPart(repo repository.ECPartRepository, er repoapi.ECPart) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("ecPartId")
@@ -254,13 +243,10 @@ func UpdateECPart(repo repository.ECPartRepository, er repoapi.ECPart) http.Hand
 	}
 }
 
-// SetECPartImage reads the {userId} and {ecPartId} path values and requires
-// an authenticated caller. userId must be the caller's own subject;
-// setting the image on another user's part, or one that doesn't exist,
-// both return 404. The response is a presigned S3 PUT URL; presigning runs
-// before the repository write, and a previous image's object is deleted
-// before the pointer moves, as in [SetSwitchImage]. Each issued URL counts
-// against the daily upload limit.
+// SetECPartImage returns a presigned PUT URL for the part's image. It
+// presigns before recording the new path, and deletes the previous object
+// before the pointer moves, as in [SetSwitchImage]. Each URL counts against
+// the daily upload limit.
 func SetECPartImage(repo repository.ECPartRepository, images repository.ECPartImageStore, uploads *uploadlimit.Limiter) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -323,10 +309,8 @@ func SetECPartImage(repo repository.ECPartRepository, images repository.ECPartIm
 	}
 }
 
-// DeleteECPartImage reads the {userId} and {ecPartId} path values and
-// requires an authenticated caller. userId must be the caller's own
-// subject; another user's part, or one that doesn't exist, both return
-// 404. Idempotent. Deletes the S3 object before the DB record.
+// DeleteECPartImage deletes the object before the record, and returns 204
+// for a part with no image.
 func DeleteECPartImage(repo repository.ECPartRepository, images repository.ECPartImageStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")

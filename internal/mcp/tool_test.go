@@ -16,8 +16,6 @@ const (
 	otherID  = "other-0002"
 )
 
-// callerContext mimics what identityMiddleware puts on ctx for a verified
-// caller, since these handlers run downstream of it.
 func callerContext(t *testing.T) context.Context {
 	t.Helper()
 

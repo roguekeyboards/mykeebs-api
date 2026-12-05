@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -157,8 +156,10 @@ func GetArtisan(repo repository.ArtisanRepository, buildRepo repository.BuildRep
 // decodeArtisanInput writes the error response itself when the body is
 // invalid.
 func decodeArtisanInput(
-	ctx context.Context, w http.ResponseWriter, r *http.Request, ownerID string, keycapSetRepo repository.KeycapSetRepository,
+	w http.ResponseWriter, r *http.Request, ownerID string, keycapSetRepo repository.KeycapSetRepository,
 ) (a repository.Artisan, ok bool) {
+	ctx := r.Context()
+
 	var in api.ArtisanInput
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		problem.BadRequest(w, "invalid request body")
@@ -197,7 +198,7 @@ func CreateArtisan(repo repository.ArtisanRepository, keycapSetRepo repository.K
 			return
 		}
 
-		a, ok := decodeArtisanInput(r.Context(), w, r, ownerID, keycapSetRepo)
+		a, ok := decodeArtisanInput(w, r, ownerID, keycapSetRepo)
 		if !ok {
 			return
 		}
@@ -249,7 +250,7 @@ func UpdateArtisan(
 			return
 		}
 
-		a, ok := decodeArtisanInput(r.Context(), w, r, ownerID, keycapSetRepo)
+		a, ok := decodeArtisanInput(w, r, ownerID, keycapSetRepo)
 		if !ok {
 			return
 		}

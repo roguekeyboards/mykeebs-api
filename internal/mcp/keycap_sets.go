@@ -184,8 +184,7 @@ func handleCreateKeycapSet(
 			return nil, schema.CreateKeycapSetOutput{}, errors.New("failed to create keycap set")
 		}
 
-		// isOwner: true, this always targets the caller's own collection.
-		// A new set has no kits, so no build can use it.
+		// No build can use a set that didn't exist until now.
 		return nil, schema.CreateKeycapSetOutput{KeycapSet: repomcp.KeycapSet{}.ToMCP(*created, true, ownerPrefs, availability.Usage{})}, nil
 	}
 }
@@ -224,7 +223,6 @@ func handleUpdateKeycapSet(
 			return nil, schema.UpdateKeycapSetOutput{}, mutErr
 		}
 
-		// isOwner: true, this always targets the caller's own collection.
 		return nil, schema.UpdateKeycapSetOutput{KeycapSet: repomcp.KeycapSet{}.ToMCP(*updated, true, ownerPrefs, usage)}, nil
 	}
 }
@@ -247,7 +245,7 @@ func handleDeleteKeycapSet(
 		if blocked, ok := errors.AsType[*cascadedelete.BlockedError](err); ok {
 			return nil, schema.DeleteKeycapSetOutput{}, fmt.Errorf("keycap set is still referenced by builds: %s", strings.Join(blocked.BuildIDs, ", "))
 		}
-		if err != nil && !errors.Is(err, repository.ErrNotFound) {
+		if err != nil {
 			log.FromContext(ctx).Error("deleting keycap set", log.KeycapSetID, in.KeycapSetID, log.Error, err)
 			return nil, schema.DeleteKeycapSetOutput{}, errors.New("failed to delete keycap set")
 		}
@@ -292,7 +290,6 @@ func handleCreateKeycapKit(
 			return nil, schema.CreateKeycapKitOutput{}, mutErr
 		}
 
-		// isOwner: true - a kit is always added to the caller's own set.
 		return nil, schema.CreateKeycapKitOutput{KeycapKit: repomcp.KeycapSet{}.KitToMCP(*created, true, ownerPrefs)}, nil
 	}
 }
@@ -320,7 +317,6 @@ func handleUpdateKeycapKit(
 			return nil, schema.UpdateKeycapKitOutput{}, mutErr
 		}
 
-		// isOwner: true - a kit is always updated on the caller's own set.
 		return nil, schema.UpdateKeycapKitOutput{KeycapKit: repomcp.KeycapSet{}.KitToMCP(*updated, true, ownerPrefs)}, nil
 	}
 }

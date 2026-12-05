@@ -10,8 +10,6 @@ import (
 // to and from its identically-shaped schema.ECPartPurchase/
 // schema.ECPartPurchaseInput.
 
-// Dates pass through as strings, unlike repoapi, so this can't fail on a
-// malformed one.
 func bulkPurchasesToMCP[T any](
 	ps repository.BulkPurchases, isOwner bool, ownerPrefs repository.ProfilePreferences, conv func(schema.SwitchPurchase) T,
 ) []T {

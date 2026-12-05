@@ -3,23 +3,39 @@ package repomcp
 import (
 	"testing"
 
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
+	"github.com/roguekeyboards/mykeebs-api/internal/repository/mocks"
 )
 
 type DeskmatMCPSuite struct {
 	suite.Suite
+
+	keycapSets *mocks.MockKeycapSetRepository
 }
 
 func TestDeskmatMCPSuite(t *testing.T) {
 	suite.Run(t, new(DeskmatMCPSuite))
 }
 
+func (s *DeskmatMCPSuite) SetupTest() {
+	s.keycapSets = mocks.NewMockKeycapSetRepository(s.T())
+}
+
+func (s *DeskmatMCPSuite) toMCP(isOwner bool) schema.Deskmat {
+	s.keycapSets.EXPECT().Get(mock.Anything, "alice", "ks-1").Return(&repository.KeycapSet{ID: "ks-1"}, nil)
+	out, err := Deskmat{KeycapSetRepo: s.keycapSets}.ToMCP(s.T().Context(), deskmatFixture(), isOwner, repository.ProfilePreferences{Currency: "USD"})
+	s.Require().NoError(err)
+	return out
+}
+
 func deskmatFixture() repository.Deskmat {
 	return repository.Deskmat{
 		ID:            "dm-1",
+		UserID:        "alice",
 		Brand:         "Omnitype",
 		Name:          "Deskpad",
 		WidthMM:       new(900.0),
@@ -53,11 +69,11 @@ func (s *DeskmatMCPSuite) TestToMCP_MapsAllFields() {
 		Notes:         new("reversible"),
 		Visibility:    new("public"),
 		HasImages:     true,
-	}, Deskmat{}.ToMCP(deskmatFixture(), true, repository.ProfilePreferences{Currency: "USD"}))
+	}, s.toMCP(true))
 }
 
 func (s *DeskmatMCPSuite) TestToMCP_NonOwnerWithoutShowPriceToOthers_OmitsPriceAndVisibility() {
-	out := Deskmat{}.ToMCP(deskmatFixture(), false, repository.ProfilePreferences{Currency: "USD"})
+	out := s.toMCP(false)
 
 	s.Nil(out.Visibility)
 	s.Equal(&schema.DeskmatPurchase{Vendor: new("Omnitype"), OrderStatus: new("Delivered")}, out.Purchase)

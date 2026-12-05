@@ -42,7 +42,6 @@ func (s *NewSuite) SetupTest() {
 	s.T().Cleanup(s.srv.Close)
 }
 
-// bearer adds the token the mock verifier accepts.
 type bearer struct{}
 
 func (bearer) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -65,9 +64,6 @@ func (s *NewSuite) TestAdvertisesToolsWithoutListChanged() {
 	s.False(tools.ListChanged)
 }
 
-// A held-open subscriptions/listen can only end in Lambda's timeout, so even
-// a client that ignores the capabilities and asks for tool changes must get
-// an immediate answer.
 func (s *NewSuite) TestSubscriptionsListenReturnsImmediately() {
 	body := `{"jsonrpc":"2.0","id":1,"method":"subscriptions/listen","params":{` +
 		`"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28",` +

@@ -20,8 +20,6 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository/mocks"
 )
 
-// partRequest builds a request against keyboard kb1 owned by alice, with
-// partParam/partID set when the route names a part.
 func partRequest(ctx context.Context, method, target, body, partParam, partID string) *http.Request {
 	ctx = ownerprefs.WithPreferences(ctx, repository.ProfilePreferences{Currency: "EUR"})
 	req := httptest.NewRequestWithContext(ctx, method, target, strings.NewReader(body))

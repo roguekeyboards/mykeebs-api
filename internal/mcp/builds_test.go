@@ -55,10 +55,6 @@ func (s *HandleCreateBuildSuite) handler() mcp.ToolHandlerFor[schema.CreateBuild
 	return handleCreateBuild(s.mockBuilds, s.mockKeyboards, s.mockSwitches, s.mockECParts, s.mockKeycaps, s.mockArtisans, s.mockPrefs)
 }
 
-// stubOwnedKeyboard arranges keyboardRepo.Get to report "kb-1" as existing
-// and owned by the test caller - the default reference-validation outcome
-// most tests below want, so the handler under test can proceed to the
-// behavior they're actually asserting on.
 func (s *HandleCreateBuildSuite) stubOwnedKeyboard() {
 	s.mockKeyboards.EXPECT().
 		Get(mock.Anything, mock.Anything, "kb-1").
@@ -766,8 +762,6 @@ func (s *HandleDeleteBuildSuite) TestImageDeleteFails_ReturnsError_DoesNotDelete
 	_, _, err := handler(callerContext(s.T()), nil, schema.DeleteBuildInput{BuildID: "build-1"})
 
 	s.Require().Error(err)
-	// mockBuilds has no .EXPECT() for Delete - verifies the DB record was
-	// never touched.
 }
 
 func (s *HandleDeleteBuildSuite) TestRepositoryError_ReturnsError() {
@@ -1030,8 +1024,6 @@ func (s *HandleDeleteBuildImageSuite) TestImageDeleteFailure_ReturnsError_DoesNo
 	_, _, err := handler(callerContext(s.T()), nil, schema.DeleteBuildImageInput{BuildID: "build-1", ImageID: "img-1"})
 
 	s.Require().ErrorContains(err, "failed to delete build image")
-	// mockBuilds has no .EXPECT() for DeleteImage - verifies the DB record
-	// was never touched.
 }
 
 func (s *HandleListBuildsSuite) TestOwnCollection_IncludesVisibility() {

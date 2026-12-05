@@ -7,18 +7,13 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/switchsplit"
 )
 
-// Switch maps repository.Switch to and from its MCP tool shape. It has no
-// dependencies - unlike repoapi.Switch, this never signs an image URL;
-// ToMCP reports only HasImage.
+// Switch maps repository.Switch to and from its MCP tool shape. ToMCP
+// reports only HasImage, never a signed URL.
 type Switch struct{}
 
-// ToMCP maps a repository.Switch to its MCP tool shape. Optional fields
-// pass through as pointers rather than being dereferenced, so a recorded
-// zero survives the round trip instead of being indistinguishable from
-// unset - the same reason [repoapi.Switch.ToAPI] keeps them. The nested
-// material/force/spring groups still collapse to nil when every field in
-// them is unset, so an all-empty group is omitted entirely. The owner
-// always sees their own purchases' prices; a non-owner sees them only if
+// ToMCP maps a repository.Switch to its MCP tool shape, leaving out a
+// material, force or spring group with no field set. The owner always sees
+// their own purchases' prices; a non-owner sees them only if
 // ownerPrefs.ShowPriceToOthers. usage is what the owner's current builds
 // use.
 func (s Switch) ToMCP(sw repository.Switch, isOwner bool, ownerPrefs repository.ProfilePreferences, usage availability.Usage) schema.Switch {
@@ -71,10 +66,7 @@ func (s Switch) ToMCPSummary(sw repository.Switch, isOwner bool, ownerPrefs repo
 		summary.Price = sw.Purchases.TotalPrice()
 	}
 	summary.Currency = ownerPrefs.CurrencyFor(summary.Price)
-	if isOwner {
-		v := string(sw.Visibility)
-		summary.Visibility = &v
-	}
+	summary.Visibility = ownerVisibility(sw.Visibility, isOwner)
 
 	return summary
 }

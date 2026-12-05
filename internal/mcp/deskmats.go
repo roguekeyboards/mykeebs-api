@@ -118,16 +118,6 @@ func handleGetDeskmat(
 			return nil, schema.GetDeskmatOutput{}, err
 		}
 
-		if dm.KeycapSetID != nil {
-			_, err := keycapSetRepo.Get(ctx, ownerID, *dm.KeycapSetID)
-			if errors.Is(err, repository.ErrNotFound) {
-				dm.KeycapSetID = nil
-			} else if err != nil {
-				log.FromContext(ctx).Error("getting deskmat's keycap set", log.Error, err, log.DeskmatID, in.DeskmatID)
-				return nil, schema.GetDeskmatOutput{}, errors.New("failed to get deskmat")
-			}
-		}
-
 		isOwner := authz.IsOwner(ctx, ownerID)
 		ownerPrefs, err := prefs.GetPreferences(ctx, ownerID)
 		if err != nil {
@@ -135,7 +125,13 @@ func handleGetDeskmat(
 			return nil, schema.GetDeskmatOutput{}, errors.New("failed to get deskmat")
 		}
 
-		return nil, schema.GetDeskmatOutput{Deskmat: repomcp.Deskmat{}.ToMCP(*dm, isOwner, ownerPrefs)}, nil
+		out, err := repomcp.Deskmat{KeycapSetRepo: keycapSetRepo}.ToMCP(ctx, *dm, isOwner, ownerPrefs)
+		if err != nil {
+			log.FromContext(ctx).Error("mapping deskmat to MCP", log.Error, err, log.DeskmatID, in.DeskmatID)
+			return nil, schema.GetDeskmatOutput{}, errors.New("failed to get deskmat")
+		}
+
+		return nil, schema.GetDeskmatOutput{Deskmat: out}, nil
 	}
 }
 
@@ -167,7 +163,13 @@ func handleCreateDeskmat(
 			return nil, schema.CreateDeskmatOutput{}, errors.New("failed to create deskmat")
 		}
 
-		return nil, schema.CreateDeskmatOutput{Deskmat: repomcp.Deskmat{}.ToMCP(*created, true, ownerPrefs)}, nil
+		out, err := repomcp.Deskmat{KeycapSetRepo: keycapSetRepo}.ToMCP(ctx, *created, true, ownerPrefs)
+		if err != nil {
+			log.FromContext(ctx).Error("mapping deskmat to MCP", log.Error, err, log.DeskmatID, dm.ID)
+			return nil, schema.CreateDeskmatOutput{}, errors.New("failed to create deskmat")
+		}
+
+		return nil, schema.CreateDeskmatOutput{Deskmat: out}, nil
 	}
 }
 
@@ -195,7 +197,13 @@ func handleUpdateDeskmat(
 			return nil, schema.UpdateDeskmatOutput{}, mutErr
 		}
 
-		return nil, schema.UpdateDeskmatOutput{Deskmat: repomcp.Deskmat{}.ToMCP(*updated, true, ownerPrefs)}, nil
+		out, err := repomcp.Deskmat{KeycapSetRepo: keycapSetRepo}.ToMCP(ctx, *updated, true, ownerPrefs)
+		if err != nil {
+			log.FromContext(ctx).Error("mapping deskmat to MCP", log.Error, err, log.DeskmatID, dm.ID)
+			return nil, schema.UpdateDeskmatOutput{}, errors.New("failed to update deskmat")
+		}
+
+		return nil, schema.UpdateDeskmatOutput{Deskmat: out}, nil
 	}
 }
 

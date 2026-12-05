@@ -7,7 +7,6 @@
 package validate
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -45,20 +44,6 @@ func Check(x Validatable) []FieldError {
 	var errs []FieldError
 	x.Validate(&V{errs: &errs})
 	return errs
-}
-
-// Error joins Check's result into one error, or returns nil.
-func Error(x Validatable) error {
-	errs := Check(x)
-	if len(errs) == 0 {
-		return nil
-	}
-
-	reasons := make([]string, len(errs))
-	for i, fe := range errs {
-		reasons[i] = fe.Field + ": " + fe.Reason
-	}
-	return errors.New(strings.Join(reasons, "; "))
 }
 
 // At returns a V for the object at field.

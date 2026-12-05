@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/roguekeyboards/mykeebs-api/internal/authz"
+	"github.com/roguekeyboards/mykeebs-api/internal/builddelete"
 	"github.com/roguekeyboards/mykeebs-api/internal/buildrefs"
 	"github.com/roguekeyboards/mykeebs-api/internal/handlers/api"
 	"github.com/roguekeyboards/mykeebs-api/internal/log"
@@ -41,24 +42,10 @@ func validateBuildReferences(
 	return writeReferenceErrors(w, fieldErrs)
 }
 
-// writeReferenceErrors writes a 400 naming each of fieldErrs, or nothing if
-// there are none.
-func writeReferenceErrors(w http.ResponseWriter, fieldErrs []buildrefs.FieldError) (ok bool) {
-	if len(fieldErrs) == 0 {
-		return true
-	}
-
-	invalidParams := make([]problem.InvalidParam, len(fieldErrs))
-	for i, fe := range fieldErrs {
-		invalidParams[i] = problem.InvalidParam{Name: fe.Field, Reason: fe.Reason}
-	}
-	problem.ValidationFailed(w, "one or more fields do not reference resources in your collection", invalidParams)
-	return false
-}
-
-// ListBuilds handles GET /v1/users/{userId}/builds. Prices follow
-// [repository.ProfilePreferences.ShowPriceSummary], which only ever hides
-// prices [repoapi.Build.ToAPI] shows.
+// ListBuilds lists the {userId} owner's builds the caller may read, per
+// [authz.ReadableVisibilities], optionally only those of the keyboard_id
+// query param's keyboard. Prices follow
+// [repository.ProfilePreferences.ShowPriceSummary].
 func ListBuilds(
 	repo repository.BuildRepository,
 	br repoapi.Build,
@@ -98,10 +85,7 @@ func ListBuilds(
 		showPrice := ownerPrefs.ShowPriceSummary(isOwner)
 		var wg sync.WaitGroup
 		for i, b := range builds {
-			wg.Add(1)
-			go func(i int, b repository.Build) {
-				defer wg.Done()
-
+			wg.Go(func() {
 				item, err := br.ToAPI(ctx, b, isOwner, ownerPrefs)
 				if err != nil {
 					errs[i] = fmt.Errorf("mapping build %q to API: %w", b.ID, err)
@@ -111,7 +95,7 @@ func ListBuilds(
 					br.StripPrices(&item)
 				}
 				items[i] = item
-			}(i, b)
+			})
 		}
 		wg.Wait()
 
@@ -132,10 +116,8 @@ func ListBuilds(
 	}
 }
 
-// GetBuild returns 404, not 403, for a build that exists but isn't
-// readable by the caller, to avoid revealing it exists. The owner always
-// sees their own price; a non-owner's visibility is gated by the owner's
-// Profile preferences - see [repoapi.Build.ToAPI].
+// GetBuild returns 404, not 403, for a build the caller can't read, so its
+// existence isn't revealed.
 func GetBuild(
 	repo repository.BuildRepository,
 	br repoapi.Build,
@@ -182,8 +164,7 @@ func GetBuild(
 	}
 }
 
-// CreateBuild returns 404, not 403, when creating in another user's
-// collection, to avoid revealing it exists.
+// CreateBuild returns 404, not 403, when {userId} isn't the caller.
 func CreateBuild(
 	buildRepo repository.BuildRepository,
 	br repoapi.Build,
@@ -228,9 +209,6 @@ func CreateBuild(
 
 		created, err := buildRepo.Create(r.Context(), b)
 		if errors.Is(err, repository.ErrAlreadyExists) {
-			// Practically unreachable - ID is a fresh UUID, not caller
-			// input - but Create's ConditionExpression guards a collision
-			// regardless, so surface it the same way CreateKeycapSet does.
 			problem.Conflict(w, "build already exists")
 			return
 		}
@@ -245,7 +223,6 @@ func CreateBuild(
 			return
 		}
 
-		// isOwner: true, already gated above - owner sees price unconditionally.
 		out, err := br.ToAPI(r.Context(), *created, true, ownerPrefs)
 		if err != nil {
 			log.FromContext(r.Context()).Error("mapping build to API", log.Error, err, log.BuildID, created.ID)
@@ -259,10 +236,8 @@ func CreateBuild(
 	}
 }
 
-// UpdateBuild reads the {userId} and {buildId} path values and requires an
-// authenticated caller. userId must be the caller's own subject; updating
-// another user's build, or one that doesn't exist, both return 404, to
-// avoid revealing it exists.
+// UpdateBuild returns 404 when {userId} isn't the caller or the build
+// doesn't exist.
 func UpdateBuild(
 	buildRepo repository.BuildRepository,
 	br repoapi.Build,
@@ -311,7 +286,6 @@ func UpdateBuild(
 			return
 		}
 
-		// isOwner: true, already gated above - owner sees price unconditionally.
 		out, err := br.ToAPI(r.Context(), *updated, true, ownerPrefs)
 		if err != nil {
 			log.FromContext(r.Context()).Error("mapping build to API", log.Error, err, log.BuildID, updated.ID)
@@ -389,13 +363,8 @@ func AddBuildImage(buildRepo repository.BuildRepository, images repository.Build
 	}
 }
 
-// DeleteBuildImage reads the {userId}, {buildId}, and {imageId} path values
-// and requires an authenticated caller. userId must be the caller's own
-// subject; removing an image from another user's build always returns 404.
-// Idempotent: an imageId not present on the build is not an error. Deletes
-// the S3 object before the DB record, so a failure at either step can be
-// safely retried to completion: S3's DeleteObject is idempotent, so nothing
-// is orphaned and no failure is masked by a false-success retry.
+// DeleteBuildImage deletes the object before the record, and returns 204 for
+// an image the build doesn't have.
 func DeleteBuildImage(buildRepo repository.BuildRepository, images repository.BuildImageStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -433,12 +402,8 @@ func DeleteBuildImage(buildRepo repository.BuildRepository, images repository.Bu
 	}
 }
 
-// DeleteBuild reads the {userId} and {buildId} path values and requires an
-// authenticated caller. userId must be the caller's own subject; deleting
-// another user's build always returns 404. Deleting is idempotent: a build
-// that doesn't exist returns 204. Deletes every image's S3 object before
-// the DB record, aborting before the DB delete if any S3 delete fails,
-// same retry-safety reasoning as [DeleteBuildImage].
+// DeleteBuild returns 404 when {userId} isn't the caller, and 204 for a
+// build that doesn't exist. See [builddelete.Delete].
 func DeleteBuild(buildRepo repository.BuildRepository, images repository.BuildImageStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -449,49 +414,13 @@ func DeleteBuild(buildRepo repository.BuildRepository, images repository.BuildIm
 			return
 		}
 
-		ctx := r.Context()
-
-		b, err := buildRepo.Get(ctx, ownerID, id)
-		if errors.Is(err, repository.ErrNotFound) {
-			w.WriteHeader(http.StatusNoContent)
+		err := builddelete.Delete(r.Context(), buildRepo, images, ownerID, id)
+		if errors.Is(err, repository.ErrMutationConflict) {
+			handleTransactionError(w, r, err, log.BuildID, id)
 			return
 		}
 		if err != nil {
-			log.FromContext(ctx).Error("getting build", log.Error, err, log.BuildID, id)
-			problem.Internal(w, "failed to delete build")
-			return
-		}
-
-		var errsMu sync.Mutex
-		var errs []error
-		var wg sync.WaitGroup
-		for _, entry := range b.Images {
-			wg.Add(1)
-			go func(key repository.BuildImageKey) {
-				defer wg.Done()
-				if err := images.DeleteBuildImage(ctx, key); err != nil {
-					errsMu.Lock()
-					errs = append(errs, err)
-					errsMu.Unlock()
-				}
-			}(entry.Path)
-		}
-		wg.Wait()
-
-		if err := errors.Join(errs...); err != nil {
-			log.FromContext(ctx).Error("deleting build images", log.Error, err, log.BuildID, id)
-			problem.Internal(w, "failed to delete build")
-			return
-		}
-
-		err = buildRepo.Delete(ctx, id)
-		if errors.Is(err, repository.ErrMutationConflict) {
-			log.FromContext(ctx).Warn("mutation conflict deleting build", log.BuildID, id)
-			problem.Conflict(w, "the resource is being modified concurrently, please retry")
-			return
-		}
-		if err != nil && !errors.Is(err, repository.ErrNotFound) {
-			log.FromContext(ctx).Error("deleting build", log.Error, err, log.BuildID, id)
+			log.FromContext(r.Context()).Error("deleting build", log.Error, err, log.BuildID, id)
 			problem.Internal(w, "failed to delete build")
 			return
 		}
