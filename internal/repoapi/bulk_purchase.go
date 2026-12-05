@@ -66,7 +66,7 @@ func bulkPurchasesToRepo(purchases *[]api.BulkPurchaseInput) repository.BulkPurc
 	for i, p := range *purchases {
 		out[i] = bulkPurchaseToRepo(p)
 	}
-	return out.WithoutEmpty()
+	return out
 }
 
 func bulkPurchaseToRepo(p api.BulkPurchaseInput) repository.BulkPurchase {
@@ -74,7 +74,7 @@ func bulkPurchaseToRepo(p api.BulkPurchaseInput) repository.BulkPurchase {
 		Vendor:      p.Vendor,
 		Price:       p.Price,
 		OrderStatus: p.OrderStatus,
-		Quantity:    p.Quantity,
+		Quantity:    &p.Quantity,
 	}
 	if p.OrderDate != nil {
 		str := p.OrderDate.Format(dateLayout)

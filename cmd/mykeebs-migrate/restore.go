@@ -674,6 +674,10 @@ func bulkPurchasesInput(ps *[]api.BulkPurchase) *[]api.BulkPurchaseInput {
 	}
 	out := make([]api.BulkPurchaseInput, len(*ps))
 	for i, p := range *ps {
+		var quantity int
+		if p.Quantity != nil {
+			quantity = *p.Quantity
+		}
 		out[i] = api.BulkPurchaseInput{
 			Vendor:                p.Vendor,
 			Price:                 p.Price,
@@ -681,7 +685,7 @@ func bulkPurchasesInput(ps *[]api.BulkPurchase) *[]api.BulkPurchaseInput {
 			DeliveryDate:          p.DeliveryDate,
 			EstimatedDeliveryDate: p.EstimatedDeliveryDate,
 			OrderStatus:           p.OrderStatus,
-			Quantity:              p.Quantity,
+			Quantity:              quantity,
 		}
 	}
 	return &out

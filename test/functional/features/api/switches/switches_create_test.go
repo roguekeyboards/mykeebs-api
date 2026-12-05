@@ -80,7 +80,7 @@ var _ = Describe("Creating a switch", func() {
 						`{"brand":"Gateron","name":"Yellow","type":"Linear","visibility":"private",`+
 							`"material":{"stem":"`+approvedStem+`"},`+
 							`"spring":{"material":"`+approvedSpringMaterial+`"},`+
-							`"purchases":[{"vendor":"`+approvedVendor+`"}]}`)
+							`"purchases":[{"vendor":"`+approvedVendor+`","quantity":70}]}`)
 					Expect(err).NotTo(HaveOccurred())
 					if resp.StatusCode == http.StatusCreated {
 						captureCreatedID(resp)
@@ -194,12 +194,31 @@ var _ = Describe("Creating a switch", func() {
 			})
 		})
 
+		Context("given a purchase without a quantity", func() {
+			When("creating a switch", func() {
+				BeforeEach(func(ctx SpecContext) {
+					var err error
+					resp, err = client.Create(ctx, ownerID, ownerToken,
+						`{"brand":"Gateron","name":"Yellow","type":"Linear","visibility":"private","purchases":[{"vendor":"NovelKeys"}]}`)
+					Expect(err).NotTo(HaveOccurred())
+					if resp.StatusCode == http.StatusCreated {
+						captureCreatedID(resp)
+					}
+				})
+
+				It("returns 400 with a problem+json body", func() {
+					Expect(resp.StatusCode).To(Equal(http.StatusBadRequest))
+					Expect(resp.Header.Get("Content-Type")).To(Equal("application/problem+json"))
+				})
+			})
+		})
+
 		Context("given the purchase price exceeds Money's maximum", func() {
 			When("creating a switch", func() {
 				BeforeEach(func(ctx SpecContext) {
 					var err error
 					resp, err = client.Create(ctx, ownerID, ownerToken,
-						`{"brand":"Gateron","name":"Yellow","type":"Linear","visibility":"private","purchases":[{"price":1e15}]}`)
+						`{"brand":"Gateron","name":"Yellow","type":"Linear","visibility":"private","purchases":[{"price":1e15,"quantity":70}]}`)
 					Expect(err).NotTo(HaveOccurred())
 					if resp.StatusCode == http.StatusCreated {
 						captureCreatedID(resp)
@@ -218,7 +237,7 @@ var _ = Describe("Creating a switch", func() {
 				BeforeEach(func(ctx SpecContext) {
 					var err error
 					resp, err = client.Create(ctx, ownerID, ownerToken,
-						`{"brand":"Gateron","name":"Yellow","type":"Linear","visibility":"private","purchases":[{"price":-1}]}`)
+						`{"brand":"Gateron","name":"Yellow","type":"Linear","visibility":"private","purchases":[{"price":-1,"quantity":70}]}`)
 					Expect(err).NotTo(HaveOccurred())
 					if resp.StatusCode == http.StatusCreated {
 						captureCreatedID(resp)

@@ -65,7 +65,7 @@ func (in SwitchSpringMod) Validate(v *validate.V) {
 // Validate implements [validate.Validatable].
 func (in SwitchPurchaseInput) Validate(v *validate.V) {
 	checkPurchase(v, in.Price, in.OrderDate, in.DeliveryDate, in.EstimatedDeliveryDate)
-	v.Positive("quantity", in.Quantity)
+	v.Positive("quantity", &in.Quantity)
 }
 
 // Validate implements [validate.Validatable].

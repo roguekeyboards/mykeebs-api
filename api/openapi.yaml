@@ -2912,6 +2912,7 @@ components:
         Same purchase-lifecycle tracking as PurchaseInput, plus a quantity,
         for things bought in bulk: switches and EC parts.
       additionalProperties: false
+      required: [quantity]
       properties:
         vendor:
           type: string
@@ -2999,7 +3000,7 @@ components:
           items:
             $ref: "#/components/schemas/BulkPurchaseInput"
           description: >
-            Every order of this switch, e.g. a restock bought later. An empty purchase is dropped.
+            Every order of this switch, e.g. a restock bought later.
         notes:
           type: string
         visibility:
@@ -3212,7 +3213,7 @@ components:
           items:
             $ref: "#/components/schemas/BulkPurchaseInput"
           description: >
-            Every order of this part, e.g. a second kit bought later. An empty purchase is dropped.
+            Every order of this part, e.g. a second kit bought later.
         notes:
           type: string
         visibility:

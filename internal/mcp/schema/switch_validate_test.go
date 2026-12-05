@@ -30,7 +30,7 @@ func (s *SwitchValidateSuite) TestValidInput_NoErrors() {
 		Film:   &schema.SwitchFilm{Thickness: new(0.125)},
 		Spring: &schema.SwitchSpringMod{Length: new(22.0), Actuation: new(0.0), BottomOut: new(62.0)},
 	}
-	in.Purchases = []schema.SwitchPurchaseInput{{Price: new(0.0), Quantity: new(1), OrderDate: new("2026-09-21")}}
+	in.Purchases = []schema.SwitchPurchaseInput{{Price: new(0.0), Quantity: 1, OrderDate: new("2026-09-21")}}
 
 	s.Empty(validate.Check(schema.CreateSwitchInput{SwitchInput: in}))
 	s.Empty(validate.Check(schema.UpdateSwitchInput{SwitchID: "sw-1", SwitchInput: in}))
@@ -46,7 +46,7 @@ func (s *SwitchValidateSuite) TestInvalidInput_ReportsEveryField() {
 			Film:   &schema.SwitchFilm{Thickness: new(-1.0)},
 			Spring: &schema.SwitchSpringMod{Length: new(-1.0), Actuation: new(-1.0), BottomOut: new(-1.0)},
 		},
-		Purchases:  []schema.SwitchPurchaseInput{{Price: new(-1.0), Quantity: new(0), OrderDate: new("21/09/2026"), DeliveryDate: new("soon")}},
+		Purchases:  []schema.SwitchPurchaseInput{{Price: new(-1.0), Quantity: 0, OrderDate: new("21/09/2026"), DeliveryDate: new("soon")}},
 		Visibility: "everyone",
 	}
 

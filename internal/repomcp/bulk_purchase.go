@@ -54,9 +54,9 @@ func bulkPurchasesFromMCP[T any](in []T, conv func(T) schema.SwitchPurchaseInput
 			DeliveryDate:          c.DeliveryDate,
 			EstimatedDeliveryDate: c.EstimatedDeliveryDate,
 			OrderStatus:           c.OrderStatus,
-			Quantity:              c.Quantity,
+			Quantity:              &c.Quantity,
 		}
 	}
 
-	return out.WithoutEmpty()
+	return out
 }

@@ -93,10 +93,10 @@ func (s *ECPartSuite) TestToRepo_MapsEveryField() {
 		Rings: &api.ECRings{Material: new("Silicone"), Thickness: new(0.5)},
 		Purchases: &[]api.BulkPurchaseInput{
 			{
-				Vendor: new("Omnitype"), Price: new(6.0), Quantity: new(140),
+				Vendor: new("Omnitype"), Price: new(6.0), Quantity: 140,
 				OrderDate: &openapi_types.Date{Time: time.Date(2026, 9, 21, 0, 0, 0, 0, time.UTC)},
 			},
-			{Vendor: new("Omnitype"), Quantity: new(140)},
+			{Vendor: new("Omnitype"), Quantity: 140},
 		},
 		Notes:      new("0.5mm"),
 		Visibility: api.VisibilityPrivate,

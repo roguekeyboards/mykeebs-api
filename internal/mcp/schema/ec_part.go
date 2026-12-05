@@ -157,7 +157,7 @@ type ECPartPurchaseInput struct {
 	DeliveryDate          *string  `json:"delivery_date,omitempty" jsonschema:"when it arrived (YYYY-MM-DD); can't be before order_date"`
 	EstimatedDeliveryDate *string  `json:"estimated_delivery_date,omitempty" jsonschema:"when it's expected to arrive (YYYY-MM-DD), e.g. the last day of the quarter a group buy lists; can't be before order_date"`
 	OrderStatus           *string  `json:"order_status,omitempty" jsonschema:"where the order stands; must be an approved order_status lookup value"`
-	Quantity              *int     `json:"quantity,omitempty" jsonschema:"how many were bought"`
+	Quantity              int      `json:"quantity" jsonschema:"how many were bought, at least 1"`
 }
 
 // DeleteECPartInput is the delete_ec_part tool's input.

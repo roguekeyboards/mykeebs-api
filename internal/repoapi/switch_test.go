@@ -316,7 +316,7 @@ func (s *SwitchToRepoSuite) TestFullRoundTrip_PreservesEveryField() {
 			DeliveryDate:          &deliveryDate,
 			EstimatedDeliveryDate: &estimatedDeliveryDate,
 			OrderStatus:           strPtr("Delivered"),
-			Quantity:              intPtr(90),
+			Quantity:              90,
 		}},
 		Notes:      strPtr("smooth"),
 		Visibility: api.VisibilityPrivate,
@@ -347,7 +347,7 @@ func (s *SwitchToRepoSuite) TestFullRoundTrip_PreservesEveryField() {
 	s.Equal((*in.Purchases)[0].Vendor, sw.Purchases[0].Vendor)
 	s.Equal((*in.Purchases)[0].Price, sw.Purchases[0].Price)
 	s.Equal((*in.Purchases)[0].OrderStatus, sw.Purchases[0].OrderStatus)
-	s.Equal((*in.Purchases)[0].Quantity, sw.Purchases[0].Quantity)
+	s.Equal(&(*in.Purchases)[0].Quantity, sw.Purchases[0].Quantity)
 	s.Require().NotNil(sw.Purchases[0].OrderDate)
 	s.Equal((*in.Purchases)[0].OrderDate.Format(dateLayout), *sw.Purchases[0].OrderDate)
 	s.Require().NotNil(sw.Purchases[0].DeliveryDate)
@@ -463,15 +463,6 @@ func (s *SwitchToAPISuite) TestStripPrices_ClearsTotalCost() {
 	s.Nil(out.TotalCost)
 	s.Nil(out.Currency)
 	s.Equal(strPtr("Ordered"), out.OrderStatus)
-}
-
-func (s *SwitchToRepoSuite) TestEmptyPurchaseObjects_Dropped() {
-	in := api.SwitchInput{
-		Brand: "Gateron", Name: "Yellow", Type: "Linear", Visibility: api.VisibilityPrivate,
-		Purchases: &[]api.BulkPurchaseInput{{}, {Vendor: strPtr("CannonKeys")}},
-	}
-
-	s.Equal(repository.BulkPurchases{{Vendor: strPtr("CannonKeys")}}, Switch{}.ToRepo(in).Purchases)
 }
 
 func (s *SwitchToRepoSuite) TestMods_RoundTrip() {

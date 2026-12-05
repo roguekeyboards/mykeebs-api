@@ -434,10 +434,10 @@ func (s *SwitchToMCPSuite) TestSeveralPurchases_MapsEachAndTotalsQuantity() {
 func (s *SwitchFromMCPSuite) TestSeveralPurchases_MapsEach() {
 	out := Switch{}.FromMCP(schema.SwitchInput{
 		Brand: "B", Name: "N", Type: "linear", Visibility: "private",
-		Purchases: []schema.SwitchPurchaseInput{{Vendor: new("CannonKeys")}, {Vendor: new("Divinikey"), Quantity: new(35)}},
+		Purchases: []schema.SwitchPurchaseInput{{Vendor: new("CannonKeys"), Quantity: 70}, {Vendor: new("Divinikey"), Quantity: 35}},
 	})
 
-	s.Equal(repository.BulkPurchases{{Vendor: new("CannonKeys")}, {Vendor: new("Divinikey"), Quantity: new(35)}}, out.Purchases)
+	s.Equal(repository.BulkPurchases{{Vendor: new("CannonKeys"), Quantity: new(70)}, {Vendor: new("Divinikey"), Quantity: new(35)}}, out.Purchases)
 }
 
 func (s *SwitchFromMCPSuite) TestMods_RoundTrip() {
