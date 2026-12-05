@@ -7,7 +7,6 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/roguekeyboards/mykeebs-api/internal/buildrefs"
 	"github.com/roguekeyboards/mykeebs-api/internal/deskmatrefs"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository/mocks"
@@ -27,7 +26,7 @@ func (s *ValidateReferencesSuite) SetupTest() {
 	s.keycapSets = mocks.NewMockKeycapSetRepository(s.T())
 }
 
-func (s *ValidateReferencesSuite) validate(dm repository.Deskmat) ([]buildrefs.FieldError, error) {
+func (s *ValidateReferencesSuite) validate(dm repository.Deskmat) ([]deskmatrefs.FieldError, error) {
 	return deskmatrefs.ValidateReferences(s.T().Context(), "alice", dm, s.keycapSets)
 }
 
@@ -53,7 +52,7 @@ func (s *ValidateReferencesSuite) TestMissingKeycapSet_ReturnsFieldError() {
 	fieldErrs, err := s.validate(repository.Deskmat{KeycapSetID: new("ks1")})
 
 	s.Require().NoError(err)
-	s.Equal([]buildrefs.FieldError{{
+	s.Equal([]deskmatrefs.FieldError{{
 		Field: "keycap_set_id", Value: "ks1", Reason: "does not reference a keycap set in your collection",
 	}}, fieldErrs)
 }

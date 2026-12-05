@@ -165,7 +165,7 @@ func decodeDeskmatInput(
 		problem.Internal(w, "failed to validate deskmat")
 		return repository.Deskmat{}, false
 	}
-	if !writeReferenceErrors(w, fieldErrs) {
+	if !writeDeskmatRefErrors(w, fieldErrs) {
 		return repository.Deskmat{}, false
 	}
 

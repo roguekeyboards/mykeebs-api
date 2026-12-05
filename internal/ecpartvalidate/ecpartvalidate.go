@@ -1,7 +1,6 @@
 // Package ecpartvalidate holds the EC part rule that neither
 // api/openapi.yaml nor the lookup catalog expresses: only the sub-object
-// matching part_type may be set. Shared by the REST handlers and the MCP
-// tools so the rule can't drift.
+// matching part_type may be set.
 package ecpartvalidate
 
 import (

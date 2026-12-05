@@ -21,8 +21,7 @@ import (
 const RejectionsLimit = 10000
 
 // rejectionsQuery finds the moderation function's rejected decision lines
-// (see Moderator.moderate) and the operator's review lines (see
-// ReviewLog).
+// and the operator's [ReviewLog] lines.
 var rejectionsQuery = fmt.Sprintf(`fields @message
 | filter (msg = "moderated image" and decision = "rejected") or msg = %q
 | sort @timestamp desc

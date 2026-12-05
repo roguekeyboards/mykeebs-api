@@ -351,7 +351,7 @@ func validatedDeskmat(
 		return repository.Deskmat{}, errors.New("failed to validate deskmat")
 	}
 	if len(fieldErrs) > 0 {
-		return repository.Deskmat{}, buildRefErrors(fieldErrs)
+		return repository.Deskmat{}, deskmatRefErrors(fieldErrs)
 	}
 
 	return dm, nil

@@ -25,7 +25,7 @@ func valid() repository.Profile {
 func names(errs []profilevalidate.FieldError) []string {
 	out := make([]string, len(errs))
 	for i, e := range errs {
-		out[i] = e.Name
+		out[i] = e.Field
 	}
 	return out
 }
@@ -67,7 +67,6 @@ func (s *ValidateSuite) TestUsernameUppercase_Flagged() {
 }
 
 func (s *ValidateSuite) TestUsernameDiscordSupersetShapes_OK() {
-	// Every valid Discord handle (3+ chars) plus hyphen must be accepted.
 	for _, v := range []string{
 		"a.b",
 		"my.handle",
@@ -185,7 +184,7 @@ func (s *ValidateSuite) TestLinkURLHTTP_Flagged() {
 
 	errs := profilevalidate.Validate(p)
 	s.Require().Len(errs, 1)
-	s.Equal("links[0].url", errs[0].Name)
+	s.Equal("links[0].url", errs[0].Field)
 	s.Contains(errs[0].Reason, "https")
 }
 

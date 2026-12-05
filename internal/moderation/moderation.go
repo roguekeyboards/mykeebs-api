@@ -1,7 +1,5 @@
-// Package moderation is the moderation function's logic: for each image
-// uploaded to the images bucket, it asks Rekognition for moderation
-// labels and marks the image approved or rejected. functions/moderate
-// only wires it to Lambda.
+// Package moderation moderates uploaded images with Rekognition, and holds
+// the operator's overrides, rejection log and dead-letter queue tooling.
 package moderation
 
 import (

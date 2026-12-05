@@ -17,12 +17,9 @@ import (
 //go:embed data
 var data embed.FS
 
-// Lookup is one lookup category's approved values, already decoded into
-// their real per-category element type: []string for most categories, or
-// []LayoutValue/[]CaseMountTypeValue for the categories whose entries are
-// objects (see decodeValues). Values holds those typed elements widened to
-// []any, not raw JSON (map[string]any) - a category's data is decoded once,
-// at init(), not re-decoded by every caller.
+// Lookup is one lookup category's approved values, decoded once at init
+// into the category's element type (string, [LayoutValue] or
+// [CaseMountTypeValue]) and widened to []any.
 type Lookup struct {
 	Category Category
 	Values   []any
@@ -98,15 +95,12 @@ func validateLayoutSizesAreApproved() {
 	}
 }
 
-// ListCategories returns every known category name, sorted. ctx is unused
-// today (the catalog can't fail or block) but kept so a future caller
-// doesn't need to change its call signature to add logging/tracing here.
+// ListCategories returns every known category name, sorted.
 func ListCategories(_ context.Context) []Category {
 	return slices.Sorted(maps.Keys(catalog))
 }
 
-// ListCategoryNames is ListCategories widened to []string, for callers
-// (e.g. REST/MCP list-lookups handlers) whose wire response is []string.
+// ListCategoryNames is ListCategories as strings.
 func ListCategoryNames(ctx context.Context) []string {
 	categories := ListCategories(ctx)
 	names := make([]string, len(categories))
@@ -141,15 +135,13 @@ func (l Lookup) CaseMountTypeValues() []CaseMountTypeValue {
 	return typedValues[CaseMountTypeValue](l.Values)
 }
 
-// typedValues type-asserts each element of values down to T, panicking on
-// the first mismatch. Safe to call without an error return because
-// decodeValues already decoded and shape-checked every category's values
-// into its real per-category type at init() - a caller asking for the
-// wrong T for a category is a programmer error, not a runtime condition.
+// typedValues type-asserts each element of values to T, panicking on a
+// mismatch: decodeValues already decoded every category into its own type,
+// so the wrong T is a programmer error.
 func typedValues[T any](values []any) []T {
 	out := make([]T, len(values))
 	for i, v := range values {
-		out[i] = v.(T) //nolint:forcetypeassert // see doc comment: decodeValues guarantees this.
+		out[i] = v.(T) //nolint:forcetypeassert // decodeValues guarantees T.
 	}
 	return out
 }

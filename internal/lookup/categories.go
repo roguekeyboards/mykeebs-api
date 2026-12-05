@@ -1,20 +1,13 @@
 package lookup
 
-// Category identifies a lookup category by name. It's a distinct type
-// (not a bare string) so a typo in a category name is caught by the
-// compiler wherever a Category is expected, rather than surfacing at
-// runtime as an always-empty/always-invalid lookup.
+// Category identifies a lookup category by name.
 type Category string
 
-// Category names, matching internal/lookup/data/ exactly.
-// Entity handlers reference these instead of re-typing category name
-// strings, so a typo can't silently create a mismatch between a handler's
-// checks and the seeded data.
+// Category names, matching internal/lookup/data/.
 const (
-	// CategoryVisibility exists only so GET /v1/lookups[/{category}] can
-	// list it like any other category - Visibility is a closed OpenAPI
-	// enum/Go type (see [github.com/roguekeyboards/mykeebs-api/internal/repository.Visibility.Valid]),
-	// never runtime-checked via validateFields the way the categories below are.
+	// CategoryVisibility is listed like any other category but never
+	// validated against: [github.com/roguekeyboards/mykeebs-api/internal/repository.Visibility]
+	// is a closed enum.
 	CategoryVisibility                  Category = "visibility"
 	CategoryKeyboardPCBAssemblyType     Category = "keyboard_pcb_assembly_type"
 	CategoryKeyboardPCBConnectivityType Category = "keyboard_pcb_connectivity_type"

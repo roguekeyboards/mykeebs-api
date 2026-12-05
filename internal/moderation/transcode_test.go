@@ -20,7 +20,6 @@ func TestTranscodeSuite(t *testing.T) {
 }
 
 func (s *TranscodeSuite) TestTransparentPixelsBecomeWhite() {
-	// 100x100: the left half fully transparent, the right half opaque red.
 	data, err := os.ReadFile("testdata/half-transparent.webp")
 	s.Require().NoError(err)
 
@@ -43,7 +42,6 @@ func (s *TranscodeSuite) TestTransparentPixelsBecomeWhite() {
 }
 
 func (s *TranscodeSuite) TestOverMaxEdge_TooLargeWithoutDecoding() {
-	// A 35 KB lossless WebP that decodes to 7000x7000.
 	data, err := os.ReadFile("testdata/oversized.webp")
 	s.Require().NoError(err)
 
@@ -62,7 +60,6 @@ func (s *TranscodeSuite) TestLargeImage_ShrunkToMaxSide() {
 }
 
 func (s *TranscodeSuite) TestNoise_UnderRekognitionBytesLimit() {
-	// Pure noise is the worst case for JPEG size; 2560 is the web UI's largest.
 	img := image.NewRGBA(image.Rect(0, 0, 2560, 2560))
 	_, _ = rand.Read(img.Pix)
 

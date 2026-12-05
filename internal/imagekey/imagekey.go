@@ -1,7 +1,6 @@
 // Package imagekey parses an image's object key back into the item and
-// image slot it belongs to. The moderation Lambda and the operator CLI
-// both start from a bare key, so they share this parsing. The formats are
-// the ones repository.New*ImageKey build.
+// image slot it belongs to. The formats are the ones repository.New*ImageKey
+// build.
 package imagekey
 
 import (

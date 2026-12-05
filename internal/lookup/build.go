@@ -8,12 +8,10 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// ValidateBuild treats an empty BuildType as MX. It does not check whether
-// b.Keyboard/Switches/ECParts/KeycapKits reference entities that actually
-// exist - that needs live repository
-// data, not this package's static lookup-category model, so it's handled
-// separately by
-// [github.com/roguekeyboards/mykeebs-api/internal/buildrefs.ValidateReferences].
+// ValidateBuild treats an empty BuildType as MX. Whether b's references
+// exist is
+// [github.com/roguekeyboards/mykeebs-api/internal/buildrefs.ValidateReferences]'s
+// job.
 func ValidateBuild(ctx context.Context, b repository.Build) []FieldError {
 	var checks []fieldCheck
 	add := func(field string, value *string, category Category) {
