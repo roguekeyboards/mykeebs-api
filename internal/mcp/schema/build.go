@@ -142,7 +142,7 @@ type BuildSummary struct {
 	KeyboardID string                `json:"keyboard_id" jsonschema:"the id of the referenced Keyboard resource; useful for grouping builds by keyboard"`
 	BuildType  string                `json:"build_type" jsonschema:"the switch platform, e.g. MX or EC"`
 	BuildDate  *string               `json:"build_date,omitempty" jsonschema:"when the build was assembled (YYYY-MM-DD)"`
-	HasImage   bool                  `json:"has_image" jsonschema:"whether this build has any images you can see (its owner sees every image, anyone else only approved ones)"`
+	HasImages  bool                  `json:"has_images" jsonschema:"whether this build has any images you can see (its owner sees every image, anyone else only approved ones)"`
 	Keyboard   *BuildSummaryKeyboard `json:"keyboard,omitempty" jsonschema:"the build's keyboard, denormalized for display"`
 	TotalCost  *float64              `json:"total_cost,omitempty" jsonschema:"total cost of the build's priced components (keyboard, plate, PCB, switches or EC parts, keycap kits, artisans, stabs); components with no known price are excluded rather than treated as zero, so this may undercount; present for the owner only if their show_price_to_me preference is set, and for any other caller only if the owner's show_price_to_others is"`
 	Currency   *string               `json:"currency,omitempty" jsonschema:"the owner's display currency (an ISO 4217 code) for total_cost; present exactly when total_cost is"`

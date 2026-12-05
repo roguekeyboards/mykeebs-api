@@ -68,7 +68,7 @@ var deleteBuildImageTool = &mcp.Tool{
 
 var listBuildImagesTool = &mcp.Tool{
 	Name:        "list_build_images",
-	Description: "Lists the ids of a build's images. get_build/list_builds only report whether any exist via has_images/has_image - call this to get their ids, e.g. before deleting one. Its owner gets every image with its moderation status; anyone else gets approved images only.",
+	Description: "Lists the ids of a build's images. get_build/list_builds only report whether any exist via has_images - call this to get their ids, e.g. before deleting one. Its owner gets every image with its moderation status; anyone else gets approved images only.",
 }
 
 func handleListBuilds(

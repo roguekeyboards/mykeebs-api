@@ -113,7 +113,7 @@ func (b Build) FromMCP(in schema.BuildInput) repository.Build {
 }
 
 // ToMCPSummary denormalizes the keyboard via KeyboardRepo.Get and reports
-// HasImage rather than a signed URL. Unlike [Build.ToMCP], the owner
+// HasImages rather than a signed URL. Unlike [Build.ToMCP], the owner
 // isn't unconditionally shown price here. Parts are only fetched when
 // TotalCost will be shown, since cost is all this uses them for.
 func (b Build) ToMCPSummary(
@@ -124,7 +124,7 @@ func (b Build) ToMCPSummary(
 		KeyboardID: build.Keyboard,
 		BuildType:  build.EffectiveBuildType(),
 		BuildDate:  build.BuildDate,
-		HasImage:   anyVisible(build.Images, func(e repository.BuildImageEntry) repository.ImageStatus { return e.Status }, isOwner),
+		HasImages:  anyVisible(build.Images, func(e repository.BuildImageEntry) repository.ImageStatus { return e.Status }, isOwner),
 	}
 	if isOwner {
 		v := string(build.Visibility)

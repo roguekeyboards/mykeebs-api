@@ -235,7 +235,7 @@ func (s *BuildToMCPSummarySuite) TestResolvableKeyboard_DenormalizesBrandAndName
 	s.Equal("build-1", out.ID)
 	s.Equal("kb-1", out.KeyboardID)
 	s.Equal(&buildDate, out.BuildDate)
-	s.False(out.HasImage)
+	s.False(out.HasImages)
 	s.Require().NotNil(out.Keyboard)
 	s.Equal("Keychron", out.Keyboard.Brand)
 	s.Equal("Q1", out.Keyboard.Name)
@@ -279,7 +279,7 @@ func (s *BuildToMCPSummarySuite) TestHasImages_ReportsTrue() {
 	out, err := Build{KeyboardRepo: keyboards}.ToMCPSummary(context.Background(), b, false, repository.ProfilePreferences{})
 	s.Require().NoError(err)
 
-	s.True(out.HasImage)
+	s.True(out.HasImages)
 }
 
 func (s *BuildToMCPSummarySuite) TestOwner_IncludesVisibility() {
