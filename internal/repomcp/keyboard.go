@@ -171,10 +171,6 @@ func (k Keyboard) partPurchaseToMCP(p repository.KeyboardPurchase, isOwner bool,
 // Dates pass through as strings, unlike [repoapi.Keyboard.ToAPI], so this
 // can't fail on a malformed one.
 func (k Keyboard) purchaseToMCP(p repository.KeyboardPurchase, isOwner bool, ownerPrefs repository.ProfilePreferences) *schema.KeyboardPurchase {
-	if p == (repository.KeyboardPurchase{}) {
-		return nil
-	}
-
 	out := &schema.KeyboardPurchase{
 		Vendor:                p.Vendor,
 		OrderDate:             p.OrderDate,
@@ -186,6 +182,9 @@ func (k Keyboard) purchaseToMCP(p repository.KeyboardPurchase, isOwner bool, own
 		out.Price = p.Price
 	}
 	out.Currency = ownerPrefs.CurrencyFor(out.Price)
+	if *out == (schema.KeyboardPurchase{}) {
+		return nil
+	}
 
 	return out
 }
