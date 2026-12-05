@@ -325,15 +325,10 @@ func UpdateBuild(
 	}
 }
 
-// AddBuildImage reads the {userId} and {buildId} path values and requires
-// an authenticated caller. userId must be the caller's own subject; adding
-// an image to another user's build, or one that doesn't exist, both return
-// 404. Doesn't upload the image itself - the response is a presigned S3 PUT
-// URL the client uploads directly to. Presigning runs before the
-// repository mutation, so a presign failure never leaves the DB pointing
-// at an object that was never uploaded.
-// Each issued URL counts against the daily upload limit; once it's
-// reached the request gets 429 and no URL is issued.
+// AddBuildImage returns a presigned PUT URL for the image rather than taking
+// its bytes. It presigns before recording the image, so a presign failure
+// never leaves the record pointing at an object that can't be uploaded. Each
+// URL counts against the daily upload limit; past it the request gets 429.
 func AddBuildImage(buildRepo repository.BuildRepository, images repository.BuildImageStore, uploads *uploadlimit.Limiter) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -351,6 +346,15 @@ func AddBuildImage(buildRepo repository.BuildRepository, images repository.Build
 		}
 
 		if !writeLookupErrors(w, lookup.ValidateImageContentType(r.Context(), in.ContentType)) {
+			return
+		}
+
+		b, err := buildRepo.Get(r.Context(), ownerID, buildID)
+		if handleMutationError(w, r, err, log.BuildID, buildID) {
+			return
+		}
+
+		if galleryFull(w, r, len(b.Images)) {
 			return
 		}
 

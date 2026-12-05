@@ -322,15 +322,11 @@ func DeleteKeyboard(
 	}
 }
 
-// AddKeyboardImage reads the {userId} and {keyboardId} path values and
-// requires an authenticated caller. userId must be the caller's own
-// subject; adding an image to another user's keyboard, or one that
-// doesn't exist, both return 404. Doesn't upload the image itself - the
-// response is a presigned S3 PUT URL the client uploads directly to.
-// Presigning runs before the repository mutation, so a presign failure
-// never leaves the DB pointing at an object that was never uploaded.
-// Each issued URL counts against the daily upload limit; once it's
-// reached the request gets 429 and no URL is issued.
+// AddKeyboardImage returns a presigned PUT URL for the image rather than
+// taking its bytes. It presigns before recording the image, so a presign
+// failure never leaves the record pointing at an object that can't be
+// uploaded. Each URL counts against the daily upload limit; past it the
+// request gets 429.
 func AddKeyboardImage(keyboardRepo repository.KeyboardRepository, images repository.KeyboardImageStore, uploads *uploadlimit.Limiter) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -348,6 +344,15 @@ func AddKeyboardImage(keyboardRepo repository.KeyboardRepository, images reposit
 		}
 
 		if !writeLookupErrors(w, lookup.ValidateImageContentType(r.Context(), in.ContentType)) {
+			return
+		}
+
+		kb, err := keyboardRepo.Get(r.Context(), ownerID, keyboardID)
+		if handleMutationError(w, r, err, log.KeyboardID, keyboardID) {
+			return
+		}
+
+		if galleryFull(w, r, len(kb.Images)) {
 			return
 		}
 

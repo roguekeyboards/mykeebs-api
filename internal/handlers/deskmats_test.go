@@ -350,6 +350,11 @@ func (s *AddDeskmatImageSuite) SetupTest() {
 	s.uploads = mocks.NewMockUploadCounter(s.T())
 }
 
+func (s *AddDeskmatImageSuite) expectDeskmat(images int) {
+	s.repo.EXPECT().Get(mock.Anything, "alice", "dm1").
+		Return(&repository.Deskmat{ID: "dm1", Images: gallery[repository.DeskmatImageEntry](images)}, nil)
+}
+
 func (s *AddDeskmatImageSuite) serve(ctx context.Context) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
 	body := `{"content_type":"image/webp","size_bytes":524288}`
@@ -358,6 +363,7 @@ func (s *AddDeskmatImageSuite) serve(ctx context.Context) *httptest.ResponseReco
 }
 
 func (s *AddDeskmatImageSuite) TestSucceeds() {
+	s.expectDeskmat(0)
 	reserved := expectUploadReserved(s.uploads)
 	presigned := s.images.EXPECT().
 		PresignPut(mock.Anything, mock.MatchedBy(func(key repository.DeskmatImageKey) bool {
@@ -380,6 +386,7 @@ func (s *AddDeskmatImageSuite) TestSucceeds() {
 }
 
 func (s *AddDeskmatImageSuite) TestImageLimitReached_Returns409() {
+	s.expectDeskmat(0)
 	expectUploadReserved(s.uploads)
 	s.images.EXPECT().PresignPut(mock.Anything, mock.Anything, "image/webp", int64(524288)).Return("https://example.com/put", nil)
 	s.repo.EXPECT().AddImage(mock.Anything, "dm1", mock.Anything).Return(fmt.Errorf("adding: %w", repository.ErrImageLimitReached))
@@ -388,11 +395,15 @@ func (s *AddDeskmatImageSuite) TestImageLimitReached_Returns409() {
 }
 
 func (s *AddDeskmatImageSuite) TestDeskmatNotFound_Returns404() {
-	expectUploadReserved(s.uploads)
-	s.images.EXPECT().PresignPut(mock.Anything, mock.Anything, "image/webp", int64(524288)).Return("https://example.com/put", nil)
-	s.repo.EXPECT().AddImage(mock.Anything, "dm1", mock.Anything).Return(repository.ErrNotFound)
+	s.repo.EXPECT().Get(mock.Anything, "alice", "dm1").Return(nil, repository.ErrNotFound)
 
 	s.Equal(http.StatusNotFound, s.serve(s.ownerCtx()).Code)
+}
+
+func (s *AddDeskmatImageSuite) TestGalleryFull_Returns409() {
+	s.expectDeskmat(repository.MaxImagesPerItem)
+
+	s.Equal(http.StatusConflict, s.serve(s.ownerCtx()).Code)
 }
 
 func (s *AddDeskmatImageSuite) TestNotOwner_Returns404() {

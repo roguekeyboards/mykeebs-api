@@ -392,6 +392,20 @@ func handleAddBuildImage(
 			return nil, schema.AddBuildImageOutput{}, err
 		}
 
+		ownerID, err := resolveOwnerID(ctx, "")
+		if err != nil {
+			return nil, schema.AddBuildImageOutput{}, err
+		}
+
+		b, err := buildRepo.Get(ctx, ownerID, in.BuildID)
+		if mutErr := handleMutationError(ctx, err, log.BuildID, in.BuildID); mutErr != nil {
+			return nil, schema.AddBuildImageOutput{}, mutErr
+		}
+
+		if err := galleryFull(len(b.Images)); err != nil {
+			return nil, schema.AddBuildImageOutput{}, err
+		}
+
 		if err := reserveUpload(ctx, uploads, log.BuildID, in.BuildID); err != nil {
 			return nil, schema.AddBuildImageOutput{}, err
 		}

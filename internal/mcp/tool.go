@@ -143,6 +143,13 @@ func reserveUpload(ctx context.Context, uploads *uploadlimit.Limiter, logFields 
 	return nil
 }
 
+func galleryFull(images int) error {
+	if images >= repository.MaxImagesPerItem {
+		return errImageLimitReached
+	}
+	return nil
+}
+
 // handleTransactionError is handleMutationError for the repository calls
 // that write a transaction and can return repository.ErrMutationConflict,
 // which it maps to errMutationConflict (logged as a warning).

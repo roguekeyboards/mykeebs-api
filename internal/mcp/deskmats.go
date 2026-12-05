@@ -244,6 +244,20 @@ func handleAddDeskmatImage(
 			return nil, schema.AddDeskmatImageOutput{}, err
 		}
 
+		ownerID, err := resolveOwnerID(ctx, "")
+		if err != nil {
+			return nil, schema.AddDeskmatImageOutput{}, err
+		}
+
+		dm, err := repo.Get(ctx, ownerID, in.DeskmatID)
+		if mutErr := handleMutationError(ctx, err, log.DeskmatID, in.DeskmatID); mutErr != nil {
+			return nil, schema.AddDeskmatImageOutput{}, mutErr
+		}
+
+		if err := galleryFull(len(dm.Images)); err != nil {
+			return nil, schema.AddDeskmatImageOutput{}, err
+		}
+
 		if err := reserveUpload(ctx, uploads, log.DeskmatID, in.DeskmatID); err != nil {
 			return nil, schema.AddDeskmatImageOutput{}, err
 		}

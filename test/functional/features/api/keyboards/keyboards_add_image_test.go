@@ -246,6 +246,28 @@ var _ = Describe("Adding an image to a keyboard", func() {
 						Expect(resp.Header.Get("Content-Type")).To(Equal("application/problem+json"))
 					})
 				})
+
+				Context("given today's upload limit has been reached", Serial, func() {
+					BeforeEach(func(ctx SpecContext) {
+						Expect(db.FillDailyUploads(ctx)).To(Succeed())
+					})
+
+					AfterEach(func(ctx SpecContext) {
+						Expect(db.ClearDailyUploads(ctx)).To(Succeed())
+					})
+
+					When("adding an image to the keyboard", func() {
+						BeforeEach(func(ctx SpecContext) {
+							var err error
+							resp, err = client.AddImage(ctx, ownerID, keyboardID, ownerToken, api.ImageUploadBody(approvedImageContentType))
+							Expect(err).NotTo(HaveOccurred())
+						})
+
+						It("returns 409, not 429", func() {
+							Expect(resp.StatusCode).To(Equal(http.StatusConflict))
+						})
+					})
+				})
 			})
 
 			Context("given required fields are missing", func() {

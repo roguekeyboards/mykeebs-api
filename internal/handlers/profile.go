@@ -262,17 +262,10 @@ func DeleteProfile(account accountdelete.Account) http.HandlerFunc {
 	}
 }
 
-// SetProfileImage sets (or replaces) the caller's avatar. {identifier} must
-// be the caller's own subject; anything else - a username, another user's
-// subject - is 404, as is a caller with no profile yet (both not 403).
-// Doesn't upload the image itself: the response is a presigned S3 PUT URL
-// the client uploads directly to. Presigning runs before the repository
-// mutation, so a presign failure never leaves the DB pointing at an
-// object that was never uploaded. Each upload gets a new key, so a
-// previous avatar's object is deleted before the pointer moves, S3-first
-// like [DeleteProfileImage].
-// Each issued URL counts against the daily upload limit; once it's
-// reached the request gets 429 and no URL is issued.
+// SetProfileImage returns a presigned PUT URL for the caller's avatar. It
+// presigns before recording the new path, and deletes the previous object
+// before the pointer moves, as in [SetSwitchImage]. Each URL counts against
+// the daily upload limit.
 func SetProfileImage(repo repository.ProfileRepository, images repository.ProfileImageStore, uploads *uploadlimit.Limiter) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		userID := r.PathValue("identifier")
@@ -336,9 +329,7 @@ func SetProfileImage(repo repository.ProfileRepository, images repository.Profil
 // DeleteProfileImage removes the caller's avatar. {identifier} must be the
 // caller's own subject; anything else - a username, another user's subject,
 // a caller with no profile - is 404 (not 403). Idempotent: a profile with
-// no avatar set is still 204. Deletes the S3 object before the DB record,
-// same retry-safety reasoning as the single-image delete policy in
-// internal/repository.
+// no avatar set is still 204. Deletes the S3 object before the DB record.
 func DeleteProfileImage(repo repository.ProfileRepository, images repository.ProfileImageStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		userID := r.PathValue("identifier")

@@ -506,19 +506,10 @@ func DeleteKeycapKit(
 	}
 }
 
-// SetKeycapKitImage reads the {userId}, {keycapSetId} (parent set), and
-// {kitId} path values and requires an authenticated caller. userId must be
-// the caller's own subject; setting a kit's image on another user's set, a
-// set that doesn't exist, or a kitId that doesn't exist within it, all
-// return 404, to avoid revealing it exists. Doesn't upload the image
-// itself - the response is a presigned S3 PUT URL the client uploads
-// directly to. Presigning runs before the repository mutation, so a
-// presign failure never leaves the DB pointing at an object that was
-// never uploaded. Each upload gets a new key, so a previous image's
-// object is deleted before the pointer moves, S3-first like
-// [DeleteKeycapKitImage].
-// Each issued URL counts against the daily upload limit; once it's
-// reached the request gets 429 and no URL is issued.
+// SetKeycapKitImage returns a presigned PUT URL for the kit's image. It
+// presigns before recording the new path, and deletes the previous object
+// before the pointer moves, as in [SetSwitchImage]. Each URL counts against
+// the daily upload limit.
 func SetKeycapKitImage(keycapSetRepo repository.KeycapSetRepository, images repository.KeycapKitImageStore, uploads *uploadlimit.Limiter) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")

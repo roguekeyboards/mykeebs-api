@@ -310,6 +310,15 @@ func AddDeskmatImage(repo repository.DeskmatRepository, images repository.Deskma
 			return
 		}
 
+		dm, err := repo.Get(r.Context(), ownerID, deskmatID)
+		if handleMutationError(w, r, err, log.DeskmatID, deskmatID) {
+			return
+		}
+
+		if galleryFull(w, r, len(dm.Images)) {
+			return
+		}
+
 		if reserveUpload(w, r, uploads, log.DeskmatID, deskmatID) {
 			return
 		}

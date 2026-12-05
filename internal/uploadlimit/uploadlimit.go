@@ -1,7 +1,6 @@
 // Package uploadlimit caps how many image upload URLs are issued per UTC
-// day across every user, shared by internal/handlers and internal/mcp.
-// Each issued URL can trigger one paid moderation call, so the cap bounds
-// that cost.
+// day across every user. Each issued URL can trigger one paid moderation
+// call, so the cap bounds that cost.
 package uploadlimit
 
 import (

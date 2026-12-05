@@ -231,7 +231,13 @@ func (s *HandleDeskmatImagesSuite) SetupTest() {
 	s.uploads = mocks.NewMockUploadCounter(s.T())
 }
 
+func (s *HandleDeskmatImagesSuite) expectDeskmat(images int) {
+	s.repo.EXPECT().Get(mock.Anything, callerID, "dm1").
+		Return(&repository.Deskmat{ID: "dm1", Images: gallery[repository.DeskmatImageEntry](images)}, nil)
+}
+
 func (s *HandleDeskmatImagesSuite) TestAdd_PresignsThenRecords() {
+	s.expectDeskmat(0)
 	s.uploads.EXPECT().Increment(mock.Anything, mock.Anything, int64(500), mock.Anything).Return(nil)
 	presigned := s.images.EXPECT().
 		PresignPut(mock.Anything, mock.Anything, "image/webp", int64(1024)).
@@ -247,6 +253,7 @@ func (s *HandleDeskmatImagesSuite) TestAdd_PresignsThenRecords() {
 }
 
 func (s *HandleDeskmatImagesSuite) TestAdd_AtLimit_ReturnsError() {
+	s.expectDeskmat(0)
 	s.uploads.EXPECT().Increment(mock.Anything, mock.Anything, int64(500), mock.Anything).Return(nil)
 	s.images.EXPECT().PresignPut(mock.Anything, mock.Anything, "image/webp", int64(1024)).Return("https://example.com/put", nil)
 	s.repo.EXPECT().AddImage(mock.Anything, "dm1", mock.Anything).Return(repository.ErrImageLimitReached)
@@ -255,6 +262,24 @@ func (s *HandleDeskmatImagesSuite) TestAdd_AtLimit_ReturnsError() {
 		schema.AddDeskmatImageInput{DeskmatID: "dm1", ContentType: "image/webp", SizeBytes: 1024})
 
 	s.ErrorIs(err, errImageLimitReached)
+}
+
+func (s *HandleDeskmatImagesSuite) TestAdd_GalleryFull_ReturnsError() {
+	s.expectDeskmat(repository.MaxImagesPerItem)
+
+	_, _, err := handleAddDeskmatImage(s.repo, s.images, uploadlimit.New(s.uploads, 500))(callerContext(s.T()), nil,
+		schema.AddDeskmatImageInput{DeskmatID: "dm1", ContentType: "image/webp", SizeBytes: 1024})
+
+	s.ErrorIs(err, errImageLimitReached)
+}
+
+func (s *HandleDeskmatImagesSuite) TestAdd_NotFound_ReturnsError() {
+	s.repo.EXPECT().Get(mock.Anything, callerID, "dm1").Return(nil, repository.ErrNotFound)
+
+	_, _, err := handleAddDeskmatImage(s.repo, s.images, uploadlimit.New(s.uploads, 500))(callerContext(s.T()), nil,
+		schema.AddDeskmatImageInput{DeskmatID: "dm1", ContentType: "image/webp", SizeBytes: 1024})
+
+	s.ErrorIs(err, errMutationNotFound)
 }
 
 func (s *HandleDeskmatImagesSuite) TestDelete_DeletesObjectThenEntry() {

@@ -1358,6 +1358,11 @@ func (s *AddBuildImageSuite) SetupTest() {
 	s.handler = AddBuildImage(s.mockBuildRepo, s.mockImages, uploadlimit.New(s.mockUploads, 500))
 }
 
+func (s *AddBuildImageSuite) expectBuild(images int) {
+	s.mockBuildRepo.EXPECT().Get(mock.Anything, "alice", "build1").
+		Return(&repository.Build{ID: "build1", Images: gallery[repository.BuildImageEntry](images)}, nil)
+}
+
 func (s *AddBuildImageSuite) newRequest(ctx context.Context, body string) *http.Request {
 	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/users/alice/builds/build1/images", strings.NewReader(body))
 	req.SetPathValue("userId", "alice")
@@ -1370,6 +1375,7 @@ func (s *AddBuildImageSuite) ownerCtx() context.Context {
 }
 
 func (s *AddBuildImageSuite) TestAddBuildImage_Succeeds() {
+	s.expectBuild(0)
 	reserved := expectUploadReserved(s.mockUploads)
 	s.mockBuildRepo.EXPECT().
 		AddImage(mock.Anything, "build1", mock.MatchedBy(func(img repository.BuildImage) bool {
@@ -1443,23 +1449,27 @@ func (s *AddBuildImageSuite) TestAddBuildImage_UnapprovedContentType_Returns400(
 }
 
 func (s *AddBuildImageSuite) TestAddBuildImage_NotFound_Returns404() {
-	expectUploadReserved(s.mockUploads)
-	s.mockImages.EXPECT().
-		PresignPutBuildImage(mock.Anything, mock.Anything, "image/webp", int64(524288)).
-		Return("https://example.com/presigned-put", nil)
-	s.mockBuildRepo.EXPECT().
-		AddImage(mock.Anything, "build1", mock.Anything).
-		Return(repository.ErrNotFound)
+	s.mockBuildRepo.EXPECT().Get(mock.Anything, "alice", "build1").Return(nil, repository.ErrNotFound)
 
-	req := s.newRequest(s.ownerCtx(), `{"content_type":"image/webp","size_bytes":524288}`)
 	rec := httptest.NewRecorder()
-	s.handler(rec, req)
+	s.handler(rec, s.newRequest(s.ownerCtx(), `{"content_type":"image/webp","size_bytes":524288}`))
 
 	s.Equal(http.StatusNotFound, rec.Code)
 	s.Equal("application/problem+json", rec.Header().Get("Content-Type"))
 }
 
+func (s *AddBuildImageSuite) TestAddBuildImage_GalleryFull_Returns409() {
+	s.expectBuild(repository.MaxImagesPerItem)
+
+	rec := httptest.NewRecorder()
+	s.handler(rec, s.newRequest(s.ownerCtx(), `{"content_type":"image/webp","size_bytes":524288}`))
+
+	s.Equal(http.StatusConflict, rec.Code)
+	s.Equal("application/problem+json", rec.Header().Get("Content-Type"))
+}
+
 func (s *AddBuildImageSuite) TestAddBuildImage_ImageLimitReached_Returns409() {
+	s.expectBuild(0)
 	expectUploadReserved(s.mockUploads)
 	s.mockImages.EXPECT().
 		PresignPutBuildImage(mock.Anything, mock.Anything, "image/webp", int64(524288)).
@@ -1477,6 +1487,7 @@ func (s *AddBuildImageSuite) TestAddBuildImage_ImageLimitReached_Returns409() {
 }
 
 func (s *AddBuildImageSuite) TestAddBuildImage_PresignError_Returns500() {
+	s.expectBuild(0)
 	expectUploadReserved(s.mockUploads)
 	s.mockImages.EXPECT().
 		PresignPutBuildImage(mock.Anything, mock.Anything, "image/webp", int64(524288)).
@@ -1488,11 +1499,10 @@ func (s *AddBuildImageSuite) TestAddBuildImage_PresignError_Returns500() {
 
 	s.Equal(http.StatusInternalServerError, rec.Code)
 	s.Equal("application/problem+json", rec.Header().Get("Content-Type"))
-	// mockBuildRepo has no .EXPECT() for AddImage - verifies the DB was
-	// never touched when presigning fails.
 }
 
 func (s *AddBuildImageSuite) TestAddBuildImage_RepositoryError_Returns500() {
+	s.expectBuild(0)
 	expectUploadReserved(s.mockUploads)
 	s.mockImages.EXPECT().
 		PresignPutBuildImage(mock.Anything, mock.Anything, "image/webp", int64(524288)).
@@ -1684,6 +1694,7 @@ func (s *UpdateBuildSuite) TestUpdateBuild_ReturnsOwnersCurrencyWithPrice() {
 }
 
 func (s *AddBuildImageSuite) TestAddBuildImage_UploadLimitReached_Returns429() {
+	s.expectBuild(0)
 	s.mockUploads.EXPECT().
 		Increment(mock.Anything, mock.Anything, int64(500), mock.Anything).
 		Return(repository.ErrUploadLimitReached)
@@ -1697,6 +1708,7 @@ func (s *AddBuildImageSuite) TestAddBuildImage_UploadLimitReached_Returns429() {
 }
 
 func (s *AddBuildImageSuite) TestAddBuildImage_ReserveError_Returns500() {
+	s.expectBuild(0)
 	s.mockUploads.EXPECT().
 		Increment(mock.Anything, mock.Anything, int64(500), mock.Anything).
 		Return(errors.New("dynamo: boom"))

@@ -80,4 +80,8 @@ func reserveUpload(w http.ResponseWriter, r *http.Request, uploads *uploadlimit.
 	return false
 }
 
+func galleryFull(w http.ResponseWriter, r *http.Request, images int) bool {
+	return images >= repository.MaxImagesPerItem && handleMutationError(w, r, repository.ErrImageLimitReached)
+}
+
 const uploadsUnavailable = "image uploads aren't available at the moment"
