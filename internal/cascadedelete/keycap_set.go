@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/roguekeyboards/mykeebs-api/internal/builddelete"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
@@ -85,7 +86,7 @@ func DeleteKeycapSet(
 				errs[i] = fmt.Errorf("getting build %q for image cleanup: %w", buildID, err)
 				return
 			}
-			if err := deleteBuildImages(ctx, buildImages, b); err != nil {
+			if err := builddelete.DeleteImages(ctx, buildImages, b); err != nil {
 				errs[i] = fmt.Errorf("deleting images for build %q referencing keycap set %q: %w", buildID, setID, err)
 				return
 			}

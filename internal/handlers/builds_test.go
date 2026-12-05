@@ -70,10 +70,6 @@ func (s *CreateBuildSuite) SetupTest() {
 	s.handler = CreateBuild(s.mockBuildRepo, br, s.mockKeyboardRepo, s.mockSwitchRepo, s.mockECPartRepo, s.mockKeycapSetRepo, s.mockArtisanRepo)
 }
 
-// stubOwnedKeyboard arranges keyboardRepo.Get to report "kb1" as existing
-// and owned by alice - the default reference-validation outcome most tests
-// below want, so the create path under test can proceed to the behavior
-// they're actually asserting on.
 func (s *CreateBuildSuite) stubOwnedKeyboard() {
 	s.mockKeyboardRepo.EXPECT().
 		Get(mock.Anything, "alice", "kb1").
@@ -142,9 +138,6 @@ func (s *CreateBuildSuite) TestCreateBuild_ValidatesOpenVocabularyFields() {
 		s.Run(tt.name, func() {
 			s.SetupTest()
 
-			// Lookup validation runs (and short-circuits) before reference
-			// validation, so keyboardRepo is never consulted here - no stub
-			// needed/expected.
 			req := s.newRequest(s.ownerCtx(), tt.body)
 			rec := httptest.NewRecorder()
 			s.handler(rec, req)
@@ -1026,10 +1019,6 @@ func (s *GetBuildSuite) SetupTest() {
 	s.handler = GetBuild(s.mockBuildRepo, br)
 }
 
-// stubOwnedKeyboard arranges keyboardRepo.Get to report "kb1" as existing -
-// the default BuildToAPI keyboard-resolution outcome most tests below want,
-// so the get path under test can proceed to the behavior they're actually
-// asserting on.
 func (s *GetBuildSuite) stubOwnedKeyboard() {
 	s.mockKeyboardRepo.EXPECT().
 		Get(mock.Anything, "alice", mock.Anything).
@@ -1275,8 +1264,6 @@ func (s *DeleteBuildSuite) TestDeleteBuild_ImageDeleteFails_Returns500_DoesNotDe
 
 	s.Equal(http.StatusInternalServerError, rec.Code)
 	s.Equal("application/problem+json", rec.Header().Get("Content-Type"))
-	// mockBuildRepo has no .EXPECT() for Delete - verifies the DB record
-	// was never touched, so a retry can safely re-attempt the S3 delete.
 }
 
 func (s *DeleteBuildSuite) TestDeleteBuild_RepositoryNotFound_StillReturns204() {
@@ -1657,8 +1644,6 @@ func (s *DeleteBuildImageSuite) TestDeleteBuildImage_S3DeleteError_Returns500_Do
 
 	s.Equal(http.StatusInternalServerError, rec.Code)
 	s.Equal("application/problem+json", rec.Header().Get("Content-Type"))
-	// mockBuildRepo has no .EXPECT() for DeleteImage - verifies the DB
-	// record was never touched.
 }
 
 func (s *CreateBuildSuite) TestCreateBuild_ReturnsOwnersCurrencyWithPrice() {

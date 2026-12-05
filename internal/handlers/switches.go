@@ -34,11 +34,9 @@ func parseListLimit(r *http.Request) int {
 	return limit
 }
 
-// ListSwitches reads the {userId} path value and lists that owner's
-// switches. Anonymous callers are allowed; visibility is scoped to what the
-// caller (if any) may read, per [authz.ReadableVisibilities]. Prices follow
-// [repository.ProfilePreferences.ShowPriceSummary], which only ever hides
-// prices [repoapi.Switch.ToAPI] shows.
+// ListSwitches lists the {userId} owner's switches the caller may read, per
+// [authz.ReadableVisibilities]. Prices follow
+// [repository.ProfilePreferences.ShowPriceSummary].
 func ListSwitches(repo repository.SwitchRepository, buildRepo repository.BuildRepository, sr repoapi.Switch) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -81,10 +79,7 @@ func ListSwitches(repo repository.SwitchRepository, buildRepo repository.BuildRe
 		showPrice := ownerPrefs.ShowPriceSummary(isOwner)
 		var wg sync.WaitGroup
 		for i, sw := range switches {
-			wg.Add(1)
-			go func(i int, sw repository.Switch) {
-				defer wg.Done()
-
+			wg.Go(func() {
 				item, err := sr.ToAPI(ctx, sw, isOwner, ownerPrefs, usage)
 				if err != nil {
 					errs[i] = fmt.Errorf("mapping switch %q to API: %w", sw.ID, err)
@@ -94,7 +89,7 @@ func ListSwitches(repo repository.SwitchRepository, buildRepo repository.BuildRe
 					sr.StripPrices(&item)
 				}
 				items[i] = item
-			}(i, sw)
+			})
 		}
 		wg.Wait()
 
@@ -115,11 +110,8 @@ func ListSwitches(repo repository.SwitchRepository, buildRepo repository.BuildRe
 	}
 }
 
-// GetSwitch reads the {userId} and {switchId} path values. Anonymous callers are
-// allowed; a switch that exists but isn't readable by the caller returns
-// 404, not 403, to avoid revealing it exists. The owner always sees their
-// own price; a non-owner's visibility is gated by the owner's Profile
-// preferences - see [repoapi.Switch.ToAPI].
+// GetSwitch returns 404, not 403, for a switch the caller can't read, so its
+// existence isn't revealed.
 func GetSwitch(repo repository.SwitchRepository, buildRepo repository.BuildRepository, sr repoapi.Switch) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -179,12 +171,17 @@ func decodeSwitchInput(w http.ResponseWriter, r *http.Request) (sw repository.Sw
 
 	sw = repoapi.Switch{}.ToRepo(in)
 
+	if !writeLookupErrors(w, lookup.ValidateSwitch(r.Context(), sw)) {
+		return repository.Switch{}, false
+	}
+	if !writePurchaseErrors(w, purchasevalidate.BulkPurchases(sw.Purchases)) {
+		return repository.Switch{}, false
+	}
+
 	return sw, true
 }
 
-// CreateSwitch reads the {userId} path value and requires an authenticated
-// caller. userId must be the caller's own subject; creating in another
-// user's collection returns 404, not 403, to avoid revealing it exists.
+// CreateSwitch returns 404, not 403, when {userId} isn't the caller.
 func CreateSwitch(switchRepo repository.SwitchRepository, sr repoapi.Switch) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -199,13 +196,6 @@ func CreateSwitch(switchRepo repository.SwitchRepository, sr repoapi.Switch) htt
 			return
 		}
 
-		if !writeLookupErrors(w, lookup.ValidateSwitch(r.Context(), sw)) {
-			return
-		}
-		if !writePurchaseErrors(w, purchasevalidate.BulkPurchases(sw.Purchases)) {
-			return
-		}
-
 		sw.ID = uuid.NewString()
 
 		ownerPrefs, err := ownerprefs.Get(r.Context())
@@ -217,9 +207,6 @@ func CreateSwitch(switchRepo repository.SwitchRepository, sr repoapi.Switch) htt
 
 		created, err := switchRepo.Create(r.Context(), sw)
 		if errors.Is(err, repository.ErrAlreadyExists) {
-			// Practically unreachable - ID is a fresh UUID, not caller
-			// input - but Create's ConditionExpression guards a collision
-			// regardless.
 			problem.Conflict(w, "switch already exists")
 			return
 		}
@@ -229,7 +216,6 @@ func CreateSwitch(switchRepo repository.SwitchRepository, sr repoapi.Switch) htt
 			return
 		}
 
-		// isOwner: true, already gated above - owner sees price unconditionally.
 		// No build can use a switch that didn't exist until now.
 		out, err := sr.ToAPI(r.Context(), *created, true, ownerPrefs, availability.Usage{})
 		if err != nil {
@@ -244,10 +230,8 @@ func CreateSwitch(switchRepo repository.SwitchRepository, sr repoapi.Switch) htt
 	}
 }
 
-// UpdateSwitch reads the {userId} and {switchId} path values and requires an
-// authenticated caller. userId must be the caller's own subject; updating
-// another user's switch, or one that doesn't exist, both return 404, to
-// avoid revealing it exists.
+// UpdateSwitch returns 404 when {userId} isn't the caller or the switch
+// doesn't exist.
 func UpdateSwitch(switchRepo repository.SwitchRepository, buildRepo repository.BuildRepository, sr repoapi.Switch) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -260,13 +244,6 @@ func UpdateSwitch(switchRepo repository.SwitchRepository, buildRepo repository.B
 
 		sw, ok := decodeSwitchInput(w, r)
 		if !ok {
-			return
-		}
-
-		if !writeLookupErrors(w, lookup.ValidateSwitch(r.Context(), sw)) {
-			return
-		}
-		if !writePurchaseErrors(w, purchasevalidate.BulkPurchases(sw.Purchases)) {
 			return
 		}
 
@@ -291,7 +268,6 @@ func UpdateSwitch(switchRepo repository.SwitchRepository, buildRepo repository.B
 			return
 		}
 
-		// isOwner: true, already gated above - owner sees price unconditionally.
 		out, err := sr.ToAPI(r.Context(), *updated, true, ownerPrefs, usage)
 		if err != nil {
 			log.FromContext(r.Context()).Error("mapping switch to API", log.Error, err, log.SwitchID, updated.ID)
@@ -305,13 +281,8 @@ func UpdateSwitch(switchRepo repository.SwitchRepository, buildRepo repository.B
 	}
 }
 
-// DeleteSwitch reads the {userId} and {switchId} path values and requires an
-// authenticated caller. userId must be the caller's own subject; deleting
-// another user's switch returns 404, not 403, to avoid revealing it
-// exists. The on_delete query param (default "block") controls what
-// happens if a build still references this switch: see
-// [cascadedelete.DeleteSwitch], which also handles deleting any image the
-// switch (and any cascaded builds) had.
+// DeleteSwitch returns 404 for another user's switch and applies the
+// on_delete query param (default block) per [cascadedelete.DeleteSwitch].
 func DeleteSwitch(
 	switchRepo repository.SwitchRepository,
 	buildRepo repository.BuildRepository,
@@ -355,11 +326,8 @@ func DeleteSwitch(
 	}
 }
 
-// SplitSwitch reads the {userId} and {switchId} path values and requires
-// an authenticated caller. userId must be the caller's own subject;
-// splitting another user's switch, or one that doesn't exist, both return
-// 404, to avoid revealing it exists. See
-// [github.com/roguekeyboards/mykeebs-api/internal/switchsplit.Split].
+// SplitSwitch returns 404 when {userId} isn't the caller or the switch
+// doesn't exist. See [switchsplit.Split].
 func SplitSwitch(switchRepo repository.SwitchRepository, images repository.SwitchImageStore, sr repoapi.Switch) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -395,12 +363,7 @@ func SplitSwitch(switchRepo repository.SwitchRepository, images repository.Switc
 			log.FromContext(r.Context()).Error("splitting switch", log.Error, err, log.SwitchID, id)
 			problem.Internal(w, "failed to split switch")
 			return
-		case len(fieldErrs) > 0:
-			invalidParams := make([]problem.InvalidParam, len(fieldErrs))
-			for i, fe := range fieldErrs {
-				invalidParams[i] = problem.InvalidParam{Name: fe.Field, Reason: fe.Reason}
-			}
-			problem.ValidationFailed(w, "the split breaks one or more rules", invalidParams)
+		case !writeSplitErrors(w, fieldErrs):
 			return
 		}
 
@@ -483,13 +446,8 @@ func SetSwitchImage(switchRepo repository.SwitchRepository, images repository.Sw
 	}
 }
 
-// DeleteSwitchImage reads the {userId} and {switchId} path values and
-// requires an authenticated caller. userId must be the caller's own
-// subject; removing a switch's image on another user's switch, or one
-// that doesn't exist, both return 404, to avoid revealing it exists.
-// Idempotent: a switch with no image already set is not an error. Deletes
-// the S3 object before the DB record, same retry-safety reasoning as
-// [cascadedelete.DeleteSwitch].
+// DeleteSwitchImage deletes the object before the record, and returns 204
+// for a switch with no image.
 func DeleteSwitchImage(switchRepo repository.SwitchRepository, images repository.SwitchImageStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")

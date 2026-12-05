@@ -5,9 +5,8 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// Profile maps repository.Profile to and from its MCP tool shape. It has
-// no dependencies - unlike repoapi.Profile, this never signs the
-// avatar; ToMCP reports only HasAvatar.
+// Profile maps repository.Profile to and from its MCP tool shape. ToMCP
+// reports only HasAvatar, never a signed URL.
 type Profile struct{}
 
 // ToMCP maps a repository.Profile to its MCP tool shape: avatar as a bool.

@@ -22,22 +22,10 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/uploadlimit"
 )
 
-// validateProfileInput writes a 400 listing every field-level violation and
-// returns false if any check fails.
+// validateProfileInput normalizes p before checking it.
 func validateProfileInput(w http.ResponseWriter, p *repository.Profile) (ok bool) {
 	profilevalidate.Normalize(p)
-	fieldErrs := profilevalidate.Validate(*p)
-	if len(fieldErrs) == 0 {
-		return true
-	}
-
-	invalidParams := make([]problem.InvalidParam, len(fieldErrs))
-	for i, fe := range fieldErrs {
-		invalidParams[i] = problem.InvalidParam{Name: fe.Name, Reason: fe.Reason}
-	}
-	problem.ValidationFailed(w, "one or more fields are invalid", invalidParams)
-
-	return false
+	return writeProfileErrors(w, profilevalidate.Validate(*p))
 }
 
 // GetProfile returns the profile for {identifier} (an IdP subject or a
@@ -104,17 +92,14 @@ func ListProfiles(repo repository.ProfileRepository, pr repoapi.Profile) http.Ha
 		ctx := r.Context()
 		var wg sync.WaitGroup
 		for i, p := range profiles {
-			wg.Add(1)
-			go func(i int, p repository.Profile) {
-				defer wg.Done()
-
+			wg.Go(func() {
 				item, err := pr.ToAPI(ctx, p, authz.IsOwner(ctx, p.OwnerID))
 				if err != nil {
 					errs[i] = fmt.Errorf("mapping profile %q to API: %w", p.Username, err)
 					return
 				}
 				items[i] = item
-			}(i, p)
+			})
 		}
 		wg.Wait()
 
@@ -239,12 +224,10 @@ func UpdateProfile(repo repository.ProfileRepository, pr repoapi.Profile) http.H
 	}
 }
 
-// DeleteProfile deletes the caller's whole account: the profile, its
-// avatar and username, and every item they own with its images (see
-// [accountdelete.Account.Delete]). {identifier} must be the caller's own
-// subject (anything else is 404, not 403). Idempotent and safe to retry: a
-// call that fails partway leaves the rest for the next one, and no profile
-// is still 204.
+// DeleteProfile deletes the caller's whole account per
+// [accountdelete.Account.Delete]. It returns 404, not 403, unless
+// {identifier} is the caller's own subject, and 204 for a caller with no
+// profile.
 func DeleteProfile(account accountdelete.Account) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		userID := r.PathValue("identifier")
@@ -326,10 +309,9 @@ func SetProfileImage(repo repository.ProfileRepository, images repository.Profil
 	}
 }
 
-// DeleteProfileImage removes the caller's avatar. {identifier} must be the
-// caller's own subject; anything else - a username, another user's subject,
-// a caller with no profile - is 404 (not 403). Idempotent: a profile with
-// no avatar set is still 204. Deletes the S3 object before the DB record.
+// DeleteProfileImage returns 404, not 403, unless {identifier} is the
+// caller's own subject. It deletes the object before the record, and returns
+// 204 for a profile with no avatar.
 func DeleteProfileImage(repo repository.ProfileRepository, images repository.ProfileImageStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		userID := r.PathValue("identifier")

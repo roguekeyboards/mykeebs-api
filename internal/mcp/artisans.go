@@ -128,16 +128,6 @@ func handleGetArtisan(
 			return nil, schema.GetArtisanOutput{}, err
 		}
 
-		if a.KeycapSetID != nil {
-			_, err := keycapSetRepo.Get(ctx, ownerID, *a.KeycapSetID)
-			if errors.Is(err, repository.ErrNotFound) {
-				a.KeycapSetID = nil
-			} else if err != nil {
-				log.FromContext(ctx).Error("getting artisan's keycap set", log.Error, err, log.ArtisanID, in.ArtisanID)
-				return nil, schema.GetArtisanOutput{}, errors.New("failed to get artisan")
-			}
-		}
-
 		isOwner := authz.IsOwner(ctx, ownerID)
 		ownerPrefs, err := prefs.GetPreferences(ctx, ownerID)
 		if err != nil {
@@ -151,7 +141,13 @@ func handleGetArtisan(
 			return nil, schema.GetArtisanOutput{}, errors.New("failed to get artisan")
 		}
 
-		return nil, schema.GetArtisanOutput{Artisan: repomcp.Artisan{}.ToMCP(*a, isOwner, ownerPrefs, usage)}, nil
+		out, err := repomcp.Artisan{KeycapSetRepo: keycapSetRepo}.ToMCP(ctx, *a, isOwner, ownerPrefs, usage)
+		if err != nil {
+			log.FromContext(ctx).Error("mapping artisan to MCP", log.Error, err, log.ArtisanID, in.ArtisanID)
+			return nil, schema.GetArtisanOutput{}, errors.New("failed to get artisan")
+		}
+
+		return nil, schema.GetArtisanOutput{Artisan: out}, nil
 	}
 }
 
@@ -183,7 +179,13 @@ func handleCreateArtisan(
 			return nil, schema.CreateArtisanOutput{}, errors.New("failed to create artisan")
 		}
 
-		return nil, schema.CreateArtisanOutput{Artisan: repomcp.Artisan{}.ToMCP(*created, true, ownerPrefs, availability.Usage{})}, nil
+		out, err := repomcp.Artisan{KeycapSetRepo: keycapSetRepo}.ToMCP(ctx, *created, true, ownerPrefs, availability.Usage{})
+		if err != nil {
+			log.FromContext(ctx).Error("mapping artisan to MCP", log.Error, err, log.ArtisanID, a.ID)
+			return nil, schema.CreateArtisanOutput{}, errors.New("failed to create artisan")
+		}
+
+		return nil, schema.CreateArtisanOutput{Artisan: out}, nil
 	}
 }
 
@@ -222,7 +224,13 @@ func handleUpdateArtisan(
 			return nil, schema.UpdateArtisanOutput{}, mutErr
 		}
 
-		return nil, schema.UpdateArtisanOutput{Artisan: repomcp.Artisan{}.ToMCP(*updated, true, ownerPrefs, usage)}, nil
+		out, err := repomcp.Artisan{KeycapSetRepo: keycapSetRepo}.ToMCP(ctx, *updated, true, ownerPrefs, usage)
+		if err != nil {
+			log.FromContext(ctx).Error("mapping artisan to MCP", log.Error, err, log.ArtisanID, a.ID)
+			return nil, schema.UpdateArtisanOutput{}, errors.New("failed to update artisan")
+		}
+
+		return nil, schema.UpdateArtisanOutput{Artisan: out}, nil
 	}
 }
 

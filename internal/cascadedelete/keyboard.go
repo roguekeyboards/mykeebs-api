@@ -6,23 +6,9 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/roguekeyboards/mykeebs-api/internal/builddelete"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
-
-func deleteBuildImages(ctx context.Context, images repository.BuildImageStore, build *repository.Build) error {
-	errs := make([]error, len(build.Images))
-	var wg sync.WaitGroup
-	i := 0
-	for _, entry := range build.Images {
-		idx := i
-		wg.Go(func() {
-			errs[idx] = images.DeleteBuildImage(ctx, entry.Path)
-		})
-		i++
-	}
-	wg.Wait()
-	return errors.Join(errs...)
-}
 
 func deleteKeyboardImages(ctx context.Context, images repository.KeyboardImageStore, kb *repository.Keyboard) error {
 	errs := make([]error, len(kb.Images))
@@ -96,7 +82,7 @@ func DeleteKeyboard(
 				errs[i] = fmt.Errorf("getting build %q for image cleanup: %w", buildID, err)
 				return
 			}
-			if err := deleteBuildImages(ctx, buildImages, b); err != nil {
+			if err := builddelete.DeleteImages(ctx, buildImages, b); err != nil {
 				errs[i] = fmt.Errorf("deleting images for build %q referencing keyboard %q: %w", buildID, keyboardID, err)
 				return
 			}

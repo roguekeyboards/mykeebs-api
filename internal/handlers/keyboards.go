@@ -22,11 +22,9 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/uploadlimit"
 )
 
-// ListKeyboards reads the {userId} path value and lists that owner's
-// keyboards. Anonymous callers are allowed; visibility is scoped to what
-// the caller (if any) may read, per [authz.ReadableVisibilities]. Prices
-// follow [repository.ProfilePreferences.ShowPriceSummary], which only ever
-// hides prices [repoapi.Keyboard.ToAPI] shows.
+// ListKeyboards lists the {userId} owner's keyboards the caller may read,
+// per [authz.ReadableVisibilities]. Prices follow
+// [repository.ProfilePreferences.ShowPriceSummary].
 func ListKeyboards(repo repository.KeyboardRepository, kr repoapi.Keyboard) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -62,10 +60,7 @@ func ListKeyboards(repo repository.KeyboardRepository, kr repoapi.Keyboard) http
 		showPrice := ownerPrefs.ShowPriceSummary(isOwner)
 		var wg sync.WaitGroup
 		for i, kb := range keyboards {
-			wg.Add(1)
-			go func(i int, kb repository.Keyboard) {
-				defer wg.Done()
-
+			wg.Go(func() {
 				item, err := kr.ToAPI(ctx, kb, isOwner, ownerPrefs)
 				if err != nil {
 					errs[i] = fmt.Errorf("mapping keyboard %q to API: %w", kb.ID, err)
@@ -75,7 +70,7 @@ func ListKeyboards(repo repository.KeyboardRepository, kr repoapi.Keyboard) http
 					kr.StripPrices(&item)
 				}
 				items[i] = item
-			}(i, kb)
+			})
 		}
 		wg.Wait()
 
@@ -96,11 +91,8 @@ func ListKeyboards(repo repository.KeyboardRepository, kr repoapi.Keyboard) http
 	}
 }
 
-// GetKeyboard reads the {userId} and {keyboardId} path values. Anonymous callers
-// are allowed; a keyboard that exists but isn't readable by the caller
-// returns 404, not 403, to avoid revealing it exists. The owner always
-// sees their own price; a non-owner's visibility is gated by the owner's
-// Profile preferences - see [repoapi.Keyboard.ToAPI].
+// GetKeyboard returns 404, not 403, for a keyboard the caller can't read, so
+// its existence isn't revealed.
 func GetKeyboard(repo repository.KeyboardRepository, kr repoapi.Keyboard) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -153,13 +145,17 @@ func decodeKeyboardInput(w http.ResponseWriter, r *http.Request) (kb repository.
 
 	kb = repoapi.Keyboard{}.ToRepo(in)
 
+	if !writeLookupErrors(w, lookup.ValidateKeyboard(r.Context(), kb)) {
+		return repository.Keyboard{}, false
+	}
+	if !writePurchaseErrors(w, purchasevalidate.KeyboardPurchase(kb.Purchase)) {
+		return repository.Keyboard{}, false
+	}
+
 	return kb, true
 }
 
-// CreateKeyboard reads the {userId} path value and requires an
-// authenticated caller. userId must be the caller's own subject; creating
-// in another user's collection returns 404, not 403, to avoid revealing it
-// exists.
+// CreateKeyboard returns 404, not 403, when {userId} isn't the caller.
 func CreateKeyboard(keyboardRepo repository.KeyboardRepository, kr repoapi.Keyboard) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -174,13 +170,6 @@ func CreateKeyboard(keyboardRepo repository.KeyboardRepository, kr repoapi.Keybo
 			return
 		}
 
-		if !writeLookupErrors(w, lookup.ValidateKeyboard(r.Context(), kb)) {
-			return
-		}
-		if !writePurchaseErrors(w, purchasevalidate.KeyboardPurchase(kb.Purchase)) {
-			return
-		}
-
 		kb.ID = uuid.NewString()
 
 		ownerPrefs, err := ownerprefs.Get(r.Context())
@@ -192,9 +181,6 @@ func CreateKeyboard(keyboardRepo repository.KeyboardRepository, kr repoapi.Keybo
 
 		created, err := keyboardRepo.Create(r.Context(), kb)
 		if errors.Is(err, repository.ErrAlreadyExists) {
-			// Practically unreachable - ID is a fresh UUID, not caller
-			// input - but Create's ConditionExpression guards a collision
-			// regardless, so surface it the same way CreateSwitch does.
 			problem.Conflict(w, "keyboard already exists")
 			return
 		}
@@ -204,7 +190,6 @@ func CreateKeyboard(keyboardRepo repository.KeyboardRepository, kr repoapi.Keybo
 			return
 		}
 
-		// isOwner: true, already gated above - owner sees price unconditionally.
 		out, err := kr.ToAPI(r.Context(), *created, true, ownerPrefs)
 		if err != nil {
 			log.FromContext(r.Context()).Error("mapping keyboard to API", log.Error, err, log.KeyboardID, created.ID)
@@ -218,10 +203,8 @@ func CreateKeyboard(keyboardRepo repository.KeyboardRepository, kr repoapi.Keybo
 	}
 }
 
-// UpdateKeyboard reads the {userId} and {keyboardId} path values and requires an
-// authenticated caller. userId must be the caller's own subject; updating
-// another user's keyboard, or one that doesn't exist, both return 404, to
-// avoid revealing it exists.
+// UpdateKeyboard returns 404 when {userId} isn't the caller or the keyboard
+// doesn't exist.
 func UpdateKeyboard(keyboardRepo repository.KeyboardRepository, kr repoapi.Keyboard) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -234,13 +217,6 @@ func UpdateKeyboard(keyboardRepo repository.KeyboardRepository, kr repoapi.Keybo
 
 		kb, ok := decodeKeyboardInput(w, r)
 		if !ok {
-			return
-		}
-
-		if !writeLookupErrors(w, lookup.ValidateKeyboard(r.Context(), kb)) {
-			return
-		}
-		if !writePurchaseErrors(w, purchasevalidate.KeyboardPurchase(kb.Purchase)) {
 			return
 		}
 
@@ -258,7 +234,6 @@ func UpdateKeyboard(keyboardRepo repository.KeyboardRepository, kr repoapi.Keybo
 			return
 		}
 
-		// isOwner: true, already gated above - owner sees price unconditionally.
 		out, err := kr.ToAPI(r.Context(), *updated, true, ownerPrefs)
 		if err != nil {
 			log.FromContext(r.Context()).Error("mapping keyboard to API", log.Error, err, log.KeyboardID, updated.ID)
@@ -272,13 +247,8 @@ func UpdateKeyboard(keyboardRepo repository.KeyboardRepository, kr repoapi.Keybo
 	}
 }
 
-// DeleteKeyboard reads the {userId} and {keyboardId} path values and requires an
-// authenticated caller. userId must be the caller's own subject; deleting
-// another user's keyboard returns 404, not 403, to avoid revealing it
-// exists. The on_delete query param (default "block") controls what
-// happens if a build still references this keyboard: see
-// [cascadedelete.DeleteKeyboard], which also handles deleting any images
-// the keyboard (and any cascaded builds) had.
+// DeleteKeyboard returns 404 for another user's keyboard and applies the
+// on_delete query param (default block) per [cascadedelete.DeleteKeyboard].
 func DeleteKeyboard(
 	keyboardRepo repository.KeyboardRepository,
 	buildRepo repository.BuildRepository,
@@ -387,12 +357,8 @@ func AddKeyboardImage(keyboardRepo repository.KeyboardRepository, images reposit
 	}
 }
 
-// DeleteKeyboardImage reads the {userId}, {keyboardId}, and {imageId} path
-// values and requires an authenticated caller. userId must be the
-// caller's own subject; removing an image from another user's keyboard
-// always returns 404. Idempotent: an imageId not present on the keyboard
-// is not an error. Deletes the S3 object before the DB record, same
-// retry-safety reasoning as [cascadedelete.DeleteKeyboard].
+// DeleteKeyboardImage deletes the object before the record, and returns 204
+// for an image the keyboard doesn't have.
 func DeleteKeyboardImage(keyboardRepo repository.KeyboardRepository, images repository.KeyboardImageStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")

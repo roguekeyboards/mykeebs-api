@@ -63,12 +63,3 @@ func (s *ValidateSuite) TestNestedFields_ArePrefixedWithTheirPath() {
 		v.Index("switches", 1).Positive("count", new(0))
 	})))
 }
-
-func (s *ValidateSuite) TestError_JoinsEveryFieldError() {
-	s.Require().NoError(validate.Error(rules(func(*validate.V) {})))
-
-	s.EqualError(validate.Error(rules(func(v *validate.V) {
-		v.NotBlank("brand", "")
-		v.NotBlank("name", "")
-	})), "brand: must not be blank; name: must not be blank")
-}

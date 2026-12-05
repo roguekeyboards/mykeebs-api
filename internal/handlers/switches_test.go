@@ -664,8 +664,6 @@ func (s *CreateSwitchSuite) TestCreateSwitch_ValidatesOpenVocabularyFields() {
 }
 
 func (s *CreateSwitchSuite) TestCreateSwitch_MultipleInvalidFields_NamesAll() {
-	// type and material.top_housing are both invalid here - the response
-	// must report both via invalid_params, not just the first one checked.
 	req := s.newRequest(s.ownerCtx(),
 		`{"brand":"Gateron","name":"Yellow","type":"NotApproved","visibility":"private",`+
 			`"material":{"top_housing":"AlsoNotApproved"}}`)
@@ -922,8 +920,6 @@ func (s *UpdateSwitchSuite) TestUpdateSwitch_ValidatesOpenVocabularyFields() {
 }
 
 func (s *UpdateSwitchSuite) TestUpdateSwitch_MultipleInvalidFields_NamesAll() {
-	// type and material.top_housing are both invalid here - the response
-	// must report both via invalid_params, not just the first one checked.
 	req := s.newRequest(s.ownerCtx(),
 		`{"brand":"Gateron","name":"Yellow","type":"NotApproved","visibility":"private",`+
 			`"material":{"top_housing":"AlsoNotApproved"}}`)
@@ -1197,8 +1193,6 @@ func (s *DeleteSwitchSuite) TestDeleteSwitch_ImageDeleteFails_Returns500_DoesNot
 
 	s.Equal(http.StatusInternalServerError, rec.Code)
 	s.Equal("application/problem+json", rec.Header().Get("Content-Type"))
-	// mockSwitches has no .EXPECT() for Delete - verifies the DB record
-	// was never touched, so a retry can safely re-attempt the S3 delete.
 }
 
 type SetSwitchImageSuite struct {
@@ -1234,8 +1228,6 @@ func (s *SetSwitchImageSuite) ownerCtx() context.Context {
 
 const previousSwitchImageTestKey = repository.SwitchImageKey("switches/alice/sw1/image/old-upload")
 
-// newSwitchImageKey matches a freshly minted per-upload key for sw1, which
-// must never be the previous image's key.
 func newSwitchImageKey() any {
 	return mock.MatchedBy(func(k repository.SwitchImageKey) bool {
 		return strings.HasPrefix(string(k), "switches/alice/sw1/image/") && k != previousSwitchImageTestKey
@@ -1371,8 +1363,6 @@ func (s *SetSwitchImageSuite) TestSetSwitchImage_PresignError_Returns500() {
 
 	s.Equal(http.StatusInternalServerError, rec.Code)
 	s.Equal("application/problem+json", rec.Header().Get("Content-Type"))
-	// No .EXPECT() for Delete or SetImagePath - verifies neither the
-	// previous object nor the DB was touched when presigning fails.
 }
 
 func (s *SetSwitchImageSuite) TestSetSwitchImage_DeletePreviousError_Returns500() {
@@ -1394,8 +1384,6 @@ func (s *SetSwitchImageSuite) TestSetSwitchImage_DeletePreviousError_Returns500(
 
 	s.Equal(http.StatusInternalServerError, rec.Code)
 	s.Equal("application/problem+json", rec.Header().Get("Content-Type"))
-	// No .EXPECT() for SetImagePath - the pointer stays on the previous
-	// image, which still exists.
 }
 
 func (s *SetSwitchImageSuite) TestSetSwitchImage_RepositoryError_Returns500() {
@@ -1557,9 +1545,6 @@ func (s *DeleteSwitchImageSuite) TestDeleteSwitchImage_S3DeleteError_Returns500_
 
 	s.Equal(http.StatusInternalServerError, rec.Code)
 	s.Equal("application/problem+json", rec.Header().Get("Content-Type"))
-	// mockRepo has no .EXPECT() for ClearImagePath - verifies the DB
-	// record was never touched, so a retry can safely re-attempt the S3
-	// delete.
 }
 
 func (s *CreateSwitchSuite) TestCreateSwitch_ReturnsOwnersCurrencyWithPrice() {

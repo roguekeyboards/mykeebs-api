@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -141,8 +140,10 @@ func GetDeskmat(repo repository.DeskmatRepository, dr repoapi.Deskmat) http.Hand
 // decodeDeskmatInput writes the error response itself when the body is
 // invalid.
 func decodeDeskmatInput(
-	ctx context.Context, w http.ResponseWriter, r *http.Request, ownerID string, keycapSetRepo repository.KeycapSetRepository,
+	w http.ResponseWriter, r *http.Request, ownerID string, keycapSetRepo repository.KeycapSetRepository,
 ) (dm repository.Deskmat, ok bool) {
+	ctx := r.Context()
+
 	var in api.DeskmatInput
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		problem.BadRequest(w, "invalid request body")
@@ -181,7 +182,7 @@ func CreateDeskmat(repo repository.DeskmatRepository, keycapSetRepo repository.K
 			return
 		}
 
-		dm, ok := decodeDeskmatInput(r.Context(), w, r, ownerID, keycapSetRepo)
+		dm, ok := decodeDeskmatInput(w, r, ownerID, keycapSetRepo)
 		if !ok {
 			return
 		}
@@ -231,7 +232,7 @@ func UpdateDeskmat(repo repository.DeskmatRepository, keycapSetRepo repository.K
 			return
 		}
 
-		dm, ok := decodeDeskmatInput(r.Context(), w, r, ownerID, keycapSetRepo)
+		dm, ok := decodeDeskmatInput(w, r, ownerID, keycapSetRepo)
 		if !ok {
 			return
 		}

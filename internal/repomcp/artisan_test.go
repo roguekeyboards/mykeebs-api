@@ -3,25 +3,41 @@ package repomcp
 import (
 	"testing"
 
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/roguekeyboards/mykeebs-api/internal/availability"
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
+	"github.com/roguekeyboards/mykeebs-api/internal/repository/mocks"
 )
 
 type ArtisanMCPSuite struct {
 	suite.Suite
+
+	keycapSets *mocks.MockKeycapSetRepository
 }
 
 func TestArtisanMCPSuite(t *testing.T) {
 	suite.Run(t, new(ArtisanMCPSuite))
 }
 
+func (s *ArtisanMCPSuite) SetupTest() {
+	s.keycapSets = mocks.NewMockKeycapSetRepository(s.T())
+}
+
+func (s *ArtisanMCPSuite) toMCP(isOwner bool) schema.Artisan {
+	s.keycapSets.EXPECT().Get(mock.Anything, "alice", "ks-1").Return(&repository.KeycapSet{ID: "ks-1"}, nil)
+	out, err := Artisan{KeycapSetRepo: s.keycapSets}.ToMCP(s.T().Context(), artisanFixture(), isOwner, repository.ProfilePreferences{Currency: "USD"}, availability.Usage{})
+	s.Require().NoError(err)
+	return out
+}
+
 func artisanFixture() repository.Artisan {
 	path := repository.ArtisanImageKey("artisans/alice/a-1/image/up-1")
 	return repository.Artisan{
 		ID:          "a-1",
+		UserID:      "alice",
 		Maker:       "Rama Works",
 		Name:        "Metropolis Enter",
 		Colorway:    new("Midnight"),
@@ -55,11 +71,11 @@ func (s *ArtisanMCPSuite) TestToMCP_MapsAllFields() {
 		Available:   true,
 		HasImage:    true,
 		ImageStatus: new("pending"),
-	}, Artisan{}.ToMCP(artisanFixture(), true, repository.ProfilePreferences{Currency: "USD"}, availability.Usage{}))
+	}, s.toMCP(true))
 }
 
 func (s *ArtisanMCPSuite) TestToMCP_NonOwner_HidesPendingImagePriceAndVisibility() {
-	out := Artisan{}.ToMCP(artisanFixture(), false, repository.ProfilePreferences{Currency: "USD"}, availability.Usage{})
+	out := s.toMCP(false)
 
 	s.Nil(out.Visibility)
 	s.False(out.HasImage)

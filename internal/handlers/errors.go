@@ -11,11 +11,9 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/uploadlimit"
 )
 
-// handleMutationError is the standard error tail for a mutating repository
-// call: repository.ErrNotFound -> 404, repository.ErrImageLimitReached ->
-// 409, any other non-nil error -> 500 (logged as an error). logFields are passed through to the log call for correlation
-// (e.g. log.SwitchID, id). Returns true if err was non-nil and a response
-// was written - callers should return immediately when true.
+// handleMutationError writes 404 for repository.ErrNotFound, 409 for
+// repository.ErrImageLimitReached, or a logged 500 for any other error, and
+// reports whether it wrote a response.
 func handleMutationError(w http.ResponseWriter, r *http.Request, err error, logFields ...any) bool {
 	if errors.Is(err, repository.ErrNotFound) {
 		problem.NotFound(w, "resource not found")
@@ -33,9 +31,8 @@ func handleMutationError(w http.ResponseWriter, r *http.Request, err error, logF
 	return false
 }
 
-// handleTransactionError is handleMutationError for the repository calls
-// that write a transaction and can return repository.ErrMutationConflict,
-// which it maps to 409 (logged as a warning).
+// handleTransactionError is handleMutationError plus a 409 for
+// repository.ErrMutationConflict.
 func handleTransactionError(w http.ResponseWriter, r *http.Request, err error, logFields ...any) bool {
 	if errors.Is(err, repository.ErrMutationConflict) {
 		log.FromContext(r.Context()).Warn("mutation conflict", logFields...)
@@ -45,15 +42,8 @@ func handleTransactionError(w http.ResponseWriter, r *http.Request, err error, l
 	return handleMutationError(w, r, err, logFields...)
 }
 
-// handleClearImageError is handleMutationError's counterpart for the
-// image-pointer clear that follows a successful S3 object delete in a
-// single-image delete handler. The S3 object is already gone by this
-// point, so repository.ErrNotFound (the entity was deleted concurrently)
-// is the documented idempotent-success state, not a 404: it's swallowed
-// rather than routed through handleMutationError. Other errors still go
-// through handleMutationError unchanged. Returns
-// true if a response was written - callers should return immediately when
-// true.
+// handleClearImageError is handleMutationError with repository.ErrNotFound
+// as success: the item was deleted after its image object was.
 func handleClearImageError(w http.ResponseWriter, r *http.Request, err error, logFields ...any) bool {
 	if errors.Is(err, repository.ErrNotFound) {
 		return false
@@ -61,10 +51,9 @@ func handleClearImageError(w http.ResponseWriter, r *http.Request, err error, lo
 	return handleMutationError(w, r, err, logFields...)
 }
 
-// reserveUpload counts one upload against the daily limit before an upload
-// URL is presigned: repository.ErrUploadLimitReached -> 429, any other
-// error -> 500. Returns true if a response was written - callers should
-// return immediately when true.
+// reserveUpload counts one upload against the daily limit, writing 429 once
+// it's reached or a logged 500 if counting fails, and reports whether it
+// wrote a response.
 func reserveUpload(w http.ResponseWriter, r *http.Request, uploads *uploadlimit.Limiter, logFields ...any) bool {
 	err := uploads.Reserve(r.Context())
 	if errors.Is(err, repository.ErrUploadLimitReached) {

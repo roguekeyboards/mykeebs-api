@@ -112,7 +112,7 @@ func registerTools(
 func addTool[In, Out any](s *sdkmcp.Server, t *sdkmcp.Tool, h sdkmcp.ToolHandlerFor[In, Out]) {
 	sdkmcp.AddTool(s, t, func(ctx context.Context, req *sdkmcp.CallToolRequest, in In) (*sdkmcp.CallToolResult, Out, error) {
 		if x, ok := any(in).(validate.Validatable); ok {
-			if err := validate.Error(x); err != nil {
+			if err := validateErrors(validate.Check(x)); err != nil {
 				var zero Out
 				return nil, zero, err
 			}

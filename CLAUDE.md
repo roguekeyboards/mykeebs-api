@@ -50,6 +50,7 @@ Shared business rules (deliberately transport-neutral, called by both REST and M
 - `lookup/` — validates entity fields against approved lookup category values.
 - `deskmatrefs/` — validates a Deskmat's keycap set reference names one of the caller's keycap sets. Reads treat a reference to a since-deleted set as absent; deleting a keycap set never touches deskmats.
 - `deskmatdelete/` — deletes a deskmat's images, then the deskmat, behind the REST delete and MCP `delete_deskmat`. No build references a deskmat, so nothing blocks or cascades.
+- `builddelete/` — deletes a build's images, then the build, behind the REST delete and MCP `delete_build`; `cascadedelete` reuses its image delete.
 - `artisanrefs/` — the same keycap set reference rule as `deskmatrefs/`, for an Artisan.
 - `buildrefs/` — validates a Build's references: they name live resources the caller owns, and the build lists the part kind its build type takes.
 - `cascadedelete/` — the block/cascade `on_delete` policy for items still referenced by Builds.

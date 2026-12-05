@@ -112,8 +112,6 @@ func (s *KeyboardToMCPSuite) TestOnlyEstimatedDeliveryDate_KeepsPurchase() {
 	s.Equal(new("2026-12-31"), out.Purchase.EstimatedDeliveryDate)
 }
 
-// A recorded zero must stay distinct from an unset field, or MCP would
-// report "not recorded" for a keyboard REST reports as 0.
 func (s *KeyboardToMCPSuite) TestRecordedZero_SurvivesRoundTrip() {
 	price := 0.0
 	thickness := 0.0
@@ -194,8 +192,6 @@ func TestKeyboardToMCPSummarySuite(t *testing.T) {
 	suite.Run(t, new(KeyboardToMCPSummarySuite))
 }
 
-// The summary reaches into purchase for order_status, unlike switches'
-// flat summary - a keyboard on order is the case worth surfacing in a list.
 func (s *KeyboardToMCPSummarySuite) TestIncludesOrderStatusFromPurchase() {
 	size := "TKL"
 	status := "Shipped"
@@ -335,8 +331,6 @@ func (s *KeyboardFromMCPSuite) TestPCBFromMCP_MapsAllFields() {
 	s.Equal(repository.KeyboardPCB{Firmware: &firmware, Assembly: new("EC"), Connectivity: new("Wired"), Thickness: new(1.6)}, out)
 }
 
-// ID and UserID are set by the caller and the repository layer
-// respectively, never by the tool argument.
 func (s *KeyboardFromMCPSuite) TestLeavesIdentityUnset() {
 	out := Keyboard{}.FromMCP(schema.KeyboardInput{Brand: "B", Name: "N", Visibility: "private"})
 

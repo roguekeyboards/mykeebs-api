@@ -229,7 +229,7 @@ func (s *HandleListKeycapSetsSuite) TestNoCallerIdentity_ReturnsError() {
 	handler := handleListKeycapSets(s.mockRepo, s.mockBuilds, s.mockPrefs)
 	_, _, err := handler(s.T().Context(), nil, schema.ListKeycapSetsInput{})
 
-	s.Require().ErrorIs(err, errNoCallerIdentity)
+	s.Require().ErrorIs(err, errNoCaller)
 }
 
 func (s *HandleListKeycapSetsSuite) TestRepositoryError_ReturnsError() {
@@ -745,8 +745,6 @@ func (s *HandleDeleteKeycapSetSuite) TestKitImageDeleteFails_ReturnsError_DoesNo
 	_, _, err := handler(callerContext(s.T()), nil, schema.DeleteKeycapSetInput{KeycapSetID: "ks-1"})
 
 	s.Require().Error(err)
-	// mockRepo has no .EXPECT() for Delete - verifies the DB record was
-	// never touched.
 }
 
 func (s *HandleDeleteKeycapSetSuite) TestBlock_Referenced_ReturnsError() {
@@ -1136,8 +1134,6 @@ func (s *HandleDeleteKeycapKitSuite) TestImageDeleteFails_ReturnsError_DoesNotDe
 	_, _, err := handler(callerContext(s.T()), nil, schema.DeleteKeycapKitInput{KeycapSetID: "ks-1", KitID: "kit-1"})
 
 	s.Require().Error(err)
-	// mockRepo has no .EXPECT() for DeleteKit - verifies the DB record was
-	// never touched.
 }
 
 func (s *HandleDeleteKeycapKitSuite) TestRepositoryError_ReturnsError() {
@@ -1204,20 +1200,16 @@ func (s *HandleSetKeycapKitImageSuite) SetupTest() {
 	s.mockUploads = mocks.NewMockUploadCounter(s.T())
 }
 
-// previousKitImageKey is kit-1's image key before a replacement.
 func previousKitImageKey() repository.KeycapKitImageKey {
 	return repository.KeycapKitImageKey("keycap-sets/" + callerID + "/ks-1/kits/kit-1/image/old-upload")
 }
 
-// newKitImageKey matches a freshly minted per-upload key for kit-1, which
-// must never be the previous image's key.
 func newKitImageKey() any {
 	return mock.MatchedBy(func(k repository.KeycapKitImageKey) bool {
 		return strings.HasPrefix(string(k), "keycap-sets/"+callerID+"/ks-1/kits/kit-1/image/") && k != previousKitImageKey()
 	})
 }
 
-// setWithKit returns set ks-1 holding kit-1, with imagePath as its image.
 func setWithKit(imagePath *repository.KeycapKitImageKey) *repository.KeycapSet {
 	return &repository.KeycapSet{ID: "ks-1", Kits: map[string]repository.KeycapKit{"kit-1": {ImagePath: imagePath}}}
 }
@@ -1322,8 +1314,6 @@ func (s *HandleSetKeycapKitImageSuite) TestPresignError_ReturnsError() {
 	_, err := s.call("kit-1")
 
 	s.Require().ErrorContains(err, "failed to set kit image")
-	// No .EXPECT() for Delete or SetKitImagePath - verifies neither the
-	// previous object nor the DB was touched when presigning fails.
 }
 
 func (s *HandleSetKeycapKitImageSuite) TestDeletePreviousError_ReturnsError() {
@@ -1342,8 +1332,6 @@ func (s *HandleSetKeycapKitImageSuite) TestDeletePreviousError_ReturnsError() {
 	_, err := s.call("kit-1")
 
 	s.Require().ErrorContains(err, "failed to set kit image")
-	// No .EXPECT() for SetKitImagePath - the pointer stays on the previous
-	// image, which still exists.
 }
 
 type HandleDeleteKeycapKitImageSuite struct {
@@ -1445,8 +1433,6 @@ func (s *HandleDeleteKeycapKitImageSuite) TestImageDeleteFailure_ReturnsError_Do
 	_, _, err := handler(callerContext(s.T()), nil, schema.DeleteKeycapKitImageInput{KeycapSetID: "ks-1", KitID: "kit-1"})
 
 	s.Require().ErrorContains(err, "failed to delete kit image")
-	// mockRepo has no .EXPECT() for ClearKitImagePath - verifies the DB
-	// record was never touched.
 }
 
 func (s *HandleCreateKeycapSetSuite) TestReturnsOwnersCurrencyWithPrice() {

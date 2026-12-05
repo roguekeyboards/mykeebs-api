@@ -1,16 +1,13 @@
 package repomcp
 
 import (
-	"math"
-
 	"github.com/roguekeyboards/mykeebs-api/internal/availability"
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// KeycapSet maps repository.KeycapSet to and from its MCP tool shape. It
-// has no dependencies - unlike repoapi.KeycapSet, this never signs a GET
-// URL for a kit's image; KitToMCP reports only HasImage.
+// KeycapSet maps repository.KeycapSet to and from its MCP tool shape.
+// KitToMCP reports only HasImage, never a signed URL.
 type KeycapSet struct{}
 
 // ToMCP maps a repository.KeycapSet to its MCP tool shape. The owner
@@ -74,10 +71,7 @@ func (ks KeycapSet) ToMCPSummary(set repository.KeycapSet, isOwner bool, ownerPr
 		summary.TotalCost = set.TotalCost()
 	}
 	summary.Currency = ownerPrefs.CurrencyFor(summary.TotalCost)
-	if isOwner {
-		v := string(set.Visibility)
-		summary.Visibility = &v
-	}
+	summary.Visibility = ownerVisibility(set.Visibility, isOwner)
 
 	return summary
 }
@@ -161,47 +155,4 @@ func validPrimaryKitID(primaryKitID *string, kits map[string]repository.KeycapKi
 		return nil
 	}
 	return primaryKitID
-}
-
-// sumKnownCosts mirrors repoapi's helper of the same name: sums the
-// non-nil components, treating an all-nil input as "no known cost" rather
-// than zero.
-func sumKnownCosts(components ...*float64) *float64 {
-	var total float64
-	var haveAny bool
-	for _, c := range components {
-		if c == nil {
-			continue
-		}
-		total += *c
-		haveAny = true
-	}
-
-	if !haveAny {
-		return nil //nolint:nilnil // no known-priced components is a valid, expected result
-	}
-
-	return &total
-}
-
-// roundCents rounds a cost to whole cents.
-func roundCents(cost *float64) *float64 {
-	if cost == nil {
-		return nil
-	}
-	rounded := math.Round(*cost*100) / 100
-	return &rounded
-}
-
-// findKit returns the kit in kits with the given kitID, or nil if kitID
-// is nil or names no kit in kits.
-func findKit(kitID *string, kits map[string]repository.KeycapKit) *repository.KeycapKit {
-	if kitID == nil {
-		return nil
-	}
-	kit, ok := kits[*kitID]
-	if !ok {
-		return nil
-	}
-	return &kit
 }

@@ -168,10 +168,6 @@ func handleCreateSwitch(
 
 		created, err := switchRepo.Create(ctx, sw)
 		if errors.Is(err, repository.ErrAlreadyExists) {
-			// Practically unreachable - ID is a fresh UUID, not caller
-			// input - but Create's ConditionExpression guards a collision
-			// regardless, so surface it rather than reporting an internal
-			// failure, matching [github.com/roguekeyboards/mykeebs-api/internal/handlers.CreateSwitch]'s 409.
 			return nil, schema.CreateSwitchOutput{}, errSwitchAlreadyExists
 		}
 		if err != nil {
@@ -179,7 +175,6 @@ func handleCreateSwitch(
 			return nil, schema.CreateSwitchOutput{}, errors.New("failed to create switch")
 		}
 
-		// isOwner: true, this always targets the caller's own collection.
 		// No build can use a switch that didn't exist until now.
 		return nil, schema.CreateSwitchOutput{Switch: repomcp.Switch{}.ToMCP(*created, true, ownerPrefs, availability.Usage{})}, nil
 	}
@@ -219,7 +214,6 @@ func handleUpdateSwitch(
 			return nil, schema.UpdateSwitchOutput{}, mutErr
 		}
 
-		// isOwner: true, this always targets the caller's own collection.
 		return nil, schema.UpdateSwitchOutput{Switch: repomcp.Switch{}.ToMCP(*updated, true, ownerPrefs, usage)}, nil
 	}
 }

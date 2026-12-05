@@ -5,16 +5,13 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// Keyboard maps repository.Keyboard to and from its MCP tool shape. It has
-// no dependencies - unlike repoapi.Keyboard, this never signs image
-// URLs; ToMCP reports only HasImages.
+// Keyboard maps repository.Keyboard to and from its MCP tool shape. ToMCP
+// reports only HasImages, never a signed URL.
 type Keyboard struct{}
 
-// ToMCP maps a repository.Keyboard to its MCP tool shape. Pointers pass
-// through undereferenced so a recorded zero survives, as
-// [repoapi.Keyboard.ToAPI] does. The owner always sees their own prices
-// (purchase.price, each part's purchase.price, total_cost); a non-owner
-// sees them only if ownerPrefs.ShowPriceToOthers.
+// ToMCP maps a repository.Keyboard to its MCP tool shape. The owner always
+// sees their own prices (purchase.price, each part's purchase.price,
+// total_cost); a non-owner sees them only if ownerPrefs.ShowPriceToOthers.
 func (k Keyboard) ToMCP(kb repository.Keyboard, isOwner bool, ownerPrefs repository.ProfilePreferences) schema.Keyboard {
 	out := schema.Keyboard{
 		ID:         kb.ID,
@@ -58,10 +55,7 @@ func (k Keyboard) ToMCPSummary(kb repository.Keyboard, isOwner bool, ownerPrefs 
 		summary.TotalCost = kb.TotalCost()
 	}
 	summary.Currency = ownerPrefs.CurrencyFor(summary.TotalCost)
-	if isOwner {
-		v := string(kb.Visibility)
-		summary.Visibility = &v
-	}
+	summary.Visibility = ownerVisibility(kb.Visibility, isOwner)
 
 	return summary
 }
@@ -168,8 +162,6 @@ func (k Keyboard) partPurchaseToMCP(p repository.KeyboardPurchase, isOwner bool,
 	return &out
 }
 
-// Dates pass through as strings, unlike [repoapi.Keyboard.ToAPI], so this
-// can't fail on a malformed one.
 func (k Keyboard) purchaseToMCP(p repository.KeyboardPurchase, isOwner bool, ownerPrefs repository.ProfilePreferences) *schema.KeyboardPurchase {
 	out := &schema.KeyboardPurchase{
 		Vendor:                p.Vendor,

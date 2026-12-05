@@ -16,10 +16,9 @@ import (
 // defaultListLimit is api/openapi.yaml's Limit param default.
 const defaultListLimit = 20
 
-// errNoCallerIdentity is unreachable while requireBearerToken gates every
-// MCP request (see server.go), but fails closed rather than defaulting to
-// an empty owner ID if that wiring ever changes.
-var errNoCallerIdentity = errors.New("no caller identity on context")
+// errNoCaller fails closed if a request ever reaches a tool without a
+// verified caller.
+var errNoCaller = errors.New("no caller identity on context")
 
 func resolveOwnerID(ctx context.Context, userID string) (string, error) {
 	if id := strings.TrimSpace(userID); id != "" {
@@ -38,7 +37,7 @@ func resolveOwnerID(ctx context.Context, userID string) (string, error) {
 func callerSubject(ctx context.Context) (string, error) {
 	subject, ok := ctxpkg.UserID(ctx)
 	if !ok || subject == "" {
-		return "", errNoCallerIdentity
+		return "", errNoCaller
 	}
 
 	return subject, nil
@@ -53,13 +52,9 @@ func callerPreferences(ctx context.Context, prefs repository.PreferencesReader) 
 	return prefs.GetPreferences(ctx, subject)
 }
 
-// ownedReadable resolves ownerID (defaulting to the caller when userID is
-// blank), fetches the entity with id via get, and enforces the 404-not-403
-// convention shared by every get_* MCP tool: notFoundErr both when the
-// entity genuinely doesn't exist and when the caller can't read it, so a
-// visibility-denied entity isn't distinguishable from a nonexistent one.
-// Mirrors the equivalent per-handler logic in each entity's REST handler
-// (e.g. [github.com/roguekeyboards/mykeebs-api/internal/handlers.GetKeyboard]).
+// ownedReadable gets the entity id from userID's collection (the caller's
+// when blank), returning notFoundErr both when it doesn't exist and when the
+// caller can't read it.
 func ownedReadable[T any](
 	ctx context.Context,
 	get func(ctx context.Context, ownerID, id string) (*T, error),
@@ -91,24 +86,18 @@ func ownedReadable[T any](
 	return item, nil
 }
 
-// errMutationNotFound, errMutationConflict, and errMutationFailed are
-// returned by handleMutationError and handleTransactionError. Generic rather than per-entity: the
-// calling tool is already known to whatever invoked it (unlike REST, MCP
-// has no separate URL/status side channel, but the tool name itself serves
-// the same role), so an entity name in the message would be redundant.
+// The mutation errors name no entity: the tool name already does.
 var (
 	errMutationNotFound = errors.New("resource not found")
 	errMutationConflict = errors.New("the resource is being modified concurrently, please retry")
 	errMutationFailed   = errors.New("failed to mutate resource")
 )
 
-// errImageLimitReached is handleMutationError's mapping for
-// repository.ErrImageLimitReached.
 var errImageLimitReached = fmt.Errorf("the item already has %d images, the maximum; delete one first", repository.MaxImagesPerItem)
 
-// handleMutationError is the standard error tail for a mutating repository
-// call: repository.ErrNotFound -> errMutationNotFound, repository.ErrImageLimitReached -> errImageLimitReached, any other non-nil error -> errMutationFailed (logged as an error). logFields are passed through to the log call for correlation
-// (e.g. log.SwitchID, id). Returns nil if err was nil.
+// handleMutationError maps repository.ErrNotFound to errMutationNotFound,
+// repository.ErrImageLimitReached to errImageLimitReached, and any other
+// error to a logged errMutationFailed.
 func handleMutationError(ctx context.Context, err error, logFields ...any) error {
 	if errors.Is(err, repository.ErrNotFound) {
 		return errMutationNotFound
@@ -123,13 +112,11 @@ func handleMutationError(ctx context.Context, err error, logFields ...any) error
 	return nil
 }
 
-// errUploadsUnavailable is the tool error for repository.ErrUploadLimitReached.
 var errUploadsUnavailable = errors.New("image uploads aren't available at the moment")
 
-// reserveUpload counts one upload against the daily limit before an upload
-// URL is presigned: repository.ErrUploadLimitReached ->
-// errUploadsUnavailable, any other error -> errMutationFailed (logged as an
-// error). Returns nil if the upload was reserved.
+// reserveUpload counts one upload against the daily limit, returning
+// errUploadsUnavailable once it's reached or a logged errMutationFailed if
+// counting fails.
 func reserveUpload(ctx context.Context, uploads *uploadlimit.Limiter, logFields ...any) error {
 	err := uploads.Reserve(ctx)
 	if errors.Is(err, repository.ErrUploadLimitReached) {
@@ -150,9 +137,8 @@ func galleryFull(images int) error {
 	return nil
 }
 
-// handleTransactionError is handleMutationError for the repository calls
-// that write a transaction and can return repository.ErrMutationConflict,
-// which it maps to errMutationConflict (logged as a warning).
+// handleTransactionError is handleMutationError plus errMutationConflict for
+// repository.ErrMutationConflict.
 func handleTransactionError(ctx context.Context, err error, logFields ...any) error {
 	if errors.Is(err, repository.ErrMutationConflict) {
 		log.FromContext(ctx).Warn("mutation conflict", logFields...)
@@ -161,13 +147,8 @@ func handleTransactionError(ctx context.Context, err error, logFields ...any) er
 	return handleMutationError(ctx, err, logFields...)
 }
 
-// handleClearImageError is handleMutationError's counterpart for the
-// image-pointer clear that follows a successful S3 object delete in a
-// single-image delete handler. The S3 object is already gone by this
-// point, so repository.ErrNotFound (the entity was deleted concurrently)
-// is the documented idempotent-success state, not errMutationNotFound: it's
-// swallowed rather than routed through handleMutationError. Other errors
-// still go through handleMutationError unchanged.
+// handleClearImageError is handleMutationError with repository.ErrNotFound
+// as success: the item was deleted after its image object was.
 func handleClearImageError(ctx context.Context, err error, logFields ...any) error {
 	if errors.Is(err, repository.ErrNotFound) {
 		return nil

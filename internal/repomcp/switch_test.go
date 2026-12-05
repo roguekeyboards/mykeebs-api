@@ -92,8 +92,6 @@ func (s *SwitchToMCPSuite) TestNonOwner_OmitsVisibility() {
 	s.Nil(out.Visibility)
 }
 
-// An all-unset group collapses to nil so it's omitted from the tool result
-// entirely, rather than appearing as an object of zero values.
 func (s *SwitchToMCPSuite) TestEmptyGroups_CollapseToNil() {
 	out := Switch{}.ToMCP(repository.Switch{ID: "sw-1", Visibility: repository.VisibilityPrivate}, true, repository.ProfilePreferences{}, availability.Usage{})
 
@@ -108,8 +106,6 @@ func (s *SwitchToMCPSuite) TestEmptyGroups_CollapseToNil() {
 	s.Nil(out.Notes)
 }
 
-// One set field is enough to keep the whole group, so a partially recorded
-// group isn't silently dropped.
 func (s *SwitchToMCPSuite) TestPartiallySetGroup_IsRetained() {
 	bottomOut := 62.0
 
@@ -135,9 +131,6 @@ func (s *SwitchToMCPSuite) TestOnlySpringLengthSet_SpringRetained() {
 	s.InDelta(18.0, *out.Spring.Length, 0.001)
 }
 
-// A recorded zero (a free purchase, a 0-pin count) must stay distinct from
-// an unset field, or MCP would report "not recorded" for a switch REST
-// reports as 0.
 func (s *SwitchToMCPSuite) TestRecordedZero_SurvivesRoundTrip() {
 	pins := 0
 	price := 0.0
@@ -367,8 +360,6 @@ func (s *SwitchFromMCPSuite) TestMapsAllFields() {
 	s.Equal("Delivered", *out.Purchases[0].OrderStatus)
 }
 
-// ID and UserID are set by the caller and the repository layer
-// respectively, never by the tool argument.
 func (s *SwitchFromMCPSuite) TestLeavesIdentityUnset() {
 	out := Switch{}.FromMCP(schema.SwitchInput{Brand: "B", Name: "N", Type: "linear", Visibility: "private"})
 

@@ -1,6 +1,10 @@
 package repomcp
 
-import "github.com/roguekeyboards/mykeebs-api/internal/repository"
+import (
+	"math"
+
+	"github.com/roguekeyboards/mykeebs-api/internal/repository"
+)
 
 // ownerVisibility returns v for the item's owner and nil for anyone else.
 func ownerVisibility(v repository.Visibility, isOwner bool) *string {
@@ -43,4 +47,42 @@ func convertPtr[To, From ~string](v *From) *To {
 		return nil
 	}
 	return new(To(*v))
+}
+
+// sumKnownCosts returns nil if every component is nil.
+func sumKnownCosts(components ...*float64) *float64 {
+	var total float64
+	var haveAny bool
+	for _, c := range components {
+		if c == nil {
+			continue
+		}
+		total += *c
+		haveAny = true
+	}
+
+	if !haveAny {
+		return nil //nolint:nilnil // no known-priced components is a valid, expected result
+	}
+
+	return &total
+}
+
+func roundCents(cost *float64) *float64 {
+	if cost == nil {
+		return nil
+	}
+	rounded := math.Round(*cost*100) / 100
+	return &rounded
+}
+
+func findKit(kitID *string, kits map[string]repository.KeycapKit) *repository.KeycapKit {
+	if kitID == nil {
+		return nil
+	}
+	kit, ok := kits[*kitID]
+	if !ok {
+		return nil
+	}
+	return &kit
 }

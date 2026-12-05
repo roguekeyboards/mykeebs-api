@@ -156,7 +156,6 @@ func handleCreateKeyboard(
 			return nil, schema.CreateKeyboardOutput{}, errors.New("failed to create keyboard")
 		}
 
-		// isOwner: true, this always targets the caller's own collection.
 		return nil, schema.CreateKeyboardOutput{Keyboard: repomcp.Keyboard{}.ToMCP(*created, true, ownerPrefs)}, nil
 	}
 }
@@ -184,7 +183,6 @@ func handleUpdateKeyboard(
 			return nil, schema.UpdateKeyboardOutput{}, mutErr
 		}
 
-		// isOwner: true, this always targets the caller's own collection.
 		return nil, schema.UpdateKeyboardOutput{Keyboard: repomcp.Keyboard{}.ToMCP(*updated, true, ownerPrefs)}, nil
 	}
 }

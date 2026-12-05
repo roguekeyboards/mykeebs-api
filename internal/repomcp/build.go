@@ -114,10 +114,7 @@ func (b Build) ToMCPSummary(
 		BuildDate:  build.BuildDate,
 		HasImages:  anyVisible(build.Images, func(e repository.BuildImageEntry) repository.ImageStatus { return e.Status }, isOwner),
 	}
-	if isOwner {
-		v := string(build.Visibility)
-		summary.Visibility = &v
-	}
+	summary.Visibility = ownerVisibility(build.Visibility, isOwner)
 
 	kb, err := b.KeyboardRepo.Get(ctx, build.UserID, build.Keyboard)
 	if err != nil {
@@ -167,11 +164,8 @@ func (b Build) totalCost(ctx context.Context, build repository.Build, kb *reposi
 		switchesCost, ecPartsCost, keycapKitsCost, artisansCost, stabsPrice)), nil
 }
 
-// switchesCost mirrors
-// [github.com/roguekeyboards/mykeebs-api/internal/repoapi.Build.switchEntriesResolvedToAPI]'s
-// calculation: each entry at
-// [github.com/roguekeyboards/mykeebs-api/internal/repository.BulkPurchases.UnitPrice]*Count,
-// leaving out entries with no known unit price.
+// switchesCost sums each entry's unit price times its count, leaving out
+// entries with no known unit price.
 func (b Build) switchesCost(ctx context.Context, ownerID string, entries []repository.BuildSwitchEntry) (*float64, error) {
 	costs := make([]*float64, 0, len(entries))
 
@@ -209,9 +203,7 @@ func (b Build) ecPartsCost(ctx context.Context, ownerID string, entries []reposi
 	return sumKnownCosts(costs...), nil
 }
 
-// keycapKitsCost mirrors
-// [github.com/roguekeyboards/mykeebs-api/internal/repoapi.Build.keycapSetRefsToAPI]'s
-// calculation: a kit listed more than once is priced once.
+// keycapKitsCost prices a kit listed more than once only once.
 func (b Build) keycapKitsCost(
 	ctx context.Context, ownerID string, entries []repository.BuildKeycapKitEntry,
 ) (*float64, error) {

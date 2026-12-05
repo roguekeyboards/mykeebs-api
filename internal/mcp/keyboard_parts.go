@@ -71,7 +71,6 @@ func handleCreateKeyboardPlate(
 			return nil, schema.CreateKeyboardPlateOutput{}, mutErr
 		}
 
-		// isOwner: true - a plate is always added to the caller's own keyboard.
 		return nil, schema.CreateKeyboardPlateOutput{Plate: repomcp.Keyboard{}.PlateToMCP(*created, true, ownerPrefs)}, nil
 	}
 }
@@ -99,7 +98,6 @@ func handleUpdateKeyboardPlate(
 			return nil, schema.UpdateKeyboardPlateOutput{}, mutErr
 		}
 
-		// isOwner: true - this always targets the caller's own keyboard.
 		return nil, schema.UpdateKeyboardPlateOutput{Plate: repomcp.Keyboard{}.PlateToMCP(*updated, true, ownerPrefs)}, nil
 	}
 }
@@ -149,7 +147,6 @@ func handleCreateKeyboardPCB(
 			return nil, schema.CreateKeyboardPCBOutput{}, mutErr
 		}
 
-		// isOwner: true - a PCB is always added to the caller's own keyboard.
 		return nil, schema.CreateKeyboardPCBOutput{PCB: repomcp.Keyboard{}.PCBToMCP(*created, true, ownerPrefs)}, nil
 	}
 }
@@ -177,7 +174,6 @@ func handleUpdateKeyboardPCB(
 			return nil, schema.UpdateKeyboardPCBOutput{}, mutErr
 		}
 
-		// isOwner: true - this always targets the caller's own keyboard.
 		return nil, schema.UpdateKeyboardPCBOutput{PCB: repomcp.Keyboard{}.PCBToMCP(*updated, true, ownerPrefs)}, nil
 	}
 }

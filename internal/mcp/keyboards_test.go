@@ -155,7 +155,7 @@ func (s *HandleListKeyboardsSuite) TestNoCallerIdentity_ReturnsError() {
 	handler := handleListKeyboards(s.mockRepo, s.mockPrefs)
 	_, _, err := handler(s.T().Context(), nil, schema.ListKeyboardsInput{})
 
-	s.Require().ErrorIs(err, errNoCallerIdentity)
+	s.Require().ErrorIs(err, errNoCaller)
 }
 
 func (s *HandleListKeyboardsSuite) TestRepositoryError_ReturnsError() {
@@ -391,8 +391,6 @@ func (s *HandleCreateKeyboardSuite) TestUnapprovedSize_ReturnsError() {
 	s.Require().ErrorContains(err, "not an approved")
 }
 
-// The cross-field rule: both values are individually approved, but the
-// layout doesn't list this size among the ones it supports.
 func (s *HandleCreateKeyboardSuite) TestLayoutNotValidForSize_ReturnsError() {
 	size := "60%"
 	layout := "MIT"
@@ -403,9 +401,6 @@ func (s *HandleCreateKeyboardSuite) TestLayoutNotValidForSize_ReturnsError() {
 	handler := handleCreateKeyboard(s.mockKeyboards, s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.CreateKeyboardInput{KeyboardInput: in})
 
-	// Both values are individually approved, so the generic wording would
-	// claim the layout isn't an approved *size* - sending an agent to fix a
-	// field that's already correct.
 	s.Require().ErrorContains(err, `"MIT" is not a valid layout for size "60%"`)
 	s.Require().NotContains(err.Error(), "approved keyboard_size")
 }
@@ -603,8 +598,6 @@ func (s *HandleDeleteKeyboardSuite) TestImageDeleteFails_ReturnsError_DoesNotDel
 	_, _, err := handler(callerContext(s.T()), nil, schema.DeleteKeyboardInput{KeyboardID: "kb-1"})
 
 	s.Require().Error(err)
-	// mockKeyboards has no .EXPECT() for Delete - verifies the DB record
-	// was never touched.
 }
 
 func (s *HandleCreateKeyboardSuite) TestWellFormedDates_Succeed() {
@@ -882,8 +875,6 @@ func (s *HandleDeleteKeyboardImageSuite) TestS3DeleteFails_ReturnsError_DoesNotD
 	_, _, err := handler(callerContext(s.T()), nil, schema.DeleteKeyboardImageInput{KeyboardID: "kb-1", ImageID: "img-1"})
 
 	s.Require().Error(err)
-	// mockKeyboards has no .EXPECT() for DeleteImage - verifies the DB
-	// record was never touched.
 }
 
 func (s *HandleCreateKeyboardSuite) TestReturnsOwnersCurrencyWithPrice() {

@@ -40,7 +40,7 @@ func (s *HandleGetProfileSuite) TestDiscoverableByID_Returned() {
 
 	s.Require().NoError(err)
 	s.Equal("alice", out.Profile.Username)
-	s.Equal("user-alice", out.Profile.UserID) // needed for the collection tools
+	s.Equal("user-alice", out.Profile.UserID)
 	s.Require().NotNil(out.Profile.Bio)
 	s.Equal("keebs", *out.Profile.Bio)
 	s.False(out.Profile.HasAvatar)
@@ -288,7 +288,6 @@ func (s *HandleDeleteProfileSuite) SetupTest() {
 	s.mockImages = mocks.NewMockOwnerImageStore(s.T())
 }
 
-// emptyItemStore is an accountdelete.ItemStore with nothing to delete.
 type emptyItemStore struct{}
 
 func (emptyItemStore) DeleteAll(context.Context) error { return nil }
@@ -439,13 +438,10 @@ func (s *HandleSetProfileImageSuite) call(in schema.SetProfileImageInput) (schem
 	return out, err
 }
 
-// previousAvatarKey is the caller's avatar key before a replacement.
 func previousAvatarKey() repository.ProfileImageKey {
 	return repository.ProfileImageKey("profiles/" + callerID + "/avatar/old-upload")
 }
 
-// newAvatarKey matches a freshly minted per-upload avatar key, which must
-// never be the previous avatar's key.
 func newAvatarKey() any {
 	return mock.MatchedBy(func(k repository.ProfileImageKey) bool {
 		return strings.HasPrefix(string(k), "profiles/"+callerID+"/avatar/") && k != previousAvatarKey()
@@ -521,8 +517,6 @@ func (s *HandleSetProfileImageSuite) TestPresignError_GenericError() {
 	_, err := s.call(schema.SetProfileImageInput{ContentType: "image/webp", SizeBytes: 524288})
 
 	s.Require().Error(err)
-	// No .EXPECT() for Delete or SetAvatarPath - verifies neither the
-	// previous object nor the DB was touched when presigning fails.
 }
 
 func (s *HandleSetProfileImageSuite) TestDeletePreviousError_GenericError() {
@@ -536,8 +530,6 @@ func (s *HandleSetProfileImageSuite) TestDeletePreviousError_GenericError() {
 	_, err := s.call(schema.SetProfileImageInput{ContentType: "image/webp", SizeBytes: 524288})
 
 	s.Require().Error(err)
-	// No .EXPECT() for SetAvatarPath - the pointer stays on the previous
-	// avatar, which still exists.
 }
 
 type HandleDeleteProfileImageSuite struct {
