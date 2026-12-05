@@ -27,6 +27,18 @@ func SeedModdedSwitch(ctx context.Context, ownerID, id, visibility string) error
 	return table.PutItem(ctx, item)
 }
 
+// SeedSwitchWithPriceOnlyPurchase is [SeedSwitch] with a first purchase
+// that has only a price.
+func SeedSwitchWithPriceOnlyPurchase(ctx context.Context, ownerID, id, visibility string) error {
+	item := plainSwitch(ownerID, id, visibility)
+	item["purchases"] = []map[string]any{
+		{"price": 4.0},
+		{"vendor": "NovelKeys", "price": 0.35},
+	}
+	table := NewDynamoTable(ctx, support.SwitchTableName())
+	return table.PutItem(ctx, item)
+}
+
 func plainSwitch(ownerID, id, visibility string) map[string]any {
 	return map[string]any{
 		"user_id":    ownerID,

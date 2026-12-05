@@ -53,9 +53,8 @@ func (e ECPart) ToAPI(ctx context.Context, p repository.ECPart, isOwner bool, ow
 	return out, nil
 }
 
-// ToRepo maps a generated ECPartInput (already schema-validated by the
-// OpenAPI request validator) to a repository.ECPart. UserID and ID stay the
-// handler's to set.
+// ToRepo maps an ECPartInput to a repository.ECPart, leaving UserID, ID and
+// the image unset.
 func (e ECPart) ToRepo(in api.ECPartInput) repository.ECPart {
 	return repository.ECPart{
 		Brand:      in.Brand,
@@ -76,7 +75,7 @@ func (e ECPart) ToRepo(in api.ECPartInput) repository.ECPart {
 func (e ECPart) StripPrices(out *api.ECPart) {
 	out.TotalCost = nil
 	out.Currency = nil
-	out.Purchases = stripBulkPurchasePrices(out.Purchases)
+	stripBulkPurchasePrices(out.Purchases)
 }
 
 func (e ECPart) domesToAPI(d *repository.ECDomes) *api.ECDomes {

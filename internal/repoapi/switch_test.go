@@ -401,23 +401,32 @@ func (s *SwitchToAPISuite) TestPurchases_KeepsOrderAndTotalsQuantity() {
 	s.Equal(intPtr(150), out.TotalQuantity)
 }
 
-func (s *SwitchToAPISuite) TestStripPrices_ClearsEveryPurchaseDroppingEmptyOnes() {
+func (s *SwitchToAPISuite) TestStripPrices_ClearsEveryPurchaseKeepingPositions() {
 	out := api.Switch{Purchases: &[]api.BulkPurchase{
-		{Price: floatPtr(8.5), Currency: strPtr("EUR"), Vendor: strPtr("CannonKeys")},
 		{Price: floatPtr(4.0), Currency: strPtr("EUR")},
+		{Price: floatPtr(8.5), Currency: strPtr("EUR"), Vendor: strPtr("CannonKeys")},
 	}}
 
 	Switch{}.StripPrices(&out)
 
-	s.Equal(&[]api.BulkPurchase{{Vendor: strPtr("CannonKeys")}}, out.Purchases)
+	s.Equal(&[]api.BulkPurchase{{}, {Vendor: strPtr("CannonKeys")}}, out.Purchases)
 }
 
-func (s *SwitchToAPISuite) TestStripPrices_EveryPurchaseOnlyPriced_DropsPurchases() {
-	out := api.Switch{Purchases: &[]api.BulkPurchase{{Price: floatPtr(8.5), Currency: strPtr("EUR")}}}
+func (s *SwitchToAPISuite) TestPriceOnlyPurchase_HiddenOnGetMatchesStrippedList() {
+	sw := repository.Switch{Purchases: repository.BulkPurchases{
+		{Price: floatPtr(4.0)},
+		{Price: floatPtr(8.5), Vendor: strPtr("CannonKeys")},
+	}}
+	prefs := repository.ProfilePreferences{Currency: "EUR"}
 
-	Switch{}.StripPrices(&out)
+	got, err := Switch{}.ToAPI(s.T().Context(), sw, false, prefs, availability.Usage{})
+	s.Require().NoError(err)
+	listed, err := Switch{}.ToAPI(s.T().Context(), sw, true, prefs, availability.Usage{})
+	s.Require().NoError(err)
+	Switch{}.StripPrices(&listed)
 
-	s.Nil(out.Purchases)
+	s.Equal(&[]api.BulkPurchase{{}, {Vendor: strPtr("CannonKeys")}}, got.Purchases)
+	s.Equal(got.Purchases, listed.Purchases)
 }
 
 func (s *SwitchToAPISuite) TestPurchases_DerivesOrderStatusAndTotalCostSkippingCancelled() {

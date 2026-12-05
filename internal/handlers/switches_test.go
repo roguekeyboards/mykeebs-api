@@ -150,7 +150,7 @@ func (s *ListSwitchesSuite) TestListSwitches_OwnerShowPriceToMeFalse_OmitsPrice(
 	s.Require().NoError(json.Unmarshal(rec.Body.Bytes(), &got))
 	s.Require().NotNil(got.Items)
 	s.Require().Len(*got.Items, 1)
-	s.Nil((*got.Items)[0].Purchases)
+	s.Equal(&[]api.BulkPurchase{{}}, (*got.Items)[0].Purchases)
 }
 
 func (s *ListSwitchesSuite) TestListSwitches_OwnerShowPriceToMeFalse_KeepsRestOfPurchase() {
@@ -195,7 +195,7 @@ func (s *ListSwitchesSuite) TestListSwitches_NonOwnerShowPriceToOthersFalse_Omit
 	s.Require().NoError(json.Unmarshal(rec.Body.Bytes(), &got))
 	s.Require().NotNil(got.Items)
 	s.Require().Len(*got.Items, 1)
-	s.Nil((*got.Items)[0].Purchases)
+	s.Equal(&[]api.BulkPurchase{{}}, (*got.Items)[0].Purchases)
 }
 
 func (s *ListSwitchesSuite) TestListSwitches_NonOwnerShowPriceToOthersTrue_IncludesPrice() {

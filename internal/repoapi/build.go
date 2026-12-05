@@ -107,12 +107,8 @@ func (b Build) ToAPI(ctx context.Context, build repository.Build, isOwner bool, 
 	return out, nil
 }
 
-// ToRepo maps a generated BuildInput (already schema-validated by the
-// OpenAPI request validator) to a repository.Build. It does not set UserID
-// or ID - those come from the request's path/caller, not the body, and stay
-// the handler's responsibility. Images is never set here - a build's images
-// are managed entirely through the dedicated image endpoints, never carried
-// in a build write.
+// ToRepo maps a BuildInput to a repository.Build, leaving UserID, ID and
+// Images unset.
 func (b Build) ToRepo(in api.BuildInput) repository.Build {
 	return repository.Build{
 		Keyboard:      in.Keyboard,

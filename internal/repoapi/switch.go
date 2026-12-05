@@ -59,10 +59,8 @@ func (s Switch) ToAPI(ctx context.Context, sw repository.Switch, isOwner bool, o
 	return out, nil
 }
 
-// ToRepo maps a generated SwitchInput (already schema-validated by the
-// OpenAPI request validator) to a repository.Switch. It does not set UserID
-// or ID - those come from the request's path/caller, not the body, and stay
-// the handler's responsibility.
+// ToRepo maps a SwitchInput to a repository.Switch, leaving UserID, ID and
+// the image unset.
 func (s Switch) ToRepo(in api.SwitchInput) repository.Switch {
 	return repository.Switch{
 		Brand:        in.Brand,
@@ -81,8 +79,7 @@ func (s Switch) ToRepo(in api.SwitchInput) repository.Switch {
 	}
 }
 
-// SplitToRequest maps a generated SwitchSplitInput (already
-// schema-validated) to a switchsplit.Request.
+// SplitToRequest maps a SwitchSplitInput to a switchsplit.Request.
 func (s Switch) SplitToRequest(in api.SwitchSplitInput) switchsplit.Request {
 	entries := make([]switchsplit.Entry, len(in.Purchases))
 	for i, p := range in.Purchases {
@@ -95,7 +92,7 @@ func (s Switch) SplitToRequest(in api.SwitchSplitInput) switchsplit.Request {
 func (s Switch) StripPrices(out *api.Switch) {
 	out.TotalCost = nil
 	out.Currency = nil
-	out.Purchases = stripBulkPurchasePrices(out.Purchases)
+	stripBulkPurchasePrices(out.Purchases)
 }
 
 func (s Switch) materialToAPI(m repository.SwitchMaterial) *api.SwitchMaterial {

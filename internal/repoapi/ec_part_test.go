@@ -131,12 +131,12 @@ func (s *ECPartSuite) TestToRepo_EverySubObject() {
 	s.Nil(out.Rings)
 }
 
-func (s *ECPartSuite) TestStripPrices_DropsPurchaseLeftEmpty() {
+func (s *ECPartSuite) TestStripPrices_KeepsPurchaseLeftEmpty() {
 	out := api.ECPart{Purchases: &[]api.BulkPurchase{{Price: new(6.0), Currency: new("USD")}}}
 
 	ECPart{}.StripPrices(&out)
 
-	s.Nil(out.Purchases)
+	s.Equal(&[]api.BulkPurchase{{}}, out.Purchases)
 }
 
 func (s *ECPartSuite) TestStripPrices_KeepsRestOfPurchase() {

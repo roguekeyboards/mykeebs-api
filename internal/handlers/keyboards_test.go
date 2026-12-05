@@ -419,8 +419,7 @@ func (s *GetKeyboardSuite) TestGetKeyboard_NonOwnerShowPriceToOthersFalse_OmitsP
 
 	var got api.Keyboard
 	s.Require().NoError(json.Unmarshal(rec.Body.Bytes(), &got))
-	s.Require().NotNil(got.Purchase)
-	s.Nil(got.Purchase.Price)
+	s.Nil(got.Purchase)
 }
 
 func (s *GetKeyboardSuite) TestGetKeyboard_Owner_AlwaysIncludesPriceAndCurrency() {
