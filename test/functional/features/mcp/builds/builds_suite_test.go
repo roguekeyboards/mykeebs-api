@@ -37,6 +37,8 @@ type build struct {
 	Visibility string      `json:"visibility"`
 	HasImages  bool        `json:"has_images"`
 	Stabs      *buildStabs `json:"stabs"`
+	TotalCost  *float64    `json:"total_cost"`
+	Currency   *string     `json:"currency"`
 }
 
 type createOutput struct {

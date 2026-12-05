@@ -31,7 +31,7 @@ func (s *BuildToMCPSuite) TestMapsAllFields() {
 	notes := "first build"
 	buildDate := "2026-01-15"
 
-	out := Build{}.ToMCP(repository.Build{
+	out := Build{}.toMCP(repository.Build{
 		ID:       "build-1",
 		Keyboard: "kb-1",
 		Plate:    &plate,
@@ -84,13 +84,13 @@ func (s *BuildToMCPSuite) TestMapsAllFields() {
 }
 
 func (s *BuildToMCPSuite) TestNonOwner_OmitsVisibility() {
-	out := Build{}.ToMCP(repository.Build{ID: "build-1", Keyboard: "kb-1", Visibility: repository.VisibilityPublic}, false, repository.ProfilePreferences{})
+	out := Build{}.toMCP(repository.Build{ID: "build-1", Keyboard: "kb-1", Visibility: repository.VisibilityPublic}, false, repository.ProfilePreferences{})
 
 	s.Nil(out.Visibility)
 }
 
 func (s *BuildToMCPSuite) TestNonOwnerShowPriceToOthersFalse_OmitsStabsPrice() {
-	out := Build{}.ToMCP(repository.Build{
+	out := Build{}.toMCP(repository.Build{
 		ID:       "build-1",
 		Keyboard: "kb-1",
 		Stabs: &repository.BuildStabs{
@@ -107,7 +107,7 @@ func (s *BuildToMCPSuite) TestNonOwnerShowPriceToOthersFalse_OmitsStabsPrice() {
 }
 
 func (s *BuildToMCPSuite) TestNonOwnerShowPriceToOthersTrue_IncludesStabsPrice() {
-	out := Build{}.ToMCP(repository.Build{
+	out := Build{}.toMCP(repository.Build{
 		ID:       "build-1",
 		Keyboard: "kb-1",
 		Stabs: &repository.BuildStabs{
@@ -125,7 +125,7 @@ func (s *BuildToMCPSuite) TestNonOwnerShowPriceToOthersTrue_IncludesStabsPrice()
 }
 
 func (s *BuildToMCPSuite) TestOwner_AlwaysIncludesStabsPriceRegardlessOfShowPriceToMe() {
-	out := Build{}.ToMCP(repository.Build{
+	out := Build{}.toMCP(repository.Build{
 		ID:       "build-1",
 		Keyboard: "kb-1",
 		Stabs: &repository.BuildStabs{
@@ -143,7 +143,7 @@ func (s *BuildToMCPSuite) TestOwner_AlwaysIncludesStabsPriceRegardlessOfShowPric
 }
 
 func (s *BuildToMCPSuite) TestNoImages_HasImagesFalse() {
-	out := Build{}.ToMCP(repository.Build{ID: "build-1", Keyboard: "kb-1", Visibility: repository.VisibilityPrivate}, true, repository.ProfilePreferences{})
+	out := Build{}.toMCP(repository.Build{ID: "build-1", Keyboard: "kb-1", Visibility: repository.VisibilityPrivate}, true, repository.ProfilePreferences{})
 
 	s.False(out.HasImages)
 	s.Nil(out.Switches)
@@ -235,7 +235,7 @@ func (s *BuildToMCPSummarySuite) TestResolvableKeyboard_DenormalizesBrandAndName
 	s.Equal("build-1", out.ID)
 	s.Equal("kb-1", out.KeyboardID)
 	s.Equal(&buildDate, out.BuildDate)
-	s.False(out.HasImage)
+	s.False(out.HasImages)
 	s.Require().NotNil(out.Keyboard)
 	s.Equal("Keychron", out.Keyboard.Brand)
 	s.Equal("Q1", out.Keyboard.Name)
@@ -279,7 +279,7 @@ func (s *BuildToMCPSummarySuite) TestHasImages_ReportsTrue() {
 	out, err := Build{KeyboardRepo: keyboards}.ToMCPSummary(context.Background(), b, false, repository.ProfilePreferences{})
 	s.Require().NoError(err)
 
-	s.True(out.HasImage)
+	s.True(out.HasImages)
 }
 
 func (s *BuildToMCPSummarySuite) TestOwner_IncludesVisibility() {
@@ -525,7 +525,7 @@ func (s *BuildToMCPSummarySuite) TestSwitchRepositoryError_ReturnsError() {
 }
 
 func (s *BuildToMCPSuite) TestNonOwnerShowPriceToOthersFalse_PriceOnlyStabs_OmitsStabs() {
-	out := Build{}.ToMCP(repository.Build{
+	out := Build{}.toMCP(repository.Build{
 		ID:         "build-1",
 		Keyboard:   "kb-1",
 		Visibility: repository.VisibilityPublic,
@@ -542,13 +542,13 @@ func (s *BuildToMCPSuite) TestECBuild_MapsTypeAndPartsBothWays() {
 	s.Equal("EC", b.BuildType)
 	s.Equal([]repository.BuildECPartEntry{{ECPart: "p-1", Count: 60}}, b.ECParts)
 
-	out := Build{}.ToMCP(b, true, repository.ProfilePreferences{})
+	out := Build{}.toMCP(b, true, repository.ProfilePreferences{})
 	s.Equal("EC", out.BuildType)
 	s.Equal([]schema.BuildECPartEntry{{ECPart: "p-1", Count: 60}}, out.ECParts)
 }
 
 func (s *BuildToMCPSuite) TestStoredWithoutBuildType_ReadsAsMX() {
-	s.Equal("MX", Build{}.ToMCP(repository.Build{ID: "b-1"}, true, repository.ProfilePreferences{}).BuildType)
+	s.Equal("MX", Build{}.toMCP(repository.Build{ID: "b-1"}, true, repository.ProfilePreferences{}).BuildType)
 }
 
 func (s *BuildToMCPSummarySuite) TestPriceShown_IncludesECParts() {
@@ -573,4 +573,82 @@ func (s *BuildToMCPSummarySuite) TestPriceShown_IncludesECParts() {
 	s.Equal("EC", out.BuildType)
 	s.Require().NotNil(out.TotalCost)
 	s.InDelta(300+30, *out.TotalCost, 0.001, "a part without a quantity is left out")
+}
+
+type BuildTotalCostSuite struct {
+	suite.Suite
+
+	keyboards *mocks.MockKeyboardRepository
+	artisans  *mocks.MockArtisanRepository
+}
+
+func TestBuildTotalCostSuite(t *testing.T) {
+	suite.Run(t, new(BuildTotalCostSuite))
+}
+
+func (s *BuildTotalCostSuite) SetupTest() {
+	s.keyboards = mocks.NewMockKeyboardRepository(s.T())
+	s.keyboards.EXPECT().Get(mock.Anything, "alice", "kb-1").
+		Return(&repository.Keyboard{
+			UserID: "alice", ID: "kb-1",
+			Purchase: repository.KeyboardPurchase{Price: floatPtr(300)},
+			Plates:   repository.KeyboardPlatesMap([]repository.KeyboardPlate{{ID: "p-1", Purchase: repository.KeyboardPurchase{Price: floatPtr(30)}}}),
+		}, nil)
+	s.artisans = mocks.NewMockArtisanRepository(s.T())
+}
+
+func (s *BuildTotalCostSuite) build() repository.Build {
+	return repository.Build{
+		UserID: "alice", ID: "build-1", Keyboard: "kb-1", Plate: strPtr("p-1"),
+		Artisans: []string{"a-1"},
+		Stabs:    &repository.BuildStabs{Price: floatPtr(20)},
+	}
+}
+
+func (s *BuildTotalCostSuite) stubArtisan() {
+	s.artisans.EXPECT().Get(mock.Anything, "alice", "a-1").
+		Return(&repository.Artisan{ID: "a-1", Purchase: repository.ArtisanPurchase{Price: floatPtr(45)}}, nil)
+}
+
+func (s *BuildTotalCostSuite) resolve(isOwner bool, prefs repository.ProfilePreferences) schema.Build {
+	out, err := Build{KeyboardRepo: s.keyboards, ArtisanRepo: s.artisans}.ToMCP(context.Background(), s.build(), isOwner, prefs)
+	s.Require().NoError(err)
+
+	return out
+}
+
+func (s *BuildTotalCostSuite) TestOwnerWithShowPriceToMeOff_StillGetsTotalCost() {
+	s.stubArtisan()
+
+	out := s.resolve(true, repository.ProfilePreferences{Currency: "EUR", ShowPriceToMe: false})
+
+	s.Require().NotNil(out.TotalCost)
+	s.InDelta(300.0+30+45+20, *out.TotalCost, 0.001)
+	s.Equal(strPtr("EUR"), out.Currency)
+}
+
+func (s *BuildTotalCostSuite) TestNonOwnerWithShowPriceToOthers_GetsTotalCost() {
+	s.stubArtisan()
+
+	out := s.resolve(false, repository.ProfilePreferences{Currency: "EUR", ShowPriceToOthers: true})
+
+	s.Require().NotNil(out.TotalCost)
+	s.InDelta(300.0+30+45+20, *out.TotalCost, 0.001)
+	s.Equal(strPtr("EUR"), out.Currency)
+}
+
+func (s *BuildTotalCostSuite) TestNonOwnerWithoutShowPriceToOthers_OmitsTotalCostWithoutLookingUpParts() {
+	out := s.resolve(false, repository.ProfilePreferences{Currency: "EUR", ShowPriceToOthers: false})
+
+	s.Nil(out.TotalCost)
+	s.Nil(out.Currency)
+}
+
+func (s *BuildTotalCostSuite) TestPartLookupFails_ReturnsError() {
+	s.artisans.EXPECT().Get(mock.Anything, "alice", "a-1").Return(nil, errors.New("dynamo unavailable"))
+
+	_, err := Build{KeyboardRepo: s.keyboards, ArtisanRepo: s.artisans}.ToMCP(
+		context.Background(), s.build(), true, repository.ProfilePreferences{})
+
+	s.Require().Error(err)
 }

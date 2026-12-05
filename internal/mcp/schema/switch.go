@@ -53,9 +53,7 @@ type CreateSwitchOutput struct {
 	Switch Switch `json:"switch" jsonschema:"the created switch, including its server-generated id"`
 }
 
-// UpdateSwitchInput is the update_switch tool arguments. Every field is
-// replaced, so omitting an optional field clears it rather than leaving the
-// stored value in place - matching the REST PUT this mirrors.
+// UpdateSwitchInput is the update_switch tool arguments.
 type UpdateSwitchInput struct {
 	SwitchID string `json:"switch_id" jsonschema:"the id of the switch to replace"`
 	SwitchInput
@@ -101,12 +99,7 @@ type SwitchInput struct {
 	Visibility   string                `json:"visibility" jsonschema:"who can read this switch; one of \"public\", \"authenticated\", \"private\""`
 }
 
-// Switch reports HasImage rather than the image bytes themselves - images
-// are served to end users through REST, not this MCP surface; manage a
-// switch's image by id with set_switch_image/delete_switch_image. Optional
-// fields are pointers so a recorded zero (a free purchase, a 0g force)
-// stays distinguishable from an unset field, which is omitted entirely -
-// matching what REST returns for the same stored switch.
+// Switch is a switch as the MCP tools return it.
 type Switch struct {
 	ID                string           `json:"id" jsonschema:"the switch's unique id"`
 	Brand             string           `json:"brand" jsonschema:"the switch's brand"`
@@ -187,8 +180,7 @@ type SwitchSpringMod struct {
 }
 
 // SwitchPurchase is a switch's purchase and order lifecycle, plus how many
-// were bought. Dates are strings, not a date type - see
-// [github.com/roguekeyboards/mykeebs-api/internal/repomcp.SwitchToMCP].
+// were bought.
 type SwitchPurchase struct {
 	Vendor                *string  `json:"vendor,omitempty" jsonschema:"where the switches were bought"`
 	Price                 *float64 `json:"price,omitempty" jsonschema:"price paid"`
@@ -196,7 +188,7 @@ type SwitchPurchase struct {
 	OrderDate             *string  `json:"order_date,omitempty" jsonschema:"when it was ordered (YYYY-MM-DD)"`
 	DeliveryDate          *string  `json:"delivery_date,omitempty" jsonschema:"when it arrived (YYYY-MM-DD)"`
 	EstimatedDeliveryDate *string  `json:"estimated_delivery_date,omitempty" jsonschema:"when it's expected to arrive (YYYY-MM-DD)"`
-	OrderStatus           *string  `json:"order_status,omitempty" jsonschema:"where the order stands, e.g. ordered or delivered"`
+	OrderStatus           *string  `json:"order_status,omitempty" jsonschema:"where the order stands, e.g. Ordered or Delivered"`
 	Quantity              int      `json:"quantity" jsonschema:"how many were bought"`
 }
 
@@ -207,7 +199,7 @@ type SwitchPurchaseInput struct {
 	OrderDate             *string  `json:"order_date,omitempty" jsonschema:"when it was ordered (YYYY-MM-DD)"`
 	DeliveryDate          *string  `json:"delivery_date,omitempty" jsonschema:"when it arrived (YYYY-MM-DD); can't be before order_date"`
 	EstimatedDeliveryDate *string  `json:"estimated_delivery_date,omitempty" jsonschema:"when it's expected to arrive (YYYY-MM-DD), e.g. the last day of the quarter a group buy lists; can't be before order_date"`
-	OrderStatus           *string  `json:"order_status,omitempty" jsonschema:"where the order stands, e.g. ordered or delivered"`
+	OrderStatus           *string  `json:"order_status,omitempty" jsonschema:"where the order stands, e.g. Ordered or Delivered"`
 	Quantity              int      `json:"quantity" jsonschema:"how many were bought, at least 1"`
 }
 
@@ -229,18 +221,14 @@ type SplitSwitchOutput struct {
 	Switch Switch `json:"switch" jsonschema:"the new switch"`
 }
 
-// SetSwitchImageInput is the set_switch_image tool's input. It doesn't
-// carry the image bytes themselves - see UploadURL on the output.
+// SetSwitchImageInput is the set_switch_image tool's input.
 type SetSwitchImageInput struct {
 	SwitchID    string `json:"switch_id" jsonschema:"the id of the switch to set the image on"`
 	ContentType string `json:"content_type" jsonschema:"the image's MIME type; must be image/webp, the only approved image_content_type lookup value"`
 	SizeBytes   int64  `json:"size_bytes" jsonschema:"the image's exact size in bytes, at most 1572864 (1.5 MB). The upload must send exactly this many bytes"`
 }
 
-// SetSwitchImageOutput is the set_switch_image tool's output. UploadURL is
-// a presigned S3 PUT URL - the caller uploads the image bytes directly to
-// it, matching REST's SetSwitchImage; the tool call itself never carries
-// image bytes.
+// SetSwitchImageOutput is the set_switch_image tool's output.
 type SetSwitchImageOutput struct {
 	UploadURL string `json:"upload_url" jsonschema:"a freshly-minted, short-lived presigned URL to PUT the image bytes to directly, using the requested content_type as the Content-Type header, an If-None-Match: * header, and a body of exactly size_bytes; single-use, so do not cache or persist it, and it expires within minutes"`
 }

@@ -47,7 +47,7 @@ var updateKeycapSetTool = &mcp.Tool{
 
 var deleteKeycapSetTool = &mcp.Tool{
 	Name:        "delete_keycap_set",
-	Description: "Removes a keycap set from your own collection, along with any kit images. Idempotent: deleting a keycap set that isn't there succeeds.",
+	Description: "Removes a keycap set and its kit images from your own collection; succeeds if it's already gone. on_delete decides what happens when a build uses one of its kits: \"block\" (default) fails and lists those builds' ids; \"cascade\" deletes them too.",
 }
 
 var createKeycapKitTool = &mcp.Tool{
@@ -62,7 +62,7 @@ var updateKeycapKitTool = &mcp.Tool{
 
 var deleteKeycapKitTool = &mcp.Tool{
 	Name:        "delete_keycap_kit",
-	Description: "Removes a kit from a keycap set in your own collection, along with its image if it has one. Idempotent: deleting a kit that isn't there succeeds.",
+	Description: "Removes a kit and its image from a keycap set in your own collection; succeeds if it's already gone. on_delete decides what happens when a build uses the kit: \"block\" (default) fails and lists those builds' ids; \"cascade\" deletes them too.",
 }
 
 var setKeycapKitImageTool = &mcp.Tool{

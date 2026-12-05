@@ -61,9 +61,7 @@ type KeycapSet struct {
 	Currency     *string     `json:"currency,omitempty" jsonschema:"the owner's display currency (an ISO 4217 code) for total_cost; present exactly when total_cost is"`
 }
 
-// KeycapKit is one purchase within a keycap set. HasImage reports whether an
-// image is on file - images are served to end users through REST, not this
-// MCP surface; manage a kit's image with set_keycap_kit_image/delete_keycap_kit_image.
+// KeycapKit is one purchase within a keycap set.
 type KeycapKit struct {
 	KitID    string             `json:"kit_id" jsonschema:"the kit's unique id, scoped to its parent keycap set"`
 	Name     string             `json:"name" jsonschema:"the kit's name, e.g. Base or Novelties"`
@@ -76,8 +74,6 @@ type KeycapKit struct {
 
 // KeycapKitPurchase is a kit's purchase and order lifecycle, independent of
 // the parent set's - a set can be assembled from kits bought separately.
-// Dates are strings, not a date type - see
-// [github.com/roguekeyboards/mykeebs-api/internal/repomcp.KeycapKitToMCP].
 type KeycapKitPurchase struct {
 	Vendor                *string  `json:"vendor,omitempty" jsonschema:"where the kit was bought"`
 	Price                 *float64 `json:"price,omitempty" jsonschema:"price paid"`
@@ -85,7 +81,7 @@ type KeycapKitPurchase struct {
 	OrderDate             *string  `json:"order_date,omitempty" jsonschema:"when it was ordered (YYYY-MM-DD)"`
 	DeliveryDate          *string  `json:"delivery_date,omitempty" jsonschema:"when it arrived (YYYY-MM-DD)"`
 	EstimatedDeliveryDate *string  `json:"estimated_delivery_date,omitempty" jsonschema:"when it's expected to arrive (YYYY-MM-DD)"`
-	OrderStatus           *string  `json:"order_status,omitempty" jsonschema:"where the order stands, e.g. ordered or delivered"`
+	OrderStatus           *string  `json:"order_status,omitempty" jsonschema:"where the order stands, e.g. Ordered or Delivered"`
 }
 
 // KeycapKitPurchaseInput is the writable form of KeycapKitPurchase.
@@ -95,7 +91,7 @@ type KeycapKitPurchaseInput struct {
 	OrderDate             *string  `json:"order_date,omitempty" jsonschema:"when it was ordered (YYYY-MM-DD)"`
 	DeliveryDate          *string  `json:"delivery_date,omitempty" jsonschema:"when it arrived (YYYY-MM-DD); can't be before order_date"`
 	EstimatedDeliveryDate *string  `json:"estimated_delivery_date,omitempty" jsonschema:"when it's expected to arrive (YYYY-MM-DD), e.g. the last day of the quarter a group buy lists; can't be before order_date"`
-	OrderStatus           *string  `json:"order_status,omitempty" jsonschema:"where the order stands, e.g. ordered or delivered"`
+	OrderStatus           *string  `json:"order_status,omitempty" jsonschema:"where the order stands, e.g. Ordered or Delivered"`
 }
 
 // KeycapSetInput is the writable half of a keycap set, shared by
@@ -204,8 +200,7 @@ type DeleteKeycapKitOutput struct {
 	DeletedBuildIDs []string `json:"deleted_build_ids,omitempty" jsonschema:"ids of builds also deleted, when on_delete was cascade"`
 }
 
-// SetKeycapKitImageInput is the set_keycap_kit_image tool input. It doesn't
-// carry the image bytes themselves - see UploadURL on the output.
+// SetKeycapKitImageInput is the set_keycap_kit_image tool input.
 type SetKeycapKitImageInput struct {
 	KeycapSetID string `json:"keycap_set_id" jsonschema:"the id of the keycap set the kit belongs to"`
 	KitID       string `json:"kit_id" jsonschema:"the id of the kit to set the image on"`
@@ -214,9 +209,6 @@ type SetKeycapKitImageInput struct {
 }
 
 // SetKeycapKitImageOutput is the set_keycap_kit_image tool output.
-// UploadURL is a presigned S3 PUT URL - the caller uploads the image bytes
-// directly to it, matching REST's SetKeycapKitImage; the tool call itself
-// never carries image bytes.
 type SetKeycapKitImageOutput struct {
 	UploadURL string `json:"upload_url" jsonschema:"a freshly-minted, short-lived presigned URL to PUT the image bytes to directly, using the requested content_type as the Content-Type header, an If-None-Match: * header, and a body of exactly size_bytes; single-use, so do not cache or persist it, and it expires within minutes"`
 }

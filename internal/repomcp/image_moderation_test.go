@@ -78,8 +78,8 @@ func (s *ImageModerationSuite) build(statuses ...repository.ImageStatus) reposit
 
 func (s *ImageModerationSuite) TestBuildHasImages() {
 	rejectedOnly := s.build(repository.ImageStatusRejected)
-	s.True(Build{}.ToMCP(rejectedOnly, true, repository.ProfilePreferences{}).HasImages)
-	s.False(Build{}.ToMCP(rejectedOnly, false, repository.ProfilePreferences{}).HasImages)
+	s.True(Build{}.toMCP(rejectedOnly, true, repository.ProfilePreferences{}).HasImages)
+	s.False(Build{}.toMCP(rejectedOnly, false, repository.ProfilePreferences{}).HasImages)
 }
 
 func (s *ImageModerationSuite) TestBuildImages() {

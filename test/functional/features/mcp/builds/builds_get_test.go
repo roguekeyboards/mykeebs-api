@@ -80,7 +80,7 @@ var _ = Describe("Getting a build over MCP", func() {
 					result, err = client.CallTool(ctx, "get_build", map[string]any{"build_id": buildID})
 				})
 
-				It("includes stabs.price for the owner", func() {
+				It("includes stabs.price and total_cost for the owner", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
@@ -88,6 +88,9 @@ var _ = Describe("Getting a build over MCP", func() {
 					Expect(out.Build.Stabs).NotTo(BeNil())
 					Expect(out.Build.Stabs.Price).NotTo(BeNil())
 					Expect(*out.Build.Stabs.Price).To(Equal(12.5))
+					Expect(out.Build.TotalCost).NotTo(BeNil())
+					Expect(*out.Build.TotalCost).To(BeNumerically("~", 329.99+12.5, 0.001))
+					Expect(out.Build.Currency).NotTo(BeNil())
 				})
 			})
 		})
@@ -116,7 +119,7 @@ var _ = Describe("Getting a build over MCP", func() {
 					result, err = client.CallTool(ctx, "get_build", map[string]any{"build_id": buildID})
 				})
 
-				It("still returns stabs.price - single-item get always shows the owner their own price", func() {
+				It("still returns stabs.price and total_cost - single-item get always shows the owner their own price", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
@@ -124,6 +127,9 @@ var _ = Describe("Getting a build over MCP", func() {
 					Expect(out.Build.Stabs).NotTo(BeNil())
 					Expect(out.Build.Stabs.Price).NotTo(BeNil())
 					Expect(*out.Build.Stabs.Price).To(Equal(12.5))
+					Expect(out.Build.TotalCost).NotTo(BeNil())
+					Expect(*out.Build.TotalCost).To(BeNumerically("~", 329.99+12.5, 0.001))
+					Expect(out.Build.Currency).To(HaveValue(Equal("USD")))
 				})
 			})
 		})
@@ -241,6 +247,8 @@ var _ = Describe("Getting a build over MCP", func() {
 
 					By("omitting price")
 					Expect(out.Build.Stabs.Price).To(BeNil())
+					Expect(out.Build.TotalCost).To(BeNil())
+					Expect(out.Build.Currency).To(BeNil())
 				})
 			})
 		})
@@ -277,7 +285,7 @@ var _ = Describe("Getting a build over MCP", func() {
 					})
 				})
 
-				It("returns stabs with price included", func() {
+				It("returns stabs price and total_cost", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
@@ -285,6 +293,9 @@ var _ = Describe("Getting a build over MCP", func() {
 					Expect(out.Build.Stabs).NotTo(BeNil())
 					Expect(out.Build.Stabs.Price).NotTo(BeNil())
 					Expect(*out.Build.Stabs.Price).To(Equal(12.5))
+					Expect(out.Build.TotalCost).NotTo(BeNil())
+					Expect(*out.Build.TotalCost).To(BeNumerically("~", 329.99+12.5, 0.001))
+					Expect(out.Build.Currency).To(HaveValue(Equal("USD")))
 				})
 			})
 		})

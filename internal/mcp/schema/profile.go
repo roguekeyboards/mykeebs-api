@@ -86,9 +86,7 @@ type ProfileSummary struct {
 	HasAvatar       bool    `json:"has_avatar" jsonschema:"whether this profile has an avatar you can see (its owner sees it whatever its moderation status, anyone else only once approved)"`
 }
 
-// SetProfileImageInput is the set_profile_image tool's input. It takes no
-// user id - a write always targets the caller's own profile - and doesn't
-// carry the image bytes themselves (see UploadURL on the output).
+// SetProfileImageInput is the set_profile_image tool's input.
 type SetProfileImageInput struct {
 	ContentType string `json:"content_type" jsonschema:"the image's MIME type; must be image/webp, the only approved image_content_type lookup value"`
 	SizeBytes   int64  `json:"size_bytes" jsonschema:"the image's exact size in bytes, at most 1572864 (1.5 MB). The upload must send exactly this many bytes"`

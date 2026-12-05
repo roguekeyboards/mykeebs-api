@@ -17,12 +17,7 @@ type Build struct {
 	ArtisanRepo   repository.ArtisanRepository
 }
 
-// ToMCP never signs an image URL, unlike
-// [github.com/roguekeyboards/mykeebs-api/internal/repoapi.Build.ToAPI] - it reports
-// only HasImages, so this can't fail on a signing error. The owner always
-// sees their own Stabs.Price; a non-owner sees it only if
-// ownerPrefs.ShowPriceToOthers.
-func (b Build) ToMCP(build repository.Build, isOwner bool, ownerPrefs repository.ProfilePreferences) schema.Build {
+func (b Build) toMCP(build repository.Build, isOwner bool, ownerPrefs repository.ProfilePreferences) schema.Build {
 	return schema.Build{
 		ID:            build.ID,
 		Keyboard:      build.Keyboard,
@@ -59,11 +54,8 @@ func (b Build) ImagesToMCP(build repository.Build, isOwner bool) []schema.BuildI
 	return out
 }
 
-// ToMCPResolved is [Build.ToMCP] for a build read back from storage: a plate
-// or PCB its keyboard no longer has is left out, as
-// [github.com/roguekeyboards/mykeebs-api/internal/repoapi.Build.ToAPI] does, so the
-// result can be sent back to update_build as is.
-func (b Build) ToMCPResolved(
+// ToMCP leaves out a plate or PCB the keyboard no longer has.
+func (b Build) ToMCP(
 	ctx context.Context, build repository.Build, isOwner bool, ownerPrefs repository.ProfilePreferences,
 ) (schema.Build, error) {
 	kb, err := b.KeyboardRepo.Get(ctx, build.UserID, build.Keyboard)
@@ -77,7 +69,16 @@ func (b Build) ToMCPResolved(
 		build.PCB = nil
 	}
 
-	return b.ToMCP(build, isOwner, ownerPrefs), nil
+	out := b.toMCP(build, isOwner, ownerPrefs)
+	if ownerPrefs.ShowPriceSingle(isOwner) {
+		out.TotalCost, err = b.totalCost(ctx, build, kb)
+		if err != nil {
+			return schema.Build{}, err
+		}
+	}
+	out.Currency = ownerPrefs.CurrencyFor(out.TotalCost)
+
+	return out, nil
 }
 
 // FromMCP leaves ID and UserID unset: the caller sets ID, and UserID comes
@@ -102,10 +103,7 @@ func (b Build) FromMCP(in schema.BuildInput) repository.Build {
 	}
 }
 
-// ToMCPSummary denormalizes the keyboard via KeyboardRepo.Get and reports
-// HasImage rather than a signed URL. Unlike [Build.ToMCP], the owner
-// isn't unconditionally shown price here. Parts are only fetched when
-// TotalCost will be shown, since cost is all this uses them for.
+// ToMCPSummary maps a build to its summary shape.
 func (b Build) ToMCPSummary(
 	ctx context.Context, build repository.Build, isOwner bool, ownerPrefs repository.ProfilePreferences,
 ) (schema.BuildSummary, error) {
@@ -114,7 +112,7 @@ func (b Build) ToMCPSummary(
 		KeyboardID: build.Keyboard,
 		BuildType:  build.EffectiveBuildType(),
 		BuildDate:  build.BuildDate,
-		HasImage:   anyVisible(build.Images, func(e repository.BuildImageEntry) repository.ImageStatus { return e.Status }, isOwner),
+		HasImages:  anyVisible(build.Images, func(e repository.BuildImageEntry) repository.ImageStatus { return e.Status }, isOwner),
 	}
 	if isOwner {
 		v := string(build.Visibility)
@@ -128,37 +126,45 @@ func (b Build) ToMCPSummary(
 	summary.Keyboard = &schema.BuildSummaryKeyboard{Brand: kb.Brand, Name: kb.Name}
 
 	if ownerPrefs.ShowPriceSummary(isOwner) {
-		switchesCost, err := b.switchesCost(ctx, build.UserID, build.Switches)
+		summary.TotalCost, err = b.totalCost(ctx, build, kb)
 		if err != nil {
 			return schema.BuildSummary{}, err
 		}
-
-		ecPartsCost, err := b.ecPartsCost(ctx, build.UserID, build.ECParts)
-		if err != nil {
-			return schema.BuildSummary{}, err
-		}
-
-		keycapKitsCost, err := b.keycapKitsCost(ctx, build.UserID, build.KeycapKits)
-		if err != nil {
-			return schema.BuildSummary{}, err
-		}
-
-		artisansCost, err := b.artisansCost(ctx, build.UserID, build.Artisans)
-		if err != nil {
-			return schema.BuildSummary{}, err
-		}
-
-		var stabsPrice *float64
-		if build.Stabs != nil {
-			stabsPrice = build.Stabs.Price
-		}
-		summary.TotalCost = roundCents(sumKnownCosts(
-			kb.Purchase.Price, kb.Plate(build.Plate).Price(), kb.PCB(build.PCB).Price(),
-			switchesCost, ecPartsCost, keycapKitsCost, artisansCost, stabsPrice))
 	}
 	summary.Currency = ownerPrefs.CurrencyFor(summary.TotalCost)
 
 	return summary, nil
+}
+
+func (b Build) totalCost(ctx context.Context, build repository.Build, kb *repository.Keyboard) (*float64, error) {
+	switchesCost, err := b.switchesCost(ctx, build.UserID, build.Switches)
+	if err != nil {
+		return nil, err
+	}
+
+	ecPartsCost, err := b.ecPartsCost(ctx, build.UserID, build.ECParts)
+	if err != nil {
+		return nil, err
+	}
+
+	keycapKitsCost, err := b.keycapKitsCost(ctx, build.UserID, build.KeycapKits)
+	if err != nil {
+		return nil, err
+	}
+
+	artisansCost, err := b.artisansCost(ctx, build.UserID, build.Artisans)
+	if err != nil {
+		return nil, err
+	}
+
+	var stabsPrice *float64
+	if build.Stabs != nil {
+		stabsPrice = build.Stabs.Price
+	}
+
+	return roundCents(sumKnownCosts(
+		kb.Purchase.Price, kb.Plate(build.Plate).Price(), kb.PCB(build.PCB).Price(),
+		switchesCost, ecPartsCost, keycapKitsCost, artisansCost, stabsPrice)), nil
 }
 
 // switchesCost mirrors
