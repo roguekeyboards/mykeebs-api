@@ -418,18 +418,9 @@ func SplitSwitch(switchRepo repository.SwitchRepository, images repository.Switc
 	}
 }
 
-// SetSwitchImage reads the {userId} and {switchId} path values and
-// requires an authenticated caller. userId must be the caller's own
-// subject; setting a switch's image on another user's switch, or one
-// that doesn't exist, both return 404, to avoid revealing it exists.
-// Doesn't upload the image itself - the response is a presigned S3 PUT
-// URL the client uploads directly to. Presigning runs before the
-// repository mutation, so a presign failure never leaves the DB
-// pointing at an object that was never uploaded. Each upload gets a new
-// key, so a previous image's object is deleted before the pointer moves,
-// S3-first like [DeleteSwitchImage].
-// Each issued URL counts against the daily upload limit; once it's
-// reached the request gets 429 and no URL is issued.
+// SetSwitchImage returns a presigned PUT URL for the image. It presigns
+// before recording the new path, and deletes the previous object before the
+// pointer moves. Each URL counts against the daily upload limit.
 func SetSwitchImage(switchRepo repository.SwitchRepository, images repository.SwitchImageStore, uploads *uploadlimit.Limiter) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")

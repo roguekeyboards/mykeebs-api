@@ -696,7 +696,13 @@ func (s *HandleAddKeyboardImageSuite) SetupTest() {
 	s.mockUploads = mocks.NewMockUploadCounter(s.T())
 }
 
+func (s *HandleAddKeyboardImageSuite) expectKeyboard(images int) {
+	s.mockKeyboards.EXPECT().Get(mock.Anything, callerID, "kb-1").
+		Return(&repository.Keyboard{ID: "kb-1", Images: gallery[repository.KeyboardImageEntry](images)}, nil)
+}
+
 func (s *HandleAddKeyboardImageSuite) TestSucceeds() {
+	s.expectKeyboard(0)
 	reserved := expectUploadReserved(s.mockUploads)
 	s.mockKeyboards.EXPECT().
 		AddImage(mock.Anything, "kb-1", mock.MatchedBy(func(img repository.KeyboardImage) bool {
@@ -721,6 +727,7 @@ func (s *HandleAddKeyboardImageSuite) TestSucceeds() {
 }
 
 func (s *HandleAddKeyboardImageSuite) TestImageLimitReached_ReturnsError() {
+	s.expectKeyboard(0)
 	expectUploadReserved(s.mockUploads)
 	s.mockImages.EXPECT().
 		PresignPutKeyboardImage(mock.Anything, mock.Anything, "image/webp", int64(524288)).
@@ -750,13 +757,7 @@ func (s *HandleAddKeyboardImageSuite) TestUnapprovedContentType_ReturnsError() {
 }
 
 func (s *HandleAddKeyboardImageSuite) TestNotFound_ReturnsError() {
-	expectUploadReserved(s.mockUploads)
-	s.mockImages.EXPECT().
-		PresignPutKeyboardImage(mock.Anything, mock.Anything, "image/webp", int64(524288)).
-		Return("https://example.com/upload", nil)
-	s.mockKeyboards.EXPECT().
-		AddImage(mock.Anything, "kb-1", mock.Anything).
-		Return(repository.ErrNotFound)
+	s.mockKeyboards.EXPECT().Get(mock.Anything, callerID, "kb-1").Return(nil, repository.ErrNotFound)
 
 	handler := handleAddKeyboardImage(s.mockKeyboards, s.mockImages, uploadlimit.New(s.mockUploads, 500))
 	_, _, err := handler(callerContext(s.T()), nil, schema.AddKeyboardImageInput{
@@ -768,7 +769,21 @@ func (s *HandleAddKeyboardImageSuite) TestNotFound_ReturnsError() {
 	s.Require().ErrorIs(err, errMutationNotFound)
 }
 
+func (s *HandleAddKeyboardImageSuite) TestGalleryFull_ReturnsImageLimitReached() {
+	s.expectKeyboard(repository.MaxImagesPerItem)
+
+	handler := handleAddKeyboardImage(s.mockKeyboards, s.mockImages, uploadlimit.New(s.mockUploads, 500))
+	_, _, err := handler(callerContext(s.T()), nil, schema.AddKeyboardImageInput{
+		KeyboardID:  "kb-1",
+		ContentType: "image/webp",
+		SizeBytes:   524288,
+	})
+
+	s.Require().ErrorIs(err, errImageLimitReached)
+}
+
 func (s *HandleAddKeyboardImageSuite) TestPresignError_ReturnsError() {
+	s.expectKeyboard(0)
 	expectUploadReserved(s.mockUploads)
 	s.mockImages.EXPECT().
 		PresignPutKeyboardImage(mock.Anything, mock.Anything, "image/webp", int64(524288)).
@@ -782,8 +797,6 @@ func (s *HandleAddKeyboardImageSuite) TestPresignError_ReturnsError() {
 	})
 
 	s.Require().Error(err)
-	// mockKeyboards has no .EXPECT() for AddImage - verifies the DB was
-	// never touched when presigning fails.
 }
 
 type HandleDeleteKeyboardImageSuite struct {
@@ -920,6 +933,7 @@ func (s *HandleUpdateKeyboardSuite) TestPreferencesError_ReturnsErrorBeforeWrite
 }
 
 func (s *HandleAddKeyboardImageSuite) TestUploadLimitReached_ReturnsUploadsUnavailable() {
+	s.expectKeyboard(0)
 	s.mockUploads.EXPECT().
 		Increment(mock.Anything, mock.Anything, int64(500), mock.Anything).
 		Return(repository.ErrUploadLimitReached)
@@ -934,6 +948,7 @@ func (s *HandleAddKeyboardImageSuite) TestUploadLimitReached_ReturnsUploadsUnava
 }
 
 func (s *HandleAddKeyboardImageSuite) TestReserveError_ReturnsFailed() {
+	s.expectKeyboard(0)
 	s.mockUploads.EXPECT().
 		Increment(mock.Anything, mock.Anything, int64(500), mock.Anything).
 		Return(errors.New("dynamo: boom"))

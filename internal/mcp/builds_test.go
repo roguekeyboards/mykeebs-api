@@ -812,7 +812,13 @@ func (s *HandleAddBuildImageSuite) SetupTest() {
 	s.mockUploads = mocks.NewMockUploadCounter(s.T())
 }
 
+func (s *HandleAddBuildImageSuite) expectBuild(images int) {
+	s.mockBuilds.EXPECT().Get(mock.Anything, callerID, "build-1").
+		Return(&repository.Build{ID: "build-1", Images: gallery[repository.BuildImageEntry](images)}, nil)
+}
+
 func (s *HandleAddBuildImageSuite) TestSucceeds() {
+	s.expectBuild(0)
 	reserved := expectUploadReserved(s.mockUploads)
 	s.mockBuilds.EXPECT().
 		AddImage(mock.Anything, "build-1", mock.MatchedBy(func(img repository.BuildImage) bool {
@@ -837,6 +843,7 @@ func (s *HandleAddBuildImageSuite) TestSucceeds() {
 }
 
 func (s *HandleAddBuildImageSuite) TestImageLimitReached_ReturnsError() {
+	s.expectBuild(0)
 	expectUploadReserved(s.mockUploads)
 	s.mockImages.EXPECT().
 		PresignPutBuildImage(mock.Anything, mock.Anything, "image/webp", int64(524288)).
@@ -867,13 +874,7 @@ func (s *HandleAddBuildImageSuite) TestUnapprovedContentType_ReturnsError() {
 }
 
 func (s *HandleAddBuildImageSuite) TestBuildNotFound_ReturnsNotFound() {
-	expectUploadReserved(s.mockUploads)
-	s.mockImages.EXPECT().
-		PresignPutBuildImage(mock.Anything, mock.Anything, "image/webp", int64(524288)).
-		Return("https://example.com/upload", nil)
-	s.mockBuilds.EXPECT().
-		AddImage(mock.Anything, "missing", mock.Anything).
-		Return(repository.ErrNotFound)
+	s.mockBuilds.EXPECT().Get(mock.Anything, callerID, "missing").Return(nil, repository.ErrNotFound)
 
 	handler := handleAddBuildImage(s.mockBuilds, s.mockImages, uploadlimit.New(s.mockUploads, 500))
 	_, _, err := handler(callerContext(s.T()), nil, schema.AddBuildImageInput{
@@ -885,7 +886,21 @@ func (s *HandleAddBuildImageSuite) TestBuildNotFound_ReturnsNotFound() {
 	s.Require().ErrorIs(err, errMutationNotFound)
 }
 
+func (s *HandleAddBuildImageSuite) TestGalleryFull_ReturnsImageLimitReached() {
+	s.expectBuild(repository.MaxImagesPerItem)
+
+	handler := handleAddBuildImage(s.mockBuilds, s.mockImages, uploadlimit.New(s.mockUploads, 500))
+	_, _, err := handler(callerContext(s.T()), nil, schema.AddBuildImageInput{
+		BuildID:     "build-1",
+		ContentType: "image/webp",
+		SizeBytes:   524288,
+	})
+
+	s.Require().ErrorIs(err, errImageLimitReached)
+}
+
 func (s *HandleAddBuildImageSuite) TestPresignError_ReturnsError() {
+	s.expectBuild(0)
 	expectUploadReserved(s.mockUploads)
 	s.mockImages.EXPECT().
 		PresignPutBuildImage(mock.Anything, mock.Anything, "image/webp", int64(524288)).
@@ -899,11 +914,10 @@ func (s *HandleAddBuildImageSuite) TestPresignError_ReturnsError() {
 	})
 
 	s.Require().ErrorContains(err, "failed to add build image")
-	// mockBuilds has no .EXPECT() for AddImage - verifies the DB was
-	// never touched when presigning fails.
 }
 
 func (s *HandleAddBuildImageSuite) TestRepositoryError_ReturnsError() {
+	s.expectBuild(0)
 	expectUploadReserved(s.mockUploads)
 	s.mockImages.EXPECT().
 		PresignPutBuildImage(mock.Anything, mock.Anything, "image/webp", int64(524288)).
@@ -1108,6 +1122,7 @@ func (s *HandleUpdateBuildSuite) TestPreferencesError_ReturnsErrorBeforeWrite() 
 }
 
 func (s *HandleAddBuildImageSuite) TestUploadLimitReached_ReturnsUploadsUnavailable() {
+	s.expectBuild(0)
 	s.mockUploads.EXPECT().
 		Increment(mock.Anything, mock.Anything, int64(500), mock.Anything).
 		Return(repository.ErrUploadLimitReached)
@@ -1122,6 +1137,7 @@ func (s *HandleAddBuildImageSuite) TestUploadLimitReached_ReturnsUploadsUnavaila
 }
 
 func (s *HandleAddBuildImageSuite) TestReserveError_ReturnsFailed() {
+	s.expectBuild(0)
 	s.mockUploads.EXPECT().
 		Increment(mock.Anything, mock.Anything, int64(500), mock.Anything).
 		Return(errors.New("dynamo: boom"))

@@ -242,6 +242,20 @@ func handleAddKeyboardImage(
 			return nil, schema.AddKeyboardImageOutput{}, err
 		}
 
+		ownerID, err := resolveOwnerID(ctx, "")
+		if err != nil {
+			return nil, schema.AddKeyboardImageOutput{}, err
+		}
+
+		kb, err := keyboardRepo.Get(ctx, ownerID, in.KeyboardID)
+		if mutErr := handleMutationError(ctx, err, log.KeyboardID, in.KeyboardID); mutErr != nil {
+			return nil, schema.AddKeyboardImageOutput{}, mutErr
+		}
+
+		if err := galleryFull(len(kb.Images)); err != nil {
+			return nil, schema.AddKeyboardImageOutput{}, err
+		}
+
 		if err := reserveUpload(ctx, uploads, log.KeyboardID, in.KeyboardID); err != nil {
 			return nil, schema.AddKeyboardImageOutput{}, err
 		}
