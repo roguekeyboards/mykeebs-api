@@ -78,8 +78,8 @@ github.com/aws/smithy-go v1.28.13 h1:cBdveQH7NJe99gJKArwOKc11/57r17Gjq374TgDs6LY
 github.com/aws/smithy-go v1.28.13/go.mod h1:YE2RhdIuDbA5E5bTdciG9KrW3+TiEONeUWCqxX9i1Fc=
 github.com/bep/imagemeta v1.2.1 h1:RDV9pAw43ei4sfZR1D7Jjhm31zSbIkUchk4utYMyZKU=
 github.com/bep/imagemeta v1.2.1/go.mod h1:sZ7mMLw5/EIJ9lE0+m8ww0Xh7PYjZ5DLR1XLzkGKp10=
-github.com/coreos/go-oidc/v3 v3.21.0 h1:wZo4Q9Pum8dYEj0eMUPrqR+kvuGkeUplbLpNCkBqoWM=
-github.com/coreos/go-oidc/v3 v3.21.0/go.mod h1:DYCf24+ncYi+XkIH97GY1+dqoRlbaSI26KVTCI9SrY4=
+github.com/coreos/go-oidc/v3 v3.22.0 h1:y8M77qLxyngarwgF2GyM8BNksxlcvofh5o/47cZNA+s=
+github.com/coreos/go-oidc/v3 v3.22.0/go.mod h1:hXahH/nlbP1Mi2E5FvVsIQVa6ZM2UlLSDizduhbtoDw=
 github.com/deckarep/golang-set/v2 v2.8.0 h1:swm0rlPCmdWn9mESxKOjWk8hXSqoxOp+ZlfuyaAdFlQ=
 github.com/deckarep/golang-set/v2 v2.8.0/go.mod h1:VAky9rY/yGXJOLEDv3OMci+7wtDpOF4IN+y82NBOac4=
 github.com/dlclark/regexp2 v1.11.4 h1:rPYF9/LECdNymJufQKmri9gV604RvvABwgOA8un7yAo=
@@ -158,8 +158,8 @@ github.com/rogpeppe/go-internal v1.16.0 h1:O9DK+vNMDVGLr2BeZqmpLeMjiMNkuXfcqntWb
 github.com/rogpeppe/go-internal v1.16.0/go.mod h1:DrUVZyrJU+txYW5/1kwtXQSMFio52ZOxX7yM1VHvnxs=
 github.com/roguekeyboards/mykeebs-consent v1.0.2 h1:2aaM5gF2Z7AchVDX9bqHoDqc4AH7ay/9jx7Ajmulk08=
 github.com/roguekeyboards/mykeebs-consent v1.0.2/go.mod h1:Znz6Wo9QxDQaLz+dQIFIX5cl3ahnEYO81fZ9cgPtIto=
-github.com/roguekeyboards/oidc-testkit v1.0.6 h1:8EI+J669szC3DiiWAvYi9xXfcwwBehN1zh/rKtyEqR4=
-github.com/roguekeyboards/oidc-testkit v1.0.6/go.mod h1:F1JeWlU8tg2im/nNpmnmIHTBI/U5+y2oybpOzqSbgE4=
+github.com/roguekeyboards/oidc-testkit v1.0.7 h1:Fh8fNXenOlQynj2pNno8AdnHczykR0RbrJyqke1lqxQ=
+github.com/roguekeyboards/oidc-testkit v1.0.7/go.mod h1:EJMuc7CEA0nl0JoMGMXji1who7NyUCtdj5IGwanBa1A=
 github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 h1:1EYB5IzjZawrrnELUi78f9fPu57HuXjmddZPjrls/28=
 github.com/santhosh-tekuri/jsonschema/v6 v6.0.3/go.mod h1:JXeL+ps8p7/KNMjDQk3TCwPpBy0wYklyWTfbkIzdIFU=
 github.com/segmentio/asm v1.1.3 h1:WM03sfUOENvvKexOLp+pCqgb/WDjsi7EK8gIsICtzhc=
