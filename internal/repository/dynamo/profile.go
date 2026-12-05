@@ -20,9 +20,8 @@ import (
 const maxProfileMutationAttempts = 3
 
 // ProfileRepository is the DynamoDB-backed repository.ProfileRepository.
-// profileTableName holds the profile items; usernameTableName holds
-// { username -> user_id } claim items that enforce username uniqueness (a
-// GSI can't). Writes keep the two in sync via TransactWriteItems.
+// usernameTableName holds { username -> user_id } claim items, which enforce
+// username uniqueness where a GSI can't.
 type ProfileRepository struct {
 	client            dynamoAPI
 	profileTableName  string
@@ -80,9 +79,7 @@ func unmarshalProfile(item map[string]types.AttributeValue) (repository.Profile,
 	return p, nil
 }
 
-// GetPreferences implements repository.ProfileRepository. A caller with no
-// profile yet gets repository.DefaultProfilePreferences() rather than
-// ErrNotFound.
+// GetPreferences implements repository.ProfileRepository.
 func (r *ProfileRepository) GetPreferences(ctx context.Context, ownerID string) (repository.ProfilePreferences, error) {
 	p, err := r.Get(ctx, ownerID)
 	if errors.Is(err, repository.ErrNotFound) {
@@ -95,10 +92,7 @@ func (r *ProfileRepository) GetPreferences(ctx context.Context, ownerID string) 
 	return p.Preferences, nil
 }
 
-// Create implements repository.ProfileRepository. The profile item and the
-// { username -> user_id } claim are written in one TransactWriteItems so a
-// username is never half-claimed; conflicts are classified by
-// mapProfileCreateConflict.
+// Create implements repository.ProfileRepository.
 func (r *ProfileRepository) Create(ctx context.Context, p repository.Profile) (*repository.Profile, error) {
 	ownerID, ok := apictx.UserID(ctx)
 	if !ok {
@@ -144,11 +138,9 @@ func (r *ProfileRepository) Create(ctx context.Context, p repository.Profile) (*
 	return &p, nil
 }
 
-// setProfileDirectoryKeys derives the sparse-GSI discriminators from p's
-// Discoverable / DiscordUsername fields, leaving each nil when the profile
-// shouldn't be in that index. p must already be normalized by
-// [github.com/roguekeyboards/mykeebs-api/internal/profilevalidate.Normalize],
-// so a blank DiscordUsername is nil.
+// setProfileDirectoryKeys sets p's sparse-GSI keys, leaving each nil when p
+// doesn't belong in that index. p must already be normalized by
+// [github.com/roguekeyboards/mykeebs-api/internal/profilevalidate.Normalize].
 func setProfileDirectoryKeys(p *repository.Profile) {
 	p.DiscoverablePK = nil
 	p.DiscordPK = nil
@@ -164,13 +156,8 @@ func setProfileDirectoryKeys(p *repository.Profile) {
 	}
 }
 
-// mapProfileCreateConflict maps a Create TransactWriteItems cancellation to
-// a sentinel. Items are [profilePut, claimPut]; ErrAlreadyExists takes
-// priority over ErrUsernameTaken when both conditions fail (you can't
-// create at all, so the username is moot). A TransactionConflict on either
-// item is transient contention, not a real conflict, so it maps to
-// ErrMutationConflict (409, retryable) rather than falling through to a raw
-// 500. Returns nil if err isn't a transaction cancellation.
+// mapProfileCreateConflict maps a Create cancellation of [profilePut,
+// claimPut] to a sentinel, or nil if err isn't a transaction cancellation.
 func mapProfileCreateConflict(err error) error {
 	txErr, ok := errors.AsType[*types.TransactionCanceledException](err)
 	if !ok {
@@ -195,11 +182,7 @@ func mapProfileCreateConflict(err error) error {
 	}
 }
 
-// Update implements repository.ProfileRepository. It reads the stored
-// profile once - to learn the current username (so a rename can move the
-// { username -> user_id } claim) and to branch same-username vs rename -
-// then rewrites the body-settable fields and the directory-GSI keys in
-// place. avatar_path is never named, so it carries forward.
+// Update implements repository.ProfileRepository.
 func (r *ProfileRepository) Update(ctx context.Context, p repository.Profile) (*repository.Profile, error) {
 	ownerID, ok := apictx.UserID(ctx)
 	if !ok {
@@ -221,9 +204,8 @@ func (r *ProfileRepository) Update(ctx context.Context, p repository.Profile) (*
 	return r.renameProfile(ctx, ownerID, p.Username, update)
 }
 
-// updateProfileItem applies update to the profile item with a single
-// UpdateItem. user_id is the table's only key, so a failed
-// attribute_exists(user_id) can only mean the profile is gone.
+// updateProfileItem applies update to the profile item, or returns
+// ErrNotFound.
 func (r *ProfileRepository) updateProfileItem(
 	ctx context.Context,
 	ownerID string,
@@ -263,19 +245,8 @@ func (r *ProfileRepository) updateProfileItem(
 	return &updated, nil
 }
 
-// renameProfile moves the { username -> user_id } claim to newUsername
-// atomically with the profile-item update:
-//
-//	[profileUpdate (cond attribute_exists(user_id)),
-//	 claimDelete   (cond user_id = caller, so a claim reissued to someone
-//	                else is left alone),
-//	 claimPut      (cond attribute_not_exists, so a taken username fails)]
-//
-// It re-reads the profile each attempt to pick up the current username for
-// the claim-delete key (a concurrent rename of the same profile moves it).
-// Classification of a cancellation: reason 2 ConditionalCheckFailed ->
-// ErrUsernameTaken; reason 0 -> ErrNotFound; reason 1 (the claim moved) or
-// any TransactionConflict -> retry from a fresh read.
+// renameProfile updates the profile and moves its username claim in one
+// transaction, re-reading the current username each attempt.
 func (r *ProfileRepository) renameProfile(
 	ctx context.Context,
 	ownerID, newUsername string,
@@ -368,13 +339,8 @@ const (
 	renameConflictRetry
 )
 
-// classifyProfileRenameConflict maps a rename TransactWriteItems
-// cancellation. Items are [profileUpdate, claimDelete, claimPut]: reason 2
-// ConditionalCheckFailed is the new username being taken (ErrUsernameTaken);
-// reason 0 is the profile gone (ErrNotFound); reason 1 (the caller's claim
-// moved out from under the delete) or any TransactionConflict is transient
-// and retries from a fresh read. renameConflictNone if err isn't a
-// transaction cancellation.
+// classifyProfileRenameConflict classifies a rename cancellation of
+// [profileUpdate, claimDelete, claimPut].
 func classifyProfileRenameConflict(err error) renameConflict {
 	txErr, ok := errors.AsType[*types.TransactionCanceledException](err)
 	if !ok {
@@ -405,10 +371,8 @@ func classifyProfileRenameConflict(err error) renameConflict {
 	return renameConflictNone
 }
 
-// profileUpdateExpression builds the SET/REMOVE clauses for a profile
-// Update: the body-settable fields and the directory-GSI keys (which
-// setProfileDirectoryKeys must have populated on p first). avatar_path is
-// deliberately absent so it carries forward.
+// profileUpdateExpression builds the SET/REMOVE clauses for an Update. p's
+// directory keys must already be set.
 func profileUpdateExpression(p *repository.Profile) expression.UpdateBuilder {
 	update := expression.
 		Set(expression.Name("username"), expression.Value(p.Username)).
@@ -462,8 +426,7 @@ func (r *ProfileRepository) SetAvatarPath(ctx context.Context, key repository.Pr
 	return nil
 }
 
-// ClearAvatarPath implements repository.ProfileRepository. ALL_OLD reports
-// the key that was cleared, or nil when nothing was set.
+// ClearAvatarPath implements repository.ProfileRepository.
 func (r *ProfileRepository) ClearAvatarPath(ctx context.Context) (*repository.ProfileImageKey, error) {
 	ownerID, ok := apictx.UserID(ctx)
 	if !ok {
@@ -540,26 +503,7 @@ func (r *ProfileRepository) SetAvatarStatus(ctx context.Context, ownerID string,
 	return true, nil
 }
 
-// Delete implements repository.ProfileRepository. A two-item
-// TransactWriteItems removes the profile item and its { username ->
-// user_id } claim together. A missing profile is a no-op success
-// (idempotent).
-//
-// Delete can't address the claim without first reading the profile for its
-// username, so a concurrent rename (or a full delete + recreate) between
-// that read and the transaction could point the claim delete at a
-// username that has since moved to - or been reclaimed by - a different
-// item. Both deletes are therefore conditioned:
-//   - profile item: attribute_exists(user_id), so a profile deleted out
-//     from under us fails the transaction rather than the delete silently
-//     "succeeding" against nothing;
-//   - claim item: user_id = caller, so a claim that has since been moved
-//     or reissued to someone else is left alone.
-//
-// A conditioned failure (ConditionalCheckFailed) or a TransactionConflict
-// both re-read and retry: the fresh Get either returns ErrNotFound (the
-// profile is genuinely gone now - idempotent success) or the current
-// username to try again against.
+// Delete implements repository.ProfileRepository.
 func (r *ProfileRepository) Delete(ctx context.Context) error {
 	ownerID, ok := apictx.UserID(ctx)
 	if !ok {
@@ -612,11 +556,8 @@ func (r *ProfileRepository) Delete(ctx context.Context) error {
 	return fmt.Errorf("deleting profile for user %q: %w", ownerID, repository.ErrMutationConflict)
 }
 
-// profileDeleteShouldRetry reports whether a failed Delete transaction is a
-// transient conflict worth another attempt from a fresh read: one of the
-// conditioned deletes failed (a concurrent rename / delete / recreate
-// landed), or DynamoDB canceled with TransactionConflict. Any other
-// cancellation reason (throttling, validation, ...) is not retried.
+// profileDeleteShouldRetry reports whether a failed Delete transaction is
+// worth retrying from a fresh read.
 func profileDeleteShouldRetry(err error) bool {
 	txErr, ok := errors.AsType[*types.TransactionCanceledException](err)
 	if !ok {
@@ -641,22 +582,13 @@ const (
 )
 
 // directoryIndexKeys is each GSI's LastEvaluatedKey attribute set. A
-// decoded cursor's key attributes must match this structurally, not just
-// its (client-supplied, unsigned) idx/pfx labels - otherwise a forged
-// cursor could carry labels matching the current call while its actual key
-// addresses a different index, reaching DynamoDB as a malformed
-// ExclusiveStartKey instead of being rejected locally.
+// cursor's key must match it, since its idx/pfx labels are client-supplied.
 var directoryIndexKeys = map[string]map[string]struct{}{
 	discoverableUsernameIndex: {"discoverable_pk": {}, "username": {}, "user_id": {}},
 	discoverableDiscordIndex:  {"discord_pk": {}, "discord_username": {}, "user_id": {}},
 }
 
-// ListPublic implements repository.ProfileRepository. discordPrefix routes
-// to the discord index, else the username index; either prefix is
-// lowercased before the begins_with, matching the all-lowercase stored
-// sort keys. discordPrefix takes precedence if both are set. A bad cursor, or
-// one minted under a different index or prefix filter than the current call,
-// is repository.ErrInvalidCursor.
+// ListPublic implements repository.ProfileRepository.
 func (r *ProfileRepository) ListPublic(
 	ctx context.Context,
 	usernamePrefix, discordPrefix string,
@@ -725,8 +657,6 @@ func (r *ProfileRepository) ListPublic(
 	return profiles, nextCursor, nil
 }
 
-// cursorMatchesIndex reports whether startKey's attributes are exactly
-// directoryIndexKeys[indexName].
 func cursorMatchesIndex(startKey map[string]types.AttributeValue, indexName string) bool {
 	want := directoryIndexKeys[indexName]
 	if len(startKey) != len(want) {
@@ -740,9 +670,7 @@ func cursorMatchesIndex(startKey map[string]types.AttributeValue, indexName stri
 	return true
 }
 
-// ResolveUsername implements repository.ProfileRepository, reading the
-// { username -> user_id } claim item. ErrNotFound means the username is
-// unclaimed.
+// ResolveUsername implements repository.ProfileRepository.
 func (r *ProfileRepository) ResolveUsername(ctx context.Context, username string) (string, error) {
 	out, err := r.client.GetItem(ctx, &dynamodb.GetItemInput{
 		TableName: &r.usernameTableName,

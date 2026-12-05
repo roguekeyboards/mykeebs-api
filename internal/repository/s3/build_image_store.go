@@ -34,13 +34,13 @@ func NewBuildImageStore(client *s3.Client, presign *s3.PresignClient, bucket str
 	}
 }
 
-// SignGetBuildImage implements repository.BuildImageStore.
-func (s *BuildImageStore) SignGetBuildImage(_ context.Context, key repository.BuildImageKey) (url string, err error) {
+// SignGet implements repository.BuildImageStore.
+func (s *BuildImageStore) SignGet(_ context.Context, key repository.BuildImageKey) (url string, err error) {
 	return s.get.Sign(string(key))
 }
 
-// PresignPutBuildImage implements repository.BuildImageStore.
-func (s *BuildImageStore) PresignPutBuildImage(ctx context.Context, key repository.BuildImageKey, contentType string, size int64) (string, error) {
+// PresignPut implements repository.BuildImageStore.
+func (s *BuildImageStore) PresignPut(ctx context.Context, key repository.BuildImageKey, contentType string, size int64) (string, error) {
 	req, err := s.presign.PresignPutObject(ctx, &s3.PutObjectInput{
 		Bucket:        aws.String(s.bucket),
 		Key:           aws.String(string(key)),
@@ -55,8 +55,8 @@ func (s *BuildImageStore) PresignPutBuildImage(ctx context.Context, key reposito
 	return req.URL, nil
 }
 
-// DeleteBuildImage implements repository.BuildImageStore.
-func (s *BuildImageStore) DeleteBuildImage(ctx context.Context, key repository.BuildImageKey) error {
+// Delete implements repository.BuildImageStore.
+func (s *BuildImageStore) Delete(ctx context.Context, key repository.BuildImageKey) error {
 	_, err := s.client.DeleteObject(ctx, &s3.DeleteObjectInput{
 		Bucket: aws.String(s.bucket),
 		Key:    aws.String(string(key)),

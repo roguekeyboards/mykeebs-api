@@ -41,7 +41,7 @@ func (s *ImageModerationSuite) keyboardImages() map[string]repository.KeyboardIm
 func (s *ImageModerationSuite) keyboardMapper(signed ...repository.KeyboardImageKey) Keyboard {
 	images := mocks.NewMockKeyboardImageStore(s.T())
 	for _, key := range signed {
-		images.EXPECT().SignGetKeyboardImage(mock.Anything, key).Return("https://example.com/"+string(key), nil)
+		images.EXPECT().SignGet(mock.Anything, key).Return("https://example.com/"+string(key), nil)
 	}
 	return Keyboard{Images: images}
 }
@@ -90,7 +90,7 @@ func (s *ImageModerationSuite) TestKeyboard_NonOwner_NothingApproved_NoImages() 
 func (s *ImageModerationSuite) buildMapper(signed ...repository.BuildImageKey) Build {
 	images := mocks.NewMockBuildImageStore(s.T())
 	for _, key := range signed {
-		images.EXPECT().SignGetBuildImage(mock.Anything, key).Return("https://example.com/"+string(key), nil)
+		images.EXPECT().SignGet(mock.Anything, key).Return("https://example.com/"+string(key), nil)
 	}
 	return Build{Images: images}
 }
@@ -132,7 +132,7 @@ func (s *ImageModerationSuite) buildWithKeyboard(signed ...repository.KeyboardIm
 	repo.EXPECT().Get(mock.Anything, "alice", "kb1").Return(&kb, nil)
 	images := mocks.NewMockKeyboardImageStore(s.T())
 	for _, key := range signed {
-		images.EXPECT().SignGetKeyboardImage(mock.Anything, key).Return("https://example.com/"+string(key), nil)
+		images.EXPECT().SignGet(mock.Anything, key).Return("https://example.com/"+string(key), nil)
 	}
 
 	return Build{KeyboardRepo: repo, KeyboardImages: images}

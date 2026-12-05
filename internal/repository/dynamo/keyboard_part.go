@@ -15,11 +15,8 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// errDuplicateKeyboardPartID guards AddPlate/AddPCB against an ID collision
-// within one keyboard - practically unreachable given uuid.NewString().
 var errDuplicateKeyboardPartID = errors.New("part id already exists for this keyboard")
 
-// The keyboard attributes holding each part map.
 const (
 	platesAttr = "plates"
 	pcbsAttr   = "pcbs"
@@ -34,8 +31,7 @@ func (r *KeyboardRepository) AddPlate(ctx context.Context, keyboardID string, pl
 	return &plate, nil
 }
 
-// UpdatePlate implements repository.KeyboardRepository. Names every field
-// but seq, so the plate keeps its place.
+// UpdatePlate implements repository.KeyboardRepository.
 func (r *KeyboardRepository) UpdatePlate(ctx context.Context, keyboardID string, plate repository.KeyboardPlate) (*repository.KeyboardPlate, error) {
 	entry, ok := mapKey(platesAttr, plate.ID)
 	if !ok {
@@ -72,8 +68,7 @@ func (r *KeyboardRepository) AddPCB(ctx context.Context, keyboardID string, pcb 
 	return &pcb, nil
 }
 
-// UpdatePCB implements repository.KeyboardRepository. Names every field
-// but seq, so the PCB keeps its place.
+// UpdatePCB implements repository.KeyboardRepository.
 func (r *KeyboardRepository) UpdatePCB(ctx context.Context, keyboardID string, pcb repository.KeyboardPCB) (*repository.KeyboardPCB, error) {
 	entry, ok := mapKey(pcbsAttr, pcb.ID)
 	if !ok {
@@ -101,9 +96,8 @@ func (r *KeyboardRepository) DeletePCB(ctx context.Context, keyboardID, pcbID st
 	return r.deletePart(ctx, keyboardID, pcbsAttr, pcbID)
 }
 
-// addPart sets attr.<id> = value, conditioned on the keyboard existing and
-// the id being unused. On a condition failure, a strongly consistent read
-// tells a missing keyboard from a duplicate id.
+// addPart sets attr.<id> to value, failing if the keyboard is missing or
+// the id is taken.
 func (r *KeyboardRepository) addPart(ctx context.Context, keyboardID, attr, id string, value any) error {
 	path, ok := mapKey(attr, id)
 	if !ok {
@@ -149,9 +143,7 @@ func (r *KeyboardRepository) addPart(ctx context.Context, keyboardID, attr, id s
 	return nil
 }
 
-// updatePart applies update, conditioned on entry (attr.<id>, from mapKey)
-// existing, which also implies the keyboard does - so a condition failure
-// is ErrNotFound.
+// updatePart applies update to the existing entry, or returns ErrNotFound.
 func (r *KeyboardRepository) updatePart(
 	ctx context.Context, keyboardID, attr, id string, entry expression.NameBuilder, update expression.UpdateBuilder,
 ) (*repository.Keyboard, error) {
@@ -191,10 +183,8 @@ func (r *KeyboardRepository) updatePart(
 	return &updated, nil
 }
 
-// deletePart removes attr.<id>, conditioned on it existing. On a condition
-// failure, a strongly consistent read tells a missing keyboard
-// (ErrNotFound) from an id already gone (idempotent success). An id mapKey
-// refuses can't be stored, so it's already gone too.
+// deletePart removes attr.<id>, returning ErrNotFound only if the keyboard
+// is missing.
 func (r *KeyboardRepository) deletePart(ctx context.Context, keyboardID, attr, id string) error {
 	ownerID, ok := apictx.UserID(ctx)
 	if !ok {

@@ -64,7 +64,7 @@ func (s *DeleteKeyboardSuite) TestBlock_KeyboardHadImages_DeletesEachFromS3Befor
 			{ImageID: "img1", Path: "keyboards/alice/kb1/images/img1"},
 		})}, nil)
 	s.mockKeyboardImages.EXPECT().
-		DeleteKeyboardImage(s.ctx, repository.KeyboardImageKey("keyboards/alice/kb1/images/img1")).
+		Delete(s.ctx, repository.KeyboardImageKey("keyboards/alice/kb1/images/img1")).
 		Return(nil)
 	s.mockKeyboards.EXPECT().
 		Delete(s.ctx, "kb1").
@@ -88,7 +88,7 @@ func (s *DeleteKeyboardSuite) TestBlock_ImageDeleteFails_ReturnsErrorWithoutDele
 			{ImageID: "img1", Path: "keyboards/alice/kb1/images/img1"},
 		})}, nil)
 	s.mockKeyboardImages.EXPECT().
-		DeleteKeyboardImage(s.ctx, repository.KeyboardImageKey("keyboards/alice/kb1/images/img1")).
+		Delete(s.ctx, repository.KeyboardImageKey("keyboards/alice/kb1/images/img1")).
 		Return(errors.New("s3 unavailable"))
 
 	_, err := cascadedelete.DeleteKeyboard(
@@ -147,7 +147,7 @@ func (s *DeleteKeyboardSuite) TestCascade_ReferencingBuilds_DeletesEachBuildImag
 			{ImageID: "img1", Path: "builds/alice/build-1/images/img1"},
 		})}, nil)
 	s.mockBuildImages.EXPECT().
-		DeleteBuildImage(s.ctx, repository.BuildImageKey("builds/alice/build-1/images/img1")).
+		Delete(s.ctx, repository.BuildImageKey("builds/alice/build-1/images/img1")).
 		Return(nil)
 	s.mockBuilds.EXPECT().
 		Delete(s.ctx, "build-1").
@@ -184,7 +184,7 @@ func (s *DeleteKeyboardSuite) TestCascade_BuildImageDeleteFails_ReturnsErrorWith
 			{ImageID: "img1", Path: "builds/alice/build-1/images/img1"},
 		})}, nil)
 	s.mockBuildImages.EXPECT().
-		DeleteBuildImage(s.ctx, repository.BuildImageKey("builds/alice/build-1/images/img1")).
+		Delete(s.ctx, repository.BuildImageKey("builds/alice/build-1/images/img1")).
 		Return(errors.New("s3 unavailable"))
 
 	_, err := cascadedelete.DeleteKeyboard(

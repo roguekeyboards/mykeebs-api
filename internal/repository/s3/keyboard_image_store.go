@@ -34,13 +34,13 @@ func NewKeyboardImageStore(client *s3.Client, presign *s3.PresignClient, bucket 
 	}
 }
 
-// SignGetKeyboardImage implements repository.KeyboardImageStore.
-func (s *KeyboardImageStore) SignGetKeyboardImage(_ context.Context, key repository.KeyboardImageKey) (url string, err error) {
+// SignGet implements repository.KeyboardImageStore.
+func (s *KeyboardImageStore) SignGet(_ context.Context, key repository.KeyboardImageKey) (url string, err error) {
 	return s.get.Sign(string(key))
 }
 
-// PresignPutKeyboardImage implements repository.KeyboardImageStore.
-func (s *KeyboardImageStore) PresignPutKeyboardImage(ctx context.Context, key repository.KeyboardImageKey, contentType string, size int64) (string, error) {
+// PresignPut implements repository.KeyboardImageStore.
+func (s *KeyboardImageStore) PresignPut(ctx context.Context, key repository.KeyboardImageKey, contentType string, size int64) (string, error) {
 	req, err := s.presign.PresignPutObject(ctx, &s3.PutObjectInput{
 		Bucket:        aws.String(s.bucket),
 		Key:           aws.String(string(key)),
@@ -55,8 +55,8 @@ func (s *KeyboardImageStore) PresignPutKeyboardImage(ctx context.Context, key re
 	return req.URL, nil
 }
 
-// DeleteKeyboardImage implements repository.KeyboardImageStore.
-func (s *KeyboardImageStore) DeleteKeyboardImage(ctx context.Context, key repository.KeyboardImageKey) error {
+// Delete implements repository.KeyboardImageStore.
+func (s *KeyboardImageStore) Delete(ctx context.Context, key repository.KeyboardImageKey) error {
 	_, err := s.client.DeleteObject(ctx, &s3.DeleteObjectInput{
 		Bucket: aws.String(s.bucket),
 		Key:    aws.String(string(key)),

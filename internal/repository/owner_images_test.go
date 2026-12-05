@@ -18,8 +18,6 @@ func TestOwnerImagePrefixesSuite(t *testing.T) {
 	suite.Run(t, new(OwnerImagePrefixesSuite))
 }
 
-// Every key format must sit under one of the owner's prefixes, or an
-// account delete would leave that kind of image behind.
 func (s *OwnerImagePrefixesSuite) TestCoversEveryImageKeyFormat() {
 	ctx := apictx.WithUserID(s.T().Context(), "alice")
 	build, err := repository.NewBuildImageKey(ctx, "b1", "i1")

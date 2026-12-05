@@ -96,13 +96,10 @@ type PreferencesReader interface {
 	GetPreferences(ctx context.Context, ownerID string) (ProfilePreferences, error)
 }
 
-// ProfileRepository provides access to profiles. Reads take an explicit
-// ownerID (a profile is readable by anyone, subject to the caller's
-// discoverable check); writes read the caller from ctx, since a user can
-// only write their own profile.
+// ProfileRepository provides access to profiles.
 type ProfileRepository interface {
-	// Get returns the profile keyed by ownerID, or ErrNotFound. Applies
-	// no visibility check - the caller does that against Discoverable.
+	// Get returns the profile keyed by ownerID, or ErrNotFound, whatever its
+	// Discoverable setting.
 	Get(ctx context.Context, ownerID string) (*Profile, error)
 
 	// GetPreferences returns ownerID's preferences, or
@@ -173,20 +170,15 @@ func NewProfileImageKey(ctx context.Context, uploadID string) (ProfileImageKey, 
 	return ProfileImageKey(fmt.Sprintf("profiles/%s/avatar/%s", ownerID, uploadID)), nil
 }
 
-// ProfileImageStore stores a profile's avatar object in a private object
-// store, addressed by ProfileImageKey.
+// ProfileImageStore holds profile image objects.
 type ProfileImageStore interface {
-	// SignGet returns a signed GET URL for key on the images
-	// distribution, and when it stops working.
+	// SignGet returns a signed GET URL for key on the images distribution.
 	SignGet(ctx context.Context, key ProfileImageKey) (url string, err error)
 
-	// PresignPut returns a short-lived presigned PUT URL for key, locked to
-	// contentType and size via the Content-Type and Content-Length the upload
-	// must match.
-	// Single-use: the upload must also send If-None-Match: *, so once an
-	// object exists at key the URL can't write it again.
+	// PresignPut returns a short-lived, single-use presigned PUT URL for
+	// key, locked to contentType and size.
 	PresignPut(ctx context.Context, key ProfileImageKey, contentType string, size int64) (url string, err error)
 
-	// Delete removes the object at key. Idempotent, matching S3 DeleteObject.
+	// Delete removes the object at key. Idempotent.
 	Delete(ctx context.Context, key ProfileImageKey) error
 }

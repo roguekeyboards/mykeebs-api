@@ -60,9 +60,6 @@ func (s *KeyboardRepositorySuite) TestList_Succeeds() {
 }
 
 func (s *KeyboardRepositorySuite) TestList_EmptyVisibilities_ReturnsEmptySliceWithoutQuerying() {
-	// No EXPECT() on s.mockClient.Query - an empty visibilities slice must
-	// short-circuit before building a Query, since expression.In(...)
-	// requires at least one value and would otherwise panic.
 	keyboards, next, err := s.repo.List(s.T().Context(), "alice", nil, 20, "")
 
 	s.Require().NoError(err)
@@ -106,8 +103,6 @@ func (s *KeyboardRepositorySuite) TestList_ReturnsEncodedCursor_WhenMorePagesExi
 }
 
 func (s *KeyboardRepositorySuite) TestList_DecodesCursor_IntoExclusiveStartKey() {
-	// Round-trip: encode a key via a first call, then confirm the second
-	// call's ExclusiveStartKey matches what was encoded.
 	s.mockClient.EXPECT().
 		Query(mock.Anything, mock.MatchedBy(func(in *dynamodb.QueryInput) bool {
 			return len(in.ExclusiveStartKey) == 0
@@ -262,7 +257,6 @@ func (s *KeyboardRepositorySuite) TestCreate_PutItemError_Propagates() {
 }
 
 func (s *KeyboardRepositorySuite) TestCreate_NoUserIDInContext_ReturnsError() {
-	// No EXPECT() on PutItem - see repository.ErrNoUserID.
 	kb, err := s.repo.Create(s.T().Context(), repository.Keyboard{ID: "kb1"})
 
 	s.Require().Error(err)
@@ -270,8 +264,6 @@ func (s *KeyboardRepositorySuite) TestCreate_NoUserIDInContext_ReturnsError() {
 }
 
 func (s *KeyboardRepositorySuite) TestUpdate_Succeeds() {
-	// No GetItem on the happy path - images carries forward by
-	// not being named.
 	s.mockClient.EXPECT().
 		UpdateItem(mock.Anything, mock.MatchedBy(func(in *dynamodb.UpdateItemInput) bool {
 			key := in.Key["id"].(*types.AttributeValueMemberS)
@@ -334,7 +326,6 @@ func (s *KeyboardRepositorySuite) TestUpdate_LeavesPartsUntouched() {
 func (s *KeyboardRepositorySuite) TestUpdate_OmittedOptionalFields_AreRemoved() {
 	s.mockClient.EXPECT().
 		UpdateItem(mock.Anything, mock.MatchedBy(func(in *dynamodb.UpdateItemInput) bool {
-			// size/layout/notes are nil on the input, so each is a REMOVE.
 			return strings.Contains(*in.UpdateExpression, "REMOVE")
 		})).
 		Return(&dynamodb.UpdateItemOutput{Attributes: s.updatedItem()}, nil)
@@ -366,8 +357,6 @@ func (s *KeyboardRepositorySuite) TestUpdate_ReturnsPersistedImages() {
 }
 
 func (s *KeyboardRepositorySuite) TestUpdate_ConditionFails_ReturnsErrNotFound() {
-	// id is the sort key, so a failed attribute_exists(id) can only mean the
-	// keyboard is gone.
 	s.mockClient.EXPECT().
 		UpdateItem(mock.Anything, mock.Anything).
 		Return(nil, &types.ConditionalCheckFailedException{})
@@ -393,7 +382,6 @@ func (s *KeyboardRepositorySuite) TestUpdate_UpdateItemError_Propagates() {
 }
 
 func (s *KeyboardRepositorySuite) TestUpdate_NoUserIDInContext_ReturnsError() {
-	// No EXPECT() on UpdateItem - see repository.ErrNoUserID.
 	kb, err := s.repo.Update(s.T().Context(), repository.Keyboard{ID: "kb1"})
 
 	s.Require().Error(err)
@@ -412,7 +400,6 @@ func (s *KeyboardRepositorySuite) TestDelete_Succeeds() {
 }
 
 func (s *KeyboardRepositorySuite) TestDelete_NoUserIDInContext_ReturnsError() {
-	// No EXPECT() on DeleteItem - see repository.ErrNoUserID.
 	err := s.repo.Delete(s.T().Context(), "kb1")
 
 	s.Require().Error(err)
@@ -429,7 +416,6 @@ func (s *KeyboardRepositorySuite) TestDelete_DeleteItemError_Propagates() {
 	s.Require().Error(err)
 }
 
-// updatedItem is a stand-in for an UpdateItem ALL_NEW response.
 func (s *KeyboardRepositorySuite) updatedItem() map[string]types.AttributeValue {
 	return map[string]types.AttributeValue{
 		"user_id": &types.AttributeValueMemberS{Value: "alice"},
@@ -439,8 +425,6 @@ func (s *KeyboardRepositorySuite) updatedItem() map[string]types.AttributeValue 
 }
 
 func (s *KeyboardRepositorySuite) TestAddImage_Succeeds_SetsMonotonicSeq() {
-	// One UpdateItem, no read. The entry's seq is a wall-clock nanosecond
-	// stamp taken just now.
 	before := time.Now().UnixNano()
 	var captured *dynamodb.UpdateItemInput
 	s.mockClient.EXPECT().
@@ -472,7 +456,6 @@ func (s *KeyboardRepositorySuite) TestAddImage_Succeeds_SetsMonotonicSeq() {
 }
 
 func (s *KeyboardRepositorySuite) TestAddImage_ParentKeyboardNotFound_ReturnsErrNotFound() {
-	// attribute_exists(id) fails; the returned item is empty.
 	s.mockClient.EXPECT().
 		UpdateItem(mock.Anything, mock.Anything).
 		Return(nil, &types.ConditionalCheckFailedException{})
@@ -484,8 +467,6 @@ func (s *KeyboardRepositorySuite) TestAddImage_ParentKeyboardNotFound_ReturnsErr
 }
 
 func (s *KeyboardRepositorySuite) TestAddImage_DuplicateImageID_ReturnsError() {
-	// attribute_not_exists(images.img1) fails; the returned item exists and
-	// is under the cap, so the id is a duplicate.
 	s.mockClient.EXPECT().
 		UpdateItem(mock.Anything, mock.Anything).
 		Return(nil, &types.ConditionalCheckFailedException{Item: s.storedKeyboard().Item})
@@ -497,7 +478,6 @@ func (s *KeyboardRepositorySuite) TestAddImage_DuplicateImageID_ReturnsError() {
 }
 
 func (s *KeyboardRepositorySuite) TestAddImage_AtImageLimit_ReturnsErrImageLimitReached() {
-	// size(images) < MaxImagesPerItem fails; the returned item is at the cap.
 	full := map[string]types.AttributeValue{}
 	for i := range repository.MaxImagesPerItem {
 		full[fmt.Sprintf("img%d", i)] = &types.AttributeValueMemberM{Value: map[string]types.AttributeValue{}}
@@ -526,22 +506,18 @@ func (s *KeyboardRepositorySuite) TestAddImage_UpdateItemError_Propagates() {
 }
 
 func (s *KeyboardRepositorySuite) TestAddImage_EmptyImageID_ReturnsError() {
-	// No EXPECT() - caught before any client call.
 	err := s.repo.AddImage(apictx.WithUserID(s.T().Context(), "alice"), "kb1", repository.KeyboardImage{Path: "p"})
 
 	s.Require().Error(err)
 }
 
 func (s *KeyboardRepositorySuite) TestAddImage_NoUserIDInContext_ReturnsError() {
-	// No EXPECT() - see repository.ErrNoUserID.
 	err := s.repo.AddImage(s.T().Context(), "kb1", repository.KeyboardImage{ImageID: "img1", Path: "p"})
 
 	s.Require().Error(err)
 }
 
 func (s *KeyboardRepositorySuite) TestDeleteImage_Succeeds() {
-	// REMOVE images.<id>, ALL_OLD returns the pre-image whose images.<id>.path
-	// is the removed key.
 	s.mockClient.EXPECT().
 		UpdateItem(mock.Anything, mock.MatchedBy(func(in *dynamodb.UpdateItemInput) bool {
 			return strings.Contains(*in.UpdateExpression, "REMOVE") &&
@@ -565,8 +541,6 @@ func (s *KeyboardRepositorySuite) TestDeleteImage_Succeeds() {
 }
 
 func (s *KeyboardRepositorySuite) TestDeleteImage_ImageAlreadyAbsent_ReturnsNilWithoutError() {
-	// Condition failed but the keyboard exists -> the image id simply wasn't
-	// there. Idempotent nil-nil.
 	s.mockClient.EXPECT().
 		UpdateItem(mock.Anything, mock.Anything).
 		Return(nil, &types.ConditionalCheckFailedException{})
@@ -597,14 +571,12 @@ func (s *KeyboardRepositorySuite) TestDeleteImage_ParentKeyboardNotFound_Returns
 }
 
 func (s *KeyboardRepositorySuite) TestDeleteImage_NoUserIDInContext_ReturnsError() {
-	// No EXPECT() - see repository.ErrNoUserID.
 	removed, err := s.repo.DeleteImage(s.T().Context(), "kb1", "img1")
 
 	s.Require().Error(err)
 	s.Nil(removed)
 }
 
-// storedKeyboard is a GetItemOutput for the classify path's existence check.
 func (s *KeyboardRepositorySuite) storedKeyboard() *dynamodb.GetItemOutput {
 	return &dynamodb.GetItemOutput{Item: map[string]types.AttributeValue{
 		"user_id": &types.AttributeValueMemberS{Value: "alice"},

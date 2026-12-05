@@ -1051,7 +1051,7 @@ func (s *ProfileRepositorySuite) TestListPublic_UsernamePrefix_Lowercased() {
 		Query(mock.Anything, mock.MatchedBy(func(in *dynamodb.QueryInput) bool {
 			return *in.IndexName == "DiscoverableUsernameIndex" &&
 				containsAttrName(in.ExpressionAttributeNames, "username") &&
-				exprValuesContainS(in.ExpressionAttributeValues, "al") // lowercased
+				exprValuesContainS(in.ExpressionAttributeValues, "al")
 		})).
 		Return(&dynamodb.QueryOutput{
 			Items: []map[string]types.AttributeValue{discoverableRow("user-alice", "alice")},
@@ -1071,7 +1071,7 @@ func (s *ProfileRepositorySuite) TestListPublic_DiscordPrefix_UsesDiscordIndex_L
 			return *in.IndexName == "DiscoverableDiscordIndex" &&
 				containsAttrName(in.ExpressionAttributeNames, "discord_pk") &&
 				containsAttrName(in.ExpressionAttributeNames, "discord_username") &&
-				exprValuesContainS(in.ExpressionAttributeValues, "cool") // lowercased
+				exprValuesContainS(in.ExpressionAttributeValues, "cool")
 		})).
 		Return(&dynamodb.QueryOutput{
 			Items: []map[string]types.AttributeValue{discoverableRow("user-alice", "alice")},

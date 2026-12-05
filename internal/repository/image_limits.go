@@ -12,6 +12,4 @@ const MaxImageSizeBytes = 1536 * 1024
 const MaxImageEdge = 2560
 
 // MaxImagesPerItem caps the images on a keyboard, build or deskmat.
-// Switches, keycap kits and profiles have a single image slot and aren't
-// affected.
 const MaxImagesPerItem = 10

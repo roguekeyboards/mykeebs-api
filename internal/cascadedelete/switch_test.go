@@ -145,7 +145,7 @@ func (s *DeleteSwitchSuite) TestCascade_ReferencingBuilds_DeletesEachBuildImages
 			{ImageID: "img1", Path: "builds/alice/build-1/images/img1"},
 		})}, nil)
 	s.mockBuildImages.EXPECT().
-		DeleteBuildImage(s.ctx, repository.BuildImageKey("builds/alice/build-1/images/img1")).
+		Delete(s.ctx, repository.BuildImageKey("builds/alice/build-1/images/img1")).
 		Return(nil)
 	s.mockBuilds.EXPECT().
 		Delete(s.ctx, "build-1").
@@ -182,7 +182,7 @@ func (s *DeleteSwitchSuite) TestCascade_BuildImageDeleteFails_ReturnsErrorWithou
 			{ImageID: "img1", Path: "builds/alice/build-1/images/img1"},
 		})}, nil)
 	s.mockBuildImages.EXPECT().
-		DeleteBuildImage(s.ctx, repository.BuildImageKey("builds/alice/build-1/images/img1")).
+		Delete(s.ctx, repository.BuildImageKey("builds/alice/build-1/images/img1")).
 		Return(errors.New("s3 unavailable"))
 
 	_, err := cascadedelete.DeleteSwitch(

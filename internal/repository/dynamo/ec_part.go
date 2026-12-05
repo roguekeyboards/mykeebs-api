@@ -37,9 +37,7 @@ func (r *ECPartRepository) List(
 	limit int,
 	cursor string,
 ) ([]repository.ECPart, string, error) {
-	// No visibility tier is readable, so nothing can match - short-circuit
-	// rather than build a Query with an empty IN(...) filter (which the
-	// expression builder below would panic constructing).
+	// The expression builder panics on an empty IN(...).
 	if len(visibilities) == 0 {
 		return []repository.ECPart{}, "", nil
 	}
@@ -149,13 +147,7 @@ func (r *ECPartRepository) Create(ctx context.Context, p repository.ECPart) (*re
 	return &p, nil
 }
 
-// Update rewrites the caller's EC part from the request body. image_path is
-// left unnamed so it carries forward - the body never sets it.
-//
-// The condition is attribute_exists(id) alone: a full-body write is
-// last-write-wins, but it must not resurrect a row a concurrent Delete just
-// removed. id is the sort key, so the condition can only fail when no item
-// exists at (user_id, id) - that's ErrNotFound.
+// Update implements repository.ECPartRepository.
 func (r *ECPartRepository) Update(ctx context.Context, p repository.ECPart) (*repository.ECPart, error) {
 	ownerID, ok := apictx.UserID(ctx)
 	if !ok {
@@ -207,8 +199,7 @@ func (r *ECPartRepository) Update(ctx context.Context, p repository.ECPart) (*re
 	return &updated, nil
 }
 
-// Delete implements repository.ECPartRepository. Idempotent: a nonexistent
-// id is not an error.
+// Delete implements repository.ECPartRepository.
 func (r *ECPartRepository) Delete(ctx context.Context, id string) error {
 	ownerID, ok := apictx.UserID(ctx)
 	if !ok {
@@ -274,8 +265,7 @@ func (r *ECPartRepository) SetImagePath(ctx context.Context, id string, key repo
 	return nil
 }
 
-// ClearImagePath implements repository.ECPartRepository. ALL_OLD reports the
-// key that was cleared, or nil when nothing was set.
+// ClearImagePath implements repository.ECPartRepository.
 func (r *ECPartRepository) ClearImagePath(ctx context.Context, id string) (*repository.ECPartImageKey, error) {
 	ownerID, ok := apictx.UserID(ctx)
 	if !ok {

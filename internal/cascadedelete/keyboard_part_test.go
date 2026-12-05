@@ -65,7 +65,7 @@ func (s *DeleteKeyboardPartSuite) TestPlate_Block_ListsOnlyBuildsUsingIt() {
 
 func (s *DeleteKeyboardPartSuite) TestPCB_Cascade_DeletesUsingBuildsWithImagesThenPCB() {
 	s.keyboardBuilds()
-	s.mockBuildImages.EXPECT().DeleteBuildImage(s.ctx, repository.BuildImageKey("builds/alice/b1/images/img1")).Return(nil)
+	s.mockBuildImages.EXPECT().Delete(s.ctx, repository.BuildImageKey("builds/alice/b1/images/img1")).Return(nil)
 	s.mockBuilds.EXPECT().Delete(s.ctx, "b1").Return(nil)
 	s.mockKeyboards.EXPECT().DeletePCB(s.ctx, "kb1", "pcb1").Return(nil)
 

@@ -345,7 +345,7 @@ func AddBuildImage(buildRepo repository.BuildRepository, images repository.Build
 			return
 		}
 
-		uploadURL, err := images.PresignPutBuildImage(r.Context(), key, in.ContentType, in.SizeBytes)
+		uploadURL, err := images.PresignPut(r.Context(), key, in.ContentType, in.SizeBytes)
 		if err != nil {
 			log.FromContext(r.Context()).Error("presigning build image upload", log.Error, err, log.BuildID, buildID)
 			problem.Internal(w, "failed to add build image")
@@ -387,7 +387,7 @@ func DeleteBuildImage(buildRepo repository.BuildRepository, images repository.Bu
 			return
 		}
 
-		if err := images.DeleteBuildImage(r.Context(), entry.Path); err != nil {
+		if err := images.Delete(r.Context(), entry.Path); err != nil {
 			log.FromContext(r.Context()).Error("deleting build image object", log.Error, err, log.BuildID, buildID)
 			problem.Internal(w, "failed to delete build image")
 			return

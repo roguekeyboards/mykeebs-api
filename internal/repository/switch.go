@@ -100,10 +100,8 @@ type Switch struct {
 	ImageRejectionReason *string     `dynamodbav:"image_rejection_reason,omitempty" json:"-"`
 }
 
-// SwitchRepository provides access to switches. List/Get take an explicit
-// ownerID since reads can target another user's shared items;
-// Create/Update/Delete read the caller from ctx (internal/ctx.UserID)
-// instead, since writes are always self-scoped.
+// SwitchRepository provides access to switches. List and Get take the
+// owner explicitly; the writes act on the caller from ctx.
 type SwitchRepository interface {
 	// List returns up to limit switches owned by ownerID whose Visibility is
 	// in visibilities, ordered by ID. cursor, if non-empty, resumes from a
@@ -113,11 +111,7 @@ type SwitchRepository interface {
 	List(ctx context.Context, ownerID string, visibilities []Visibility, limit int, cursor string) (switches []Switch, nextCursor string, err error)
 
 	// Get returns the switch owned by ownerID with the given id, or
-	// ErrNotFound if it doesn't exist. Get doesn't take a visibility
-	// argument: unlike List, it fetches by exact key regardless of
-	// visibility - the caller (a handler) checks the returned item's
-	// Visibility via
-	// [github.com/roguekeyboards/mykeebs-api/internal/authz.CanReadVisibility].
+	// ErrNotFound if it doesn't exist, whatever its visibility.
 	Get(ctx context.Context, ownerID, id string) (*Switch, error)
 
 	// Create stores sw (UserID is set from ctx, sw.ID must already be set).
@@ -129,9 +123,8 @@ type SwitchRepository interface {
 	// if no switch with that id exists for the caller.
 	Update(ctx context.Context, sw Switch) (*Switch, error)
 
-	// Delete removes the caller's switch with the given id. Callers clean
-	// up any image it had in a SwitchImageStore themselves, before calling
-	// Delete. Idempotent: a nonexistent id is not an error.
+	// Delete removes the caller's switch with the given id. Delete its image
+	// object first: its key is on the item. Idempotent.
 	Delete(ctx context.Context, id string) error
 
 	// Split writes copied, a new switch, and changes to the caller's
@@ -142,8 +135,8 @@ type SwitchRepository interface {
 	// switch is gone, and ErrAlreadyExists on a copy ID collision.
 	Split(ctx context.Context, id string, copied Switch, changes SplitChanges) error
 
-	// DeleteAll removes every switch the caller owns. Callers clean
-	// up images themselves, before calling DeleteAll. Idempotent.
+	// DeleteAll removes every switch the caller owns. Delete their image
+	// objects first. Idempotent.
 	DeleteAll(ctx context.Context) error
 
 	// SetImagePath sets the caller's switch's ImagePath, with ImageStatus
@@ -198,22 +191,16 @@ func NewSwitchImageKey(ctx context.Context, switchID, uploadID string) (SwitchIm
 	return SwitchImageKey(fmt.Sprintf("switches/%s/%s/image/%s", ownerID, switchID, uploadID)), nil
 }
 
-// SwitchImageStore stores a switch's image object in a private object store,
-// addressed by SwitchImageKey.
+// SwitchImageStore holds switch image objects.
 type SwitchImageStore interface {
-	// SignGet returns a signed GET URL for key on the images
-	// distribution, and when it stops working.
+	// SignGet returns a signed GET URL for key on the images distribution.
 	SignGet(ctx context.Context, key SwitchImageKey) (url string, err error)
 
-	// PresignPut returns a short-lived presigned PUT URL for key, locked to
-	// contentType and size via the Content-Type and Content-Length the upload
-	// must match.
-	// Single-use: the upload must also send If-None-Match: *, so once an
-	// object exists at key the URL can't write it again.
+	// PresignPut returns a short-lived, single-use presigned PUT URL for
+	// key, locked to contentType and size.
 	PresignPut(ctx context.Context, key SwitchImageKey, contentType string, size int64) (url string, err error)
 
-	// Delete removes the object at key. Idempotent: a nonexistent key is
-	// not an error, matching S3's own DeleteObject semantics.
+	// Delete removes the object at key. Idempotent.
 	Delete(ctx context.Context, key SwitchImageKey) error
 
 	// Copy copies the object at from to to.

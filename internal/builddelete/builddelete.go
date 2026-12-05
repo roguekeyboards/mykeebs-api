@@ -41,7 +41,7 @@ func DeleteImages(ctx context.Context, images repository.BuildImageStore, b *rep
 	var wg sync.WaitGroup
 	for _, entry := range b.Images {
 		wg.Go(func() {
-			if err := images.DeleteBuildImage(ctx, entry.Path); err != nil {
+			if err := images.Delete(ctx, entry.Path); err != nil {
 				mu.Lock()
 				errs = append(errs, err)
 				mu.Unlock()

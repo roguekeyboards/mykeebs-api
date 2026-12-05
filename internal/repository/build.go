@@ -27,7 +27,7 @@ const (
 	BuildTypeEC = "EC"
 )
 
-// BuildKeycapKitEntry references one kit by KeycapKit.KitID.
+// BuildKeycapKitEntry references one kit by [KeycapKit.KitID].
 type BuildKeycapKitEntry struct {
 	KeycapSet string `dynamodbav:"keycap_set" json:"keycap_set"`
 	Kit       string `dynamodbav:"kit" json:"kit"`
@@ -50,26 +50,19 @@ type BuildCaseMountType struct {
 	Durometer *string `dynamodbav:"durometer,omitempty" json:"durometer,omitempty"`
 }
 
-// BuildImageEntry is one value in the Build.Images map (keyed by image id).
-// Seq is a repository-internal ordering key: on add it's set to
-// time.Now().UnixNano(), so a new image sorts after existing ones without
-// reading the current max. Wall-clock, not a monotonic source - a backward
-// clock step between two adds could misorder one image (cosmetic on a
-// single-user list, self-heals on any reorder). The API/MCP layers sort on
-// Seq to present images in add order; it's not in JSON.
+// BuildImageEntry is one value in [Build.Images]. Seq orders images by
+// when they were added.
 type BuildImageEntry struct {
 	Path BuildImageKey `dynamodbav:"path" json:"-"`
 	Seq  int           `dynamodbav:"seq" json:"-"`
 
 	// Status is empty on images stored before moderation; read it through
-	// ImageStatus.Effective. RejectionReason is set only when rejected.
+	// [ImageStatus.Effective]. RejectionReason is set only when rejected.
 	Status          ImageStatus `dynamodbav:"status,omitempty" json:"-"`
 	RejectionReason *string     `dynamodbav:"rejection_reason,omitempty" json:"-"`
 }
 
-// BuildImage is an image id paired with its stored entry, the ordered
-// element type the API/MCP layers work with. SortedBuildImages builds a
-// []BuildImage from a Build.Images map.
+// BuildImage is an image id paired with its stored entry.
 type BuildImage struct {
 	ImageID string
 	Path    BuildImageKey
@@ -80,8 +73,7 @@ type BuildImage struct {
 	RejectionReason *string
 }
 
-// SortedBuildImages flattens an Images map into a slice ordered by Seq
-// (ascending), the order images were added in.
+// SortedBuildImages flattens an Images map into a slice ordered by Seq.
 func SortedBuildImages(images map[string]BuildImageEntry) []BuildImage {
 	out := make([]BuildImage, 0, len(images))
 	for id, entry := range images {
@@ -98,8 +90,7 @@ func SortedBuildImages(images map[string]BuildImageEntry) []BuildImage {
 }
 
 // BuildImagesMap builds an Images map from an ordered slice, assigning Seq
-// by position. The inverse of SortedBuildImages, for callers holding images
-// as a list (reload tooling, tests).
+// by position: the inverse of [SortedBuildImages].
 func BuildImagesMap(images []BuildImage) map[string]BuildImageEntry {
 	if len(images) == 0 {
 		return nil
@@ -118,8 +109,8 @@ type Build struct {
 	UserID   string `dynamodbav:"user_id" json:"-"`
 	ID       string `dynamodbav:"id" json:"id"`
 	Keyboard string `dynamodbav:"keyboard" json:"keyboard"`
-	// BuildType is empty on builds stored before it existed; see
-	// EffectiveBuildType.
+	// BuildType is empty on builds stored before it existed; read it
+	// through [Build.EffectiveBuildType].
 	BuildType     string                `dynamodbav:"build_type,omitempty" json:"build_type,omitempty"`
 	Plate         *string               `dynamodbav:"plate,omitempty" json:"plate,omitempty"`
 	PCB           *string               `dynamodbav:"pcb,omitempty" json:"pcb,omitempty"`
@@ -133,9 +124,7 @@ type Build struct {
 	BuildDate     *string               `dynamodbav:"build_date,omitempty" json:"build_date,omitempty"`
 	Notes         *string               `dynamodbav:"notes,omitempty" json:"notes,omitempty"`
 	Visibility    Visibility            `dynamodbav:"visibility" json:"visibility"`
-	// Images is keyed by image id. AddImage/DeleteImage address a single
-	// entry in place (images.<id>); the API/MCP layers project it to an
-	// ordered list via SortedBuildImages, sorting on each entry's Seq.
+	// Images is keyed by image id; [SortedBuildImages] orders it.
 	Images map[string]BuildImageEntry `dynamodbav:"images,omitempty" json:"-"`
 }
 
@@ -156,9 +145,8 @@ type BuildRepository interface {
 	// under a different keyboardID is ErrInvalidCursor.
 	List(ctx context.Context, ownerID string, visibilities []Visibility, keyboardID string, limit int, cursor string) (builds []Build, nextCursor string, err error)
 
-	// Get fetches by exact key regardless of visibility; the caller checks
-	// the result via
-	// [github.com/roguekeyboards/mykeebs-api/internal/authz.CanReadVisibility].
+	// Get returns the build owned by ownerID with the given id, or
+	// ErrNotFound if it doesn't exist, whatever its visibility.
 	Get(ctx context.Context, ownerID, id string) (*Build, error)
 
 	// Create returns ErrAlreadyExists on an ID collision.
@@ -171,13 +159,11 @@ type BuildRepository interface {
 	Update(ctx context.Context, b Build) (*Build, error)
 
 	// Delete removes the caller's build and its ref-markers, atomically.
-	// Callers clean up any images it had in a BuildImageStore themselves,
-	// before calling Delete. Idempotent: a nonexistent id is not an error.
+	// Delete its image objects first: their keys are on the item. Idempotent.
 	Delete(ctx context.Context, id string) error
 
 	// DeleteAll removes every build the caller owns, ref-markers included.
-	// Callers clean up images themselves, before calling DeleteAll.
-	// Idempotent.
+	// Delete their image objects first. Idempotent.
 	DeleteAll(ctx context.Context) error
 
 	// AddImage adds image (image.ImageID must be set) to the build's Images
@@ -243,21 +229,15 @@ func NewBuildImageKey(ctx context.Context, buildID, imageID string) (BuildImageK
 	return BuildImageKey(fmt.Sprintf("builds/%s/%s/images/%s", ownerID, buildID, imageID)), nil
 }
 
-// BuildImageStore is a parallel interface to [KeycapKitImageStore], not
-// shared, since a build's images are a growable array of server-generated
-// ids rather than a single optional slot.
+// BuildImageStore holds build image objects.
 type BuildImageStore interface {
-	// SignGetBuildImage returns a signed GET URL for key on the images
-	// distribution, and when it stops working.
-	SignGetBuildImage(ctx context.Context, key BuildImageKey) (url string, err error)
+	// SignGet returns a signed GET URL for key on the images distribution.
+	SignGet(ctx context.Context, key BuildImageKey) (url string, err error)
 
-	// PresignPutBuildImage returns a short-lived presigned PUT URL for key,
-	// locked to contentType and size via the Content-Type and Content-Length
-	// the upload must match.
-	// Single-use: the upload must also send If-None-Match: *, so once an
-	// object exists at key the URL can't write it again.
-	PresignPutBuildImage(ctx context.Context, key BuildImageKey, contentType string, size int64) (url string, err error)
+	// PresignPut returns a short-lived, single-use presigned PUT URL for
+	// key, locked to contentType and size.
+	PresignPut(ctx context.Context, key BuildImageKey, contentType string, size int64) (url string, err error)
 
-	// DeleteBuildImage is idempotent, matching S3's own DeleteObject.
-	DeleteBuildImage(ctx context.Context, key BuildImageKey) error
+	// Delete removes the object at key. Idempotent.
+	Delete(ctx context.Context, key BuildImageKey) error
 }

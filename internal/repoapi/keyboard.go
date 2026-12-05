@@ -67,7 +67,7 @@ func (k Keyboard) galleryImage(img repository.KeyboardImage) galleryImage {
 		status: img.Status,
 		reason: img.RejectionReason,
 		signGet: func(ctx context.Context) (string, error) {
-			return k.Images.SignGetKeyboardImage(ctx, img.Path)
+			return k.Images.SignGet(ctx, img.Path)
 		},
 	}
 }

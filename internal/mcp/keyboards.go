@@ -266,7 +266,7 @@ func handleAddKeyboardImage(
 			return nil, schema.AddKeyboardImageOutput{}, errors.New("failed to add keyboard image")
 		}
 
-		uploadURL, err := images.PresignPutKeyboardImage(ctx, key, in.ContentType, in.SizeBytes)
+		uploadURL, err := images.PresignPut(ctx, key, in.ContentType, in.SizeBytes)
 		if err != nil {
 			log.FromContext(ctx).Error("presigning keyboard image upload", log.KeyboardID, in.KeyboardID, log.Error, err)
 			return nil, schema.AddKeyboardImageOutput{}, errors.New("failed to add keyboard image")
@@ -301,7 +301,7 @@ func handleDeleteKeyboardImage(
 			return nil, schema.DeleteKeyboardImageOutput{}, nil
 		}
 
-		if err := images.DeleteKeyboardImage(ctx, entry.Path); err != nil {
+		if err := images.Delete(ctx, entry.Path); err != nil {
 			log.FromContext(ctx).Error("deleting keyboard image object", log.KeyboardID, in.KeyboardID, log.Error, err)
 			return nil, schema.DeleteKeyboardImageOutput{}, errors.New("failed to delete keyboard image")
 		}

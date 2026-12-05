@@ -339,7 +339,7 @@ func AddKeyboardImage(keyboardRepo repository.KeyboardRepository, images reposit
 			return
 		}
 
-		uploadURL, err := images.PresignPutKeyboardImage(r.Context(), key, in.ContentType, in.SizeBytes)
+		uploadURL, err := images.PresignPut(r.Context(), key, in.ContentType, in.SizeBytes)
 		if err != nil {
 			log.FromContext(r.Context()).Error("presigning keyboard image upload", log.Error, err, log.KeyboardID, keyboardID)
 			problem.Internal(w, "failed to add keyboard image")
@@ -381,7 +381,7 @@ func DeleteKeyboardImage(keyboardRepo repository.KeyboardRepository, images repo
 			return
 		}
 
-		if err := images.DeleteKeyboardImage(r.Context(), entry.Path); err != nil {
+		if err := images.Delete(r.Context(), entry.Path); err != nil {
 			log.FromContext(r.Context()).Error("deleting keyboard image object", log.Error, err, log.KeyboardID, keyboardID)
 			problem.Internal(w, "failed to delete keyboard image")
 			return

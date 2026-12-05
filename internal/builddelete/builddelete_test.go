@@ -43,8 +43,8 @@ func (s *DeleteSuite) withImages() {
 
 func (s *DeleteSuite) TestDeletesImagesThenBuild() {
 	s.withImages()
-	front := s.images.EXPECT().DeleteBuildImage(mock.Anything, repository.BuildImageKey("builds/alice/b1/images/front")).Return(nil).Call
-	back := s.images.EXPECT().DeleteBuildImage(mock.Anything, repository.BuildImageKey("builds/alice/b1/images/back")).Return(nil).Call
+	front := s.images.EXPECT().Delete(mock.Anything, repository.BuildImageKey("builds/alice/b1/images/front")).Return(nil).Call
+	back := s.images.EXPECT().Delete(mock.Anything, repository.BuildImageKey("builds/alice/b1/images/back")).Return(nil).Call
 	s.repo.EXPECT().Delete(mock.Anything, "b1").Return(nil).NotBefore(front, back)
 
 	s.Require().NoError(s.delete())
@@ -52,7 +52,7 @@ func (s *DeleteSuite) TestDeletesImagesThenBuild() {
 
 func (s *DeleteSuite) TestImageDeleteFails_KeepsBuild() {
 	s.withImages()
-	s.images.EXPECT().DeleteBuildImage(mock.Anything, mock.Anything).Return(errors.New("s3 unavailable"))
+	s.images.EXPECT().Delete(mock.Anything, mock.Anything).Return(errors.New("s3 unavailable"))
 
 	s.Require().Error(s.delete())
 }

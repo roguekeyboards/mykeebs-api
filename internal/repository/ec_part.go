@@ -123,10 +123,8 @@ type ECPart struct {
 	ImageRejectionReason *string     `dynamodbav:"image_rejection_reason,omitempty" json:"-"`
 }
 
-// ECPartRepository provides access to EC parts. List/Get take an explicit
-// ownerID since reads can target another user's shared items;
-// Create/Update/Delete read the caller from ctx (internal/ctx.UserID),
-// since writes are always self-scoped.
+// ECPartRepository provides access to EC parts. List and Get take the
+// owner explicitly; the writes act on the caller from ctx.
 type ECPartRepository interface {
 	// List returns up to limit EC parts owned by ownerID whose Visibility
 	// is in visibilities, ordered by ID. A non-empty partType returns only
@@ -136,8 +134,7 @@ type ECPartRepository interface {
 	// empty.
 	List(ctx context.Context, ownerID string, visibilities []Visibility, partType ECPartType, limit int, cursor string) (parts []ECPart, nextCursor string, err error)
 	// Get returns the EC part owned by ownerID with the given id, or
-	// ErrNotFound, regardless of visibility; the caller checks it via
-	// [github.com/roguekeyboards/mykeebs-api/internal/authz.CanReadVisibility].
+	// ErrNotFound if it doesn't exist, whatever its visibility.
 	Get(ctx context.Context, ownerID, id string) (*ECPart, error)
 	// Create stores p (UserID is set from ctx, p.ID must already be set).
 	// Returns ErrAlreadyExists on an ID collision.
@@ -146,11 +143,11 @@ type ECPartRepository interface {
 	// image. Returns ErrNotFound if no part with p.ID exists for the
 	// caller.
 	Update(ctx context.Context, p ECPart) (*ECPart, error)
-	// Delete removes the caller's EC part with the given id. Callers clean
-	// up its image first. Idempotent.
+	// Delete removes the caller's EC part with the given id. Delete its image
+	// object first: its key is on the item. Idempotent.
 	Delete(ctx context.Context, id string) error
-	// DeleteAll removes every EC part the caller owns. Callers clean up
-	// images themselves. Idempotent.
+	// DeleteAll removes every EC part the caller owns. Delete their image
+	// objects first. Idempotent.
 	DeleteAll(ctx context.Context) error
 	// SetImagePath sets the caller's EC part's ImagePath, with ImageStatus
 	// pending. Returns ErrNotFound if id doesn't exist.
@@ -182,8 +179,7 @@ func NewECPartImageKey(ctx context.Context, partID, uploadID string) (ECPartImag
 	return ECPartImageKey(fmt.Sprintf("ec-parts/%s/%s/image/%s", ownerID, partID, uploadID)), nil
 }
 
-// ECPartImageStore stores an EC part's image object in a private object
-// store, addressed by ECPartImageKey.
+// ECPartImageStore holds EC part image objects.
 type ECPartImageStore interface {
 	// SignGet returns a signed GET URL for key on the images distribution.
 	SignGet(ctx context.Context, key ECPartImageKey) (url string, err error)

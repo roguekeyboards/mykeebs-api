@@ -223,7 +223,7 @@ func (s *ListKeyboardsSuite) TestListKeyboards_ReturnsEveryImage() {
 			{ImageID: "img1", Path: "keyboards/alice/kb1/images/img1"},
 			{ImageID: "img2", Path: "keyboards/alice/kb1/images/img2"},
 		})}}, "", nil)
-	s.mockImages.EXPECT().SignGetKeyboardImage(mock.Anything, mock.Anything).
+	s.mockImages.EXPECT().SignGet(mock.Anything, mock.Anything).
 		RunAndReturn(func(_ context.Context, key repository.KeyboardImageKey) (string, error) {
 			return "https://example.com/" + string(key), nil
 		})
@@ -1186,7 +1186,7 @@ func (s *DeleteKeyboardSuite) TestDeleteKeyboard_ImageDeleteFails_Returns500_Doe
 			{ImageID: "img1", Path: "keyboards/alice/kb1/images/img1"},
 		})}, nil)
 	s.mockKeyboardImages.EXPECT().
-		DeleteKeyboardImage(mock.Anything, repository.KeyboardImageKey("keyboards/alice/kb1/images/img1")).
+		Delete(mock.Anything, repository.KeyboardImageKey("keyboards/alice/kb1/images/img1")).
 		Return(errors.New("s3 unavailable"))
 
 	rec := httptest.NewRecorder()
@@ -1241,7 +1241,7 @@ func (s *AddKeyboardImageSuite) TestAddKeyboardImage_Succeeds() {
 		})).
 		Return(nil)
 	s.mockImages.EXPECT().
-		PresignPutKeyboardImage(mock.Anything, mock.Anything, "image/webp", int64(524288)).
+		PresignPut(mock.Anything, mock.Anything, "image/webp", int64(524288)).
 		Return("https://example.com/presigned-put", nil).
 		NotBefore(reserved)
 
@@ -1330,7 +1330,7 @@ func (s *AddKeyboardImageSuite) TestAddKeyboardImage_ImageLimitReached_Returns40
 	s.expectKeyboard(0)
 	expectUploadReserved(s.mockUploads)
 	s.mockImages.EXPECT().
-		PresignPutKeyboardImage(mock.Anything, mock.Anything, "image/webp", int64(524288)).
+		PresignPut(mock.Anything, mock.Anything, "image/webp", int64(524288)).
 		Return("https://example.com/presigned-put", nil)
 	s.mockKeyboardRepo.EXPECT().
 		AddImage(mock.Anything, "kb1", mock.Anything).
@@ -1348,7 +1348,7 @@ func (s *AddKeyboardImageSuite) TestAddKeyboardImage_PresignError_Returns500() {
 	s.expectKeyboard(0)
 	expectUploadReserved(s.mockUploads)
 	s.mockImages.EXPECT().
-		PresignPutKeyboardImage(mock.Anything, mock.Anything, "image/webp", int64(524288)).
+		PresignPut(mock.Anything, mock.Anything, "image/webp", int64(524288)).
 		Return("", errors.New("s3: access denied"))
 
 	req := s.newRequest(s.ownerCtx(), `{"content_type":"image/webp","size_bytes":524288}`)
@@ -1363,7 +1363,7 @@ func (s *AddKeyboardImageSuite) TestAddKeyboardImage_RepositoryError_Returns500(
 	s.expectKeyboard(0)
 	expectUploadReserved(s.mockUploads)
 	s.mockImages.EXPECT().
-		PresignPutKeyboardImage(mock.Anything, mock.Anything, "image/webp", int64(524288)).
+		PresignPut(mock.Anything, mock.Anything, "image/webp", int64(524288)).
 		Return("https://example.com/presigned-put", nil)
 	s.mockKeyboardRepo.EXPECT().
 		AddImage(mock.Anything, "kb1", mock.Anything).
@@ -1409,14 +1409,14 @@ func (s *DeleteKeyboardImageSuite) ownerCtx() context.Context {
 
 var deleteKeyboardImageTestKey = repository.KeyboardImageKey("keyboards/alice/kb1/images/img1")
 
-func (s *DeleteKeyboardImageSuite) TestDeleteKeyboardImage_Succeeds() {
+func (s *DeleteKeyboardImageSuite) TestDelete_Succeeds() {
 	s.mockKeyboardRepo.EXPECT().
 		Get(mock.Anything, "alice", "kb1").
 		Return(&repository.Keyboard{ID: "kb1", Images: repository.KeyboardImagesMap([]repository.KeyboardImage{
 			{ImageID: "img1", Path: deleteKeyboardImageTestKey},
 		})}, nil)
 	s.mockImages.EXPECT().
-		DeleteKeyboardImage(mock.Anything, deleteKeyboardImageTestKey).
+		Delete(mock.Anything, deleteKeyboardImageTestKey).
 		Return(nil)
 	s.mockKeyboardRepo.EXPECT().
 		DeleteImage(mock.Anything, "kb1", "img1").
@@ -1428,14 +1428,14 @@ func (s *DeleteKeyboardImageSuite) TestDeleteKeyboardImage_Succeeds() {
 	s.Equal(http.StatusNoContent, rec.Code)
 }
 
-func (s *DeleteKeyboardImageSuite) TestDeleteKeyboardImage_DeleteImageNotFound_Returns204() {
+func (s *DeleteKeyboardImageSuite) TestDelete_DeleteImageNotFound_Returns204() {
 	s.mockKeyboardRepo.EXPECT().
 		Get(mock.Anything, "alice", "kb1").
 		Return(&repository.Keyboard{ID: "kb1", Images: repository.KeyboardImagesMap([]repository.KeyboardImage{
 			{ImageID: "img1", Path: deleteKeyboardImageTestKey},
 		})}, nil)
 	s.mockImages.EXPECT().
-		DeleteKeyboardImage(mock.Anything, deleteKeyboardImageTestKey).
+		Delete(mock.Anything, deleteKeyboardImageTestKey).
 		Return(nil)
 	s.mockKeyboardRepo.EXPECT().
 		DeleteImage(mock.Anything, "kb1", "img1").
@@ -1447,7 +1447,7 @@ func (s *DeleteKeyboardImageSuite) TestDeleteKeyboardImage_DeleteImageNotFound_R
 	s.Equal(http.StatusNoContent, rec.Code)
 }
 
-func (s *DeleteKeyboardImageSuite) TestDeleteKeyboardImage_AlreadyAbsent_SucceedsWithoutS3Call() {
+func (s *DeleteKeyboardImageSuite) TestDelete_AlreadyAbsent_SucceedsWithoutS3Call() {
 	s.mockKeyboardRepo.EXPECT().
 		Get(mock.Anything, "alice", "kb1").
 		Return(&repository.Keyboard{ID: "kb1"}, nil)
@@ -1458,7 +1458,7 @@ func (s *DeleteKeyboardImageSuite) TestDeleteKeyboardImage_AlreadyAbsent_Succeed
 	s.Equal(http.StatusNoContent, rec.Code)
 }
 
-func (s *DeleteKeyboardImageSuite) TestDeleteKeyboardImage_NotOwner_Returns404() {
+func (s *DeleteKeyboardImageSuite) TestDelete_NotOwner_Returns404() {
 	ctx := apictx.WithUserID(s.T().Context(), "bob")
 
 	rec := httptest.NewRecorder()
@@ -1468,7 +1468,7 @@ func (s *DeleteKeyboardImageSuite) TestDeleteKeyboardImage_NotOwner_Returns404()
 	s.Equal("application/problem+json", rec.Header().Get("Content-Type"))
 }
 
-func (s *DeleteKeyboardImageSuite) TestDeleteKeyboardImage_Anonymous_Returns404() {
+func (s *DeleteKeyboardImageSuite) TestDelete_Anonymous_Returns404() {
 	rec := httptest.NewRecorder()
 	s.handler(rec, s.newRequest(s.T().Context()))
 
@@ -1476,7 +1476,7 @@ func (s *DeleteKeyboardImageSuite) TestDeleteKeyboardImage_Anonymous_Returns404(
 	s.Equal("application/problem+json", rec.Header().Get("Content-Type"))
 }
 
-func (s *DeleteKeyboardImageSuite) TestDeleteKeyboardImage_NotFound_Returns404() {
+func (s *DeleteKeyboardImageSuite) TestDelete_NotFound_Returns404() {
 	s.mockKeyboardRepo.EXPECT().
 		Get(mock.Anything, "alice", "kb1").
 		Return(nil, repository.ErrNotFound)
@@ -1488,7 +1488,7 @@ func (s *DeleteKeyboardImageSuite) TestDeleteKeyboardImage_NotFound_Returns404()
 	s.Equal("application/problem+json", rec.Header().Get("Content-Type"))
 }
 
-func (s *DeleteKeyboardImageSuite) TestDeleteKeyboardImage_RepositoryError_Returns500() {
+func (s *DeleteKeyboardImageSuite) TestDelete_RepositoryError_Returns500() {
 	s.mockKeyboardRepo.EXPECT().
 		Get(mock.Anything, "alice", "kb1").
 		Return(nil, errors.New("get item failed"))
@@ -1500,14 +1500,14 @@ func (s *DeleteKeyboardImageSuite) TestDeleteKeyboardImage_RepositoryError_Retur
 	s.Equal("application/problem+json", rec.Header().Get("Content-Type"))
 }
 
-func (s *DeleteKeyboardImageSuite) TestDeleteKeyboardImage_S3DeleteError_Returns500_DoesNotDeleteDBRecord() {
+func (s *DeleteKeyboardImageSuite) TestDelete_S3DeleteError_Returns500_DoesNotDeleteDBRecord() {
 	s.mockKeyboardRepo.EXPECT().
 		Get(mock.Anything, "alice", "kb1").
 		Return(&repository.Keyboard{ID: "kb1", Images: repository.KeyboardImagesMap([]repository.KeyboardImage{
 			{ImageID: "img1", Path: deleteKeyboardImageTestKey},
 		})}, nil)
 	s.mockImages.EXPECT().
-		DeleteKeyboardImage(mock.Anything, deleteKeyboardImageTestKey).
+		Delete(mock.Anything, deleteKeyboardImageTestKey).
 		Return(errors.New("s3: access denied"))
 
 	rec := httptest.NewRecorder()

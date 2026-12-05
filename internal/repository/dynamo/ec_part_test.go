@@ -241,7 +241,6 @@ func (s *ECPartRepositorySuite) TestCreate_NoUserIDInContext_ReturnsError() {
 	s.Nil(p)
 }
 
-// updatedItem is a stand-in for an UpdateItem ALL_NEW response.
 func (s *ECPartRepositorySuite) updatedItem() map[string]types.AttributeValue {
 	return map[string]types.AttributeValue{
 		"user_id": &types.AttributeValueMemberS{Value: "alice"},

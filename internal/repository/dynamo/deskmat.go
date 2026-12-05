@@ -16,11 +16,10 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// errEmptyDeskmatImageID rejects an image with no ImageID.
-var errEmptyDeskmatImageID = errors.New("image id must not be empty")
-
-// errDuplicateDeskmatImageID rejects an ImageID already on the deskmat.
-var errDuplicateDeskmatImageID = errors.New("image id already exists for this deskmat")
+var (
+	errEmptyDeskmatImageID     = errors.New("image id must not be empty")
+	errDuplicateDeskmatImageID = errors.New("image id already exists for this deskmat")
+)
 
 // DeskmatRepository is the DynamoDB-backed repository.DeskmatRepository.
 type DeskmatRepository struct {
@@ -43,9 +42,7 @@ func (r *DeskmatRepository) List(
 	limit int,
 	cursor string,
 ) ([]repository.Deskmat, string, error) {
-	// No visibility tier is readable, so nothing can match - short-circuit
-	// rather than build a Query with an empty IN(...) filter (which the
-	// expression builder below would panic constructing).
+	// The expression builder panics on an empty IN(...).
 	if len(visibilities) == 0 {
 		return []repository.Deskmat{}, "", nil
 	}
@@ -131,8 +128,7 @@ func (r *DeskmatRepository) Create(ctx context.Context, dm repository.Deskmat) (
 	if err != nil {
 		return nil, fmt.Errorf("marshalling deskmat %q for owner %q: %w", dm.ID, dm.UserID, err)
 	}
-	// AddImage addresses images.<id> in place - DynamoDB won't auto-vivify
-	// the parent Map, so seed an empty one.
+	// DynamoDB can't set images.<id> unless the map exists.
 	if _, ok := item["images"]; !ok {
 		item["images"] = &types.AttributeValueMemberM{Value: map[string]types.AttributeValue{}}
 	}
@@ -152,7 +148,6 @@ func (r *DeskmatRepository) Create(ctx context.Context, dm repository.Deskmat) (
 	return &dm, nil
 }
 
-// deskmatKey builds the base-table primary key for a deskmat.
 func deskmatKey(ownerID, deskmatID string) map[string]types.AttributeValue {
 	return map[string]types.AttributeValue{
 		"user_id": &types.AttributeValueMemberS{Value: ownerID},
@@ -160,10 +155,7 @@ func deskmatKey(ownerID, deskmatID string) map[string]types.AttributeValue {
 	}
 }
 
-// Update rewrites the caller's deskmat from the request body with a single
-// UpdateItem. images isn't named, so it carries forward.
-// id is the sort key, so a failed attribute_exists(id) can only mean the
-// deskmat is gone -> ErrNotFound.
+// Update implements repository.DeskmatRepository.
 func (r *DeskmatRepository) Update(ctx context.Context, dm repository.Deskmat) (*repository.Deskmat, error) {
 	ownerID, ok := apictx.UserID(ctx)
 	if !ok {
@@ -215,8 +207,7 @@ func (r *DeskmatRepository) Update(ctx context.Context, dm repository.Deskmat) (
 	return &updated, nil
 }
 
-// Delete implements repository.DeskmatRepository. Idempotent: a
-// nonexistent id is not an error.
+// Delete implements repository.DeskmatRepository.
 func (r *DeskmatRepository) Delete(ctx context.Context, id string) error {
 	ownerID, ok := apictx.UserID(ctx)
 	if !ok {
@@ -239,13 +230,7 @@ func (r *DeskmatRepository) DeleteAll(ctx context.Context) error {
 	return deleteOwnerItems(ctx, r.client, r.tableName)
 }
 
-// AddImage implements repository.DeskmatRepository. One UpdateItem sets
-// images.<id> = {path, seq, status: pending}. Seq is time.Now().UnixNano(),
-// so a new image sorts after every existing one without reading the current
-// max (see [repository.KeyboardImageEntry] for the wall-clock caveat). The condition
-// rejects a missing deskmat, a deskmat already at MaxImagesPerItem, or a
-// duplicate id server-side, so concurrent adds can't overshoot the cap; on
-// failure the returned item tells the three apart.
+// AddImage implements repository.DeskmatRepository.
 func (r *DeskmatRepository) AddImage(ctx context.Context, deskmatID string, image repository.DeskmatImage) error {
 	if image.ImageID == "" {
 		return fmt.Errorf("adding image to deskmat %q: %w", deskmatID, errEmptyDeskmatImageID)
@@ -298,8 +283,6 @@ func (r *DeskmatRepository) AddImage(ctx context.Context, deskmatID string, imag
 	return nil
 }
 
-// deskmatExists is a strongly consistent existence check for classifying a
-// compound-condition failure.
 func (r *DeskmatRepository) deskmatExists(ctx context.Context, ownerID, id string) (bool, error) {
 	out, err := r.client.GetItem(ctx, &dynamodb.GetItemInput{
 		TableName:      &r.tableName,
@@ -312,10 +295,7 @@ func (r *DeskmatRepository) deskmatExists(ctx context.Context, ownerID, id strin
 	return len(out.Item) > 0, nil
 }
 
-// DeleteImage implements repository.DeskmatRepository. REMOVE images.<id>
-// under attribute_exists(images.<id>), with ALL_OLD so the removed entry's
-// path is the returned key. A missing id (condition fails but the deskmat
-// exists) is a nil-nil success.
+// DeleteImage implements repository.DeskmatRepository.
 func (r *DeskmatRepository) DeleteImage(ctx context.Context, deskmatID, imageID string) (*repository.DeskmatImageKey, error) {
 	ownerID, ok := apictx.UserID(ctx)
 	if !ok {
@@ -364,8 +344,6 @@ func (r *DeskmatRepository) DeleteImage(ctx context.Context, deskmatID, imageID 
 	return &entry.Path, nil
 }
 
-// classifyDeleteImageConflict: deskmat gone -> ErrNotFound; deskmat
-// present means the image id simply wasn't there -> nil-nil (idempotent).
 func (r *DeskmatRepository) classifyDeleteImageConflict(ctx context.Context, ownerID, deskmatID string) (*repository.DeskmatImageKey, error) {
 	exists, err := r.deskmatExists(ctx, ownerID, deskmatID)
 	if err != nil {
