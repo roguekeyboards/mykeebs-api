@@ -98,7 +98,7 @@ func registerTools(
 	addTool(s, setKeycapKitImageTool, handleSetKeycapKitImage(keycapSetRepo, imageStore, uploads))
 	addTool(s, deleteKeycapKitImageTool, handleDeleteKeycapKitImage(keycapSetRepo, imageStore))
 	addTool(s, createBuildTool, handleCreateBuild(buildRepo, keyboardRepo, switchRepo, ecPartRepo, keycapSetRepo, artisanRepo, profileRepo))
-	addTool(s, getBuildTool, handleGetBuild(buildRepo, keyboardRepo, profileRepo))
+	addTool(s, getBuildTool, handleGetBuild(buildRepo, keyboardRepo, switchRepo, ecPartRepo, keycapSetRepo, artisanRepo, profileRepo))
 	addTool(s, listBuildsTool, handleListBuilds(buildRepo, keyboardRepo, switchRepo, ecPartRepo, keycapSetRepo, artisanRepo, profileRepo))
 	addTool(s, updateBuildTool, handleUpdateBuild(buildRepo, keyboardRepo, switchRepo, ecPartRepo, keycapSetRepo, artisanRepo, profileRepo))
 	addTool(s, deleteBuildTool, handleDeleteBuild(buildRepo, buildImageStore))

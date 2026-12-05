@@ -574,3 +574,81 @@ func (s *BuildToMCPSummarySuite) TestPriceShown_IncludesECParts() {
 	s.Require().NotNil(out.TotalCost)
 	s.InDelta(300+30, *out.TotalCost, 0.001, "a part without a quantity is left out")
 }
+
+type BuildToMCPResolvedSuite struct {
+	suite.Suite
+
+	keyboards *mocks.MockKeyboardRepository
+	artisans  *mocks.MockArtisanRepository
+}
+
+func TestBuildToMCPResolvedSuite(t *testing.T) {
+	suite.Run(t, new(BuildToMCPResolvedSuite))
+}
+
+func (s *BuildToMCPResolvedSuite) SetupTest() {
+	s.keyboards = mocks.NewMockKeyboardRepository(s.T())
+	s.keyboards.EXPECT().Get(mock.Anything, "alice", "kb-1").
+		Return(&repository.Keyboard{
+			UserID: "alice", ID: "kb-1",
+			Purchase: repository.KeyboardPurchase{Price: floatPtr(300)},
+			Plates:   repository.KeyboardPlatesMap([]repository.KeyboardPlate{{ID: "p-1", Purchase: repository.KeyboardPurchase{Price: floatPtr(30)}}}),
+		}, nil)
+	s.artisans = mocks.NewMockArtisanRepository(s.T())
+}
+
+func (s *BuildToMCPResolvedSuite) build() repository.Build {
+	return repository.Build{
+		UserID: "alice", ID: "build-1", Keyboard: "kb-1", Plate: strPtr("p-1"),
+		Artisans: []string{"a-1"},
+		Stabs:    &repository.BuildStabs{Price: floatPtr(20)},
+	}
+}
+
+func (s *BuildToMCPResolvedSuite) stubArtisan() {
+	s.artisans.EXPECT().Get(mock.Anything, "alice", "a-1").
+		Return(&repository.Artisan{ID: "a-1", Purchase: repository.ArtisanPurchase{Price: floatPtr(45)}}, nil)
+}
+
+func (s *BuildToMCPResolvedSuite) resolve(isOwner bool, prefs repository.ProfilePreferences) schema.Build {
+	out, err := Build{KeyboardRepo: s.keyboards, ArtisanRepo: s.artisans}.ToMCPResolved(context.Background(), s.build(), isOwner, prefs)
+	s.Require().NoError(err)
+
+	return out
+}
+
+func (s *BuildToMCPResolvedSuite) TestOwnerWithShowPriceToMeOff_StillGetsTotalCost() {
+	s.stubArtisan()
+
+	out := s.resolve(true, repository.ProfilePreferences{Currency: "EUR", ShowPriceToMe: false})
+
+	s.Require().NotNil(out.TotalCost)
+	s.InDelta(300.0+30+45+20, *out.TotalCost, 0.001)
+	s.Equal(strPtr("EUR"), out.Currency)
+}
+
+func (s *BuildToMCPResolvedSuite) TestNonOwnerWithShowPriceToOthers_GetsTotalCost() {
+	s.stubArtisan()
+
+	out := s.resolve(false, repository.ProfilePreferences{Currency: "EUR", ShowPriceToOthers: true})
+
+	s.Require().NotNil(out.TotalCost)
+	s.InDelta(300.0+30+45+20, *out.TotalCost, 0.001)
+	s.Equal(strPtr("EUR"), out.Currency)
+}
+
+func (s *BuildToMCPResolvedSuite) TestNonOwnerWithoutShowPriceToOthers_OmitsTotalCostWithoutLookingUpParts() {
+	out := s.resolve(false, repository.ProfilePreferences{Currency: "EUR", ShowPriceToOthers: false})
+
+	s.Nil(out.TotalCost)
+	s.Nil(out.Currency)
+}
+
+func (s *BuildToMCPResolvedSuite) TestPartLookupFails_ReturnsError() {
+	s.artisans.EXPECT().Get(mock.Anything, "alice", "a-1").Return(nil, errors.New("dynamo unavailable"))
+
+	_, err := Build{KeyboardRepo: s.keyboards, ArtisanRepo: s.artisans}.ToMCPResolved(
+		context.Background(), s.build(), true, repository.ProfilePreferences{})
+
+	s.Require().Error(err)
+}

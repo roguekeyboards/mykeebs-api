@@ -21,7 +21,7 @@ type ArtisanSummary struct {
 	Maker       string   `json:"maker" jsonschema:"who made the artisan, e.g. Rama Works"`
 	Name        string   `json:"name" jsonschema:"the sculpt's name"`
 	Colorway    *string  `json:"colorway,omitempty" jsonschema:"the artisan's colorway"`
-	OrderStatus *string  `json:"order_status,omitempty" jsonschema:"where the order stands, e.g. ordered or delivered"`
+	OrderStatus *string  `json:"order_status,omitempty" jsonschema:"where the order stands, e.g. Ordered or Delivered"`
 	Available   bool     `json:"available" jsonschema:"whether the artisan is free for a new build: its purchase is Delivered and it isn't on any keyboard's current build (its newest by build_date, one without a build_date counting as oldest)"`
 	HasImage    bool     `json:"has_image" jsonschema:"whether this artisan has an image you can see (its owner sees it whatever its moderation status, anyone else only once approved)"`
 	Price       *float64 `json:"price,omitempty" jsonschema:"price paid; present for the owner only if their show_price_to_me preference is set, and for any other caller only if the owner's show_price_to_others is"`
@@ -118,7 +118,7 @@ type ArtisanPurchase struct {
 	OrderDate             *string  `json:"order_date,omitempty" jsonschema:"when it was ordered (YYYY-MM-DD)"`
 	DeliveryDate          *string  `json:"delivery_date,omitempty" jsonschema:"when it arrived (YYYY-MM-DD)"`
 	EstimatedDeliveryDate *string  `json:"estimated_delivery_date,omitempty" jsonschema:"when it's expected to arrive (YYYY-MM-DD)"`
-	OrderStatus           *string  `json:"order_status,omitempty" jsonschema:"where the order stands, e.g. ordered or delivered"`
+	OrderStatus           *string  `json:"order_status,omitempty" jsonschema:"where the order stands, e.g. Ordered or Delivered"`
 }
 
 // ArtisanPurchaseInput is the writable form of ArtisanPurchase.

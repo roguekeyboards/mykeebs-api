@@ -33,12 +33,12 @@ var errNoCaller = errors.New("no caller identity on context")
 
 var createBuildTool = &mcp.Tool{
 	Name:        "create_build",
-	Description: "Adds a build to your own collection, recording an actual keyboard you've assembled from a keyboard, switches or EC parts, keycap kit(s), and stabilizer/mount/foam details. build_type is an approved build_type lookup value (MX when omitted): an EC build lists ec_parts and no switches, any other lists switches and no ec_parts. keyboard must be the id of a Keyboard resource you own, switches[].switch must each be the id of a Switch resource you own, ec_parts[].ec_part must each be the id of an EC part you own, and keycap_kits[].keycap_set/kit must each name a KeycapSet you own and one of its kits, and plate and pcb, if set, must be the id of one of that keyboard's plates and pcbs (call get_keyboard to see them) - all are verified to exist and belong to you. stabs.name, stabs.mount_type, case_mount_type.type, and case_mount_type.durometer must be approved lookup values - call list_lookups and get_lookup to see them. Images aren't set here - a future tool adds them afterward.",
+	Description: "Adds a build to your own collection, recording an actual keyboard you've assembled from a keyboard, switches or EC parts, keycap kit(s), and stabilizer/mount/foam details. build_type is an approved build_type lookup value (MX when omitted): an EC build lists ec_parts and no switches, any other lists switches and no ec_parts. keyboard must be the id of a Keyboard resource you own, switches[].switch must each be the id of a Switch resource you own, ec_parts[].ec_part must each be the id of an EC part you own, and keycap_kits[].keycap_set/kit must each name a KeycapSet you own and one of its kits, artisans[] must each be the id of an Artisan you own, and plate and pcb, if set, must be the id of one of that keyboard's plates and pcbs (call get_keyboard to see them) - all are verified to exist and belong to you. stabs.name, stabs.mount_type, case_mount_type.type, and case_mount_type.durometer must be approved lookup values - call list_lookups and get_lookup to see them. Images aren't set here - call add_build_image afterward.",
 }
 
 var getBuildTool = &mcp.Tool{
 	Name:        "get_build",
-	Description: "Returns the full details of one build. Images are reported via has_images rather than URLs - a future tool fetches them on demand. Omit user_id to read from your own collection.",
+	Description: "Returns the full details of one build. Images are reported via has_images rather than URLs - call list_build_images for their ids. Omit user_id to read from your own collection.",
 }
 
 var listBuildsTool = &mcp.Tool{
@@ -48,7 +48,7 @@ var listBuildsTool = &mcp.Tool{
 
 var updateBuildTool = &mcp.Tool{
 	Name:        "update_build",
-	Description: "Replaces every field of one of your own builds - fields omitted from the call are cleared, not left unchanged; send build_type again for an EC build, since an omitted build_type means MX. An EC build lists ec_parts and no switches, any other lists switches and no ec_parts. keyboard must be the id of a Keyboard resource you own, switches[].switch must each be the id of a Switch resource you own, ec_parts[].ec_part must each be the id of an EC part you own, and keycap_kits[].keycap_set/kit must each name a KeycapSet you own and one of its kits, and plate and pcb, if set, must be the id of one of that keyboard's plates and pcbs (call get_keyboard to see them) - all are verified to exist and belong to you. stabs.name, stabs.mount_type, case_mount_type.type, and case_mount_type.durometer must be approved lookup values - call list_lookups and get_lookup to see them. Images are managed separately and are unaffected by this call.",
+	Description: "Replaces every field of one of your own builds - fields omitted from the call are cleared, not left unchanged; send build_type again for an EC build, since an omitted build_type means MX. An EC build lists ec_parts and no switches, any other lists switches and no ec_parts. keyboard must be the id of a Keyboard resource you own, switches[].switch must each be the id of a Switch resource you own, ec_parts[].ec_part must each be the id of an EC part you own, and keycap_kits[].keycap_set/kit must each name a KeycapSet you own and one of its kits, artisans[] must each be the id of an Artisan you own, and plate and pcb, if set, must be the id of one of that keyboard's plates and pcbs (call get_keyboard to see them) - all are verified to exist and belong to you. stabs.name, stabs.mount_type, case_mount_type.type, and case_mount_type.durometer must be approved lookup values - call list_lookups and get_lookup to see them. Images are managed separately and are unaffected by this call.",
 }
 
 var deleteBuildTool = &mcp.Tool{
@@ -143,6 +143,10 @@ func handleListBuilds(
 func handleGetBuild(
 	repo repository.BuildRepository,
 	keyboardRepo repository.KeyboardRepository,
+	switchRepo repository.SwitchRepository,
+	ecPartRepo repository.ECPartRepository,
+	keycapSetRepo repository.KeycapSetRepository,
+	artisanRepo repository.ArtisanRepository,
 	prefs repository.PreferencesReader,
 ) mcp.ToolHandlerFor[schema.GetBuildInput, schema.GetBuildOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.GetBuildInput) (*mcp.CallToolResult, schema.GetBuildOutput, error) {
@@ -164,7 +168,13 @@ func handleGetBuild(
 			return nil, schema.GetBuildOutput{}, errors.New("failed to get build")
 		}
 
-		out, err := repomcp.Build{KeyboardRepo: keyboardRepo}.ToMCPResolved(ctx, *b, isOwner, ownerPrefs)
+		out, err := repomcp.Build{
+			KeyboardRepo:  keyboardRepo,
+			SwitchRepo:    switchRepo,
+			ECPartRepo:    ecPartRepo,
+			KeycapSetRepo: keycapSetRepo,
+			ArtisanRepo:   artisanRepo,
+		}.ToMCPResolved(ctx, *b, isOwner, ownerPrefs)
 		if err != nil {
 			log.FromContext(ctx).Error("mapping build to MCP", log.Error, err, log.BuildID, in.BuildID)
 			return nil, schema.GetBuildOutput{}, errors.New("failed to get build")
@@ -223,8 +233,19 @@ func handleCreateBuild(
 			return nil, schema.CreateBuildOutput{}, errors.New("failed to create build")
 		}
 
-		// isOwner: true, this always targets the caller's own collection.
-		return nil, schema.CreateBuildOutput{Build: repomcp.Build{}.ToMCP(*created, true, ownerPrefs)}, nil
+		out, err := repomcp.Build{
+			KeyboardRepo:  keyboardRepo,
+			SwitchRepo:    switchRepo,
+			ECPartRepo:    ecPartRepo,
+			KeycapSetRepo: keycapSetRepo,
+			ArtisanRepo:   artisanRepo,
+		}.ToMCPResolved(ctx, *created, true, ownerPrefs)
+		if err != nil {
+			log.FromContext(ctx).Error("mapping build to MCP", log.Error, err, log.BuildID, b.ID)
+			return nil, schema.CreateBuildOutput{}, errors.New("failed to create build")
+		}
+
+		return nil, schema.CreateBuildOutput{Build: out}, nil
 	}
 }
 
@@ -270,8 +291,19 @@ func handleUpdateBuild(
 			return nil, schema.UpdateBuildOutput{}, mutErr
 		}
 
-		// isOwner: true, this always targets the caller's own collection.
-		return nil, schema.UpdateBuildOutput{Build: repomcp.Build{}.ToMCP(*updated, true, ownerPrefs)}, nil
+		out, err := repomcp.Build{
+			KeyboardRepo:  keyboardRepo,
+			SwitchRepo:    switchRepo,
+			ECPartRepo:    ecPartRepo,
+			KeycapSetRepo: keycapSetRepo,
+			ArtisanRepo:   artisanRepo,
+		}.ToMCPResolved(ctx, *updated, true, ownerPrefs)
+		if err != nil {
+			log.FromContext(ctx).Error("mapping build to MCP", log.Error, err, log.BuildID, b.ID)
+			return nil, schema.UpdateBuildOutput{}, errors.New("failed to update build")
+		}
+
+		return nil, schema.UpdateBuildOutput{Build: out}, nil
 	}
 }
 

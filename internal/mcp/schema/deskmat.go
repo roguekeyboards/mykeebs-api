@@ -19,7 +19,7 @@ type DeskmatSummary struct {
 	Brand       string   `json:"brand" jsonschema:"the deskmat's brand"`
 	Name        string   `json:"name" jsonschema:"the deskmat's name"`
 	Material    *string  `json:"material,omitempty" jsonschema:"the deskmat's surface material, e.g. Cloth or Cork"`
-	OrderStatus *string  `json:"order_status,omitempty" jsonschema:"where the order stands, e.g. ordered or delivered"`
+	OrderStatus *string  `json:"order_status,omitempty" jsonschema:"where the order stands, e.g. Ordered or Delivered"`
 	HasImages   bool     `json:"has_images" jsonschema:"whether this deskmat has any images you can see (its owner sees every image, anyone else only approved ones); call list_deskmat_images for their ids"`
 	Price       *float64 `json:"price,omitempty" jsonschema:"price paid; present for the owner only if their show_price_to_me preference is set, and for any other caller only if the owner's show_price_to_others is"`
 	Currency    *string  `json:"currency,omitempty" jsonschema:"the owner's display currency (an ISO 4217 code) for price; present exactly when price is"`
@@ -110,7 +110,7 @@ type DeskmatPurchase struct {
 	OrderDate             *string  `json:"order_date,omitempty" jsonschema:"when it was ordered (YYYY-MM-DD)"`
 	DeliveryDate          *string  `json:"delivery_date,omitempty" jsonschema:"when it arrived (YYYY-MM-DD)"`
 	EstimatedDeliveryDate *string  `json:"estimated_delivery_date,omitempty" jsonschema:"when it's expected to arrive (YYYY-MM-DD)"`
-	OrderStatus           *string  `json:"order_status,omitempty" jsonschema:"where the order stands, e.g. ordered or delivered"`
+	OrderStatus           *string  `json:"order_status,omitempty" jsonschema:"where the order stands, e.g. Ordered or Delivered"`
 }
 
 // DeskmatPurchaseInput is the writable form of DeskmatPurchase.

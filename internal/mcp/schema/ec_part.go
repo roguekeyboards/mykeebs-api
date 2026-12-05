@@ -51,7 +51,7 @@ type CreateECPartOutput struct {
 }
 
 // UpdateECPartInput is the update_ec_part tool arguments. Every field is
-// replaced, so omitting an optional field clears it, matching the REST PUT.
+// replaced, so omitting an optional field clears it.
 type UpdateECPartInput struct {
 	ECPartID string `json:"ec_part_id" jsonschema:"the id of the EC part to replace"`
 	ECPartInput
@@ -145,7 +145,7 @@ type ECPartPurchase struct {
 	OrderDate             *string  `json:"order_date,omitempty" jsonschema:"when it was ordered (YYYY-MM-DD)"`
 	DeliveryDate          *string  `json:"delivery_date,omitempty" jsonschema:"when it arrived (YYYY-MM-DD)"`
 	EstimatedDeliveryDate *string  `json:"estimated_delivery_date,omitempty" jsonschema:"when it's expected to arrive (YYYY-MM-DD)"`
-	OrderStatus           *string  `json:"order_status,omitempty" jsonschema:"where the order stands, e.g. ordered or delivered"`
+	OrderStatus           *string  `json:"order_status,omitempty" jsonschema:"where the order stands, e.g. Ordered or Delivered"`
 	Quantity              int      `json:"quantity" jsonschema:"how many were bought"`
 }
 
@@ -171,8 +171,8 @@ type DeleteECPartOutput struct {
 	DeletedBuildIDs []string `json:"deleted_build_ids,omitempty" jsonschema:"ids of builds also deleted, when on_delete was cascade"`
 }
 
-// SetECPartImageInput is the set_ec_part_image tool's input. It doesn't
-// carry the image bytes themselves - see UploadURL on the output.
+// SetECPartImageInput is the set_ec_part_image tool's input. The bytes go
+// to [SetECPartImageOutput.UploadURL], not here.
 type SetECPartImageInput struct {
 	ECPartID    string `json:"ec_part_id" jsonschema:"the id of the EC part to set the image on"`
 	ContentType string `json:"content_type" jsonschema:"the image's MIME type; must be image/webp, the only approved image_content_type lookup value"`

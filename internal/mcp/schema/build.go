@@ -75,6 +75,8 @@ type Build struct {
 	Artisans      []string              `json:"artisans,omitempty" jsonschema:"the ids of the artisans on this build; call get_artisan for their details"`
 	BuildDate     *string               `json:"build_date,omitempty" jsonschema:"when the build was assembled (YYYY-MM-DD)"`
 	Notes         *string               `json:"notes,omitempty" jsonschema:"free-form notes"`
+	TotalCost     *float64              `json:"total_cost,omitempty" jsonschema:"total cost of the build's priced components (keyboard, plate, PCB, switches or EC parts, keycap kits, artisans, stabs); components with no known price are excluded rather than treated as zero, so this may undercount; always present for the owner, and for any other caller only if the owner's show_price_to_others preference is set"`
+	Currency      *string               `json:"currency,omitempty" jsonschema:"the owner's display currency (an ISO 4217 code) for total_cost; present exactly when total_cost is"`
 	Visibility    *string               `json:"visibility,omitempty" jsonschema:"who can read this build; one of \"public\", \"authenticated\", \"private\"; only ever present for the build's owner"`
 	HasImages     bool                  `json:"has_images" jsonschema:"whether this build has any images you can see (its owner sees every image, anyone else only approved ones); call list_build_images for their ids"`
 }
@@ -142,7 +144,7 @@ type BuildSummary struct {
 	BuildDate  *string               `json:"build_date,omitempty" jsonschema:"when the build was assembled (YYYY-MM-DD)"`
 	HasImage   bool                  `json:"has_image" jsonschema:"whether this build has any images you can see (its owner sees every image, anyone else only approved ones)"`
 	Keyboard   *BuildSummaryKeyboard `json:"keyboard,omitempty" jsonschema:"the build's keyboard, denormalized for display"`
-	TotalCost  *float64              `json:"total_cost,omitempty" jsonschema:"total cost of the build's priced components (keyboard, switches or EC parts, keycap kits, stabs); components with no known price are excluded rather than treated as zero, so this may undercount; present for the owner only if their show_price_to_me preference is set, and for any other caller only if the owner's show_price_to_others is"`
+	TotalCost  *float64              `json:"total_cost,omitempty" jsonschema:"total cost of the build's priced components (keyboard, plate, PCB, switches or EC parts, keycap kits, artisans, stabs); components with no known price are excluded rather than treated as zero, so this may undercount; present for the owner only if their show_price_to_me preference is set, and for any other caller only if the owner's show_price_to_others is"`
 	Currency   *string               `json:"currency,omitempty" jsonschema:"the owner's display currency (an ISO 4217 code) for total_cost; present exactly when total_cost is"`
 	Visibility *string               `json:"visibility,omitempty" jsonschema:"who can read this build; one of \"public\", \"authenticated\", \"private\"; only ever present for the build's owner"`
 }
@@ -153,8 +155,8 @@ type BuildSummaryKeyboard struct {
 	Name  string `json:"name" jsonschema:"the referenced keyboard's name"`
 }
 
-// AddBuildImageInput is the add_build_image tool's input. It doesn't carry
-// the image bytes themselves - see UploadURL on the output.
+// AddBuildImageInput is the add_build_image tool's input. The bytes go to
+// [AddBuildImageOutput.UploadURL], not here.
 type AddBuildImageInput struct {
 	BuildID     string `json:"build_id" jsonschema:"the id of the build to add an image to"`
 	ContentType string `json:"content_type" jsonschema:"the image's MIME type; must be image/webp, the only approved image_content_type lookup value"`
@@ -162,9 +164,8 @@ type AddBuildImageInput struct {
 }
 
 // AddBuildImageOutput is the add_build_image tool's output. UploadURL is a
-// presigned S3 PUT URL - the caller uploads the image bytes directly to it,
-// matching REST's AddBuildImage; the tool call itself never carries image
-// bytes.
+// presigned S3 PUT URL - the caller uploads the image bytes directly to it;
+// the tool call itself never carries image bytes.
 type AddBuildImageOutput struct {
 	ImageID   string `json:"image_id" jsonschema:"the newly-created image's id"`
 	UploadURL string `json:"upload_url" jsonschema:"a freshly-minted, short-lived presigned URL to PUT the image bytes to directly, using the requested content_type as the Content-Type header, an If-None-Match: * header, and a body of exactly size_bytes; single-use, so do not cache or persist it, and it expires within minutes"`
@@ -192,8 +193,7 @@ type ListBuildImagesOutput struct {
 }
 
 // BuildImage is one image on file for a build. There's no URL - call
-// add_build_image/delete_build_image to manage images by id; images are
-// served to end users through REST, not this MCP surface.
+// add_build_image/delete_build_image to manage images by id.
 type BuildImage struct {
 	ImageID         string  `json:"image_id" jsonschema:"the image's id"`
 	Status          *string `json:"status,omitempty" jsonschema:"the image's moderation status: pending until it's checked, then approved or rejected; only ever present for the build's owner, since anyone else is only shown approved images"`

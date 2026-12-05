@@ -490,6 +490,10 @@ type HandleGetBuildSuite struct {
 
 	mockBuilds    *mocks.MockBuildRepository
 	mockKeyboards *mocks.MockKeyboardRepository
+	mockSwitches  *mocks.MockSwitchRepository
+	mockECParts   *mocks.MockECPartRepository
+	mockKeycaps   *mocks.MockKeycapSetRepository
+	mockArtisans  *mocks.MockArtisanRepository
 	mockPrefs     *mocks.MockPreferencesReader
 }
 
@@ -508,11 +512,15 @@ func (s *HandleGetBuildSuite) SetupTest() {
 			PCBs:   repository.KeyboardPCBsMap([]repository.KeyboardPCB{{ID: "pcb-1"}}),
 		}, nil).
 		Maybe()
+	s.mockSwitches = mocks.NewMockSwitchRepository(s.T())
+	s.mockECParts = mocks.NewMockECPartRepository(s.T())
+	s.mockKeycaps = mocks.NewMockKeycapSetRepository(s.T())
+	s.mockArtisans = mocks.NewMockArtisanRepository(s.T())
 	s.mockPrefs = mocks.NewMockPreferencesReader(s.T())
 }
 
 func (s *HandleGetBuildSuite) handler() mcp.ToolHandlerFor[schema.GetBuildInput, schema.GetBuildOutput] {
-	return handleGetBuild(s.mockBuilds, s.mockKeyboards, s.mockPrefs)
+	return handleGetBuild(s.mockBuilds, s.mockKeyboards, s.mockSwitches, s.mockECParts, s.mockKeycaps, s.mockArtisans, s.mockPrefs)
 }
 
 func (s *HandleGetBuildSuite) TestSucceeds() {
@@ -1134,7 +1142,10 @@ func (s *HandleCreateBuildSuite) TestECBuild_ValidatesPartsAndStoresThem() {
 		Create(mock.Anything, mock.MatchedBy(func(b repository.Build) bool {
 			return b.BuildType == "EC" && len(b.ECParts) == 1 && b.ECParts[0].ECPart == "p-1"
 		})).
-		RunAndReturn(func(_ context.Context, b repository.Build) (*repository.Build, error) { return &b, nil })
+		RunAndReturn(func(_ context.Context, b repository.Build) (*repository.Build, error) {
+			b.UserID = callerID
+			return &b, nil
+		})
 
 	in := validBuildInput()
 	in.BuildType = "EC"
