@@ -74,7 +74,7 @@ func bulkPurchaseToRepo(p api.BulkPurchaseInput) repository.BulkPurchase {
 		Vendor:      p.Vendor,
 		Price:       p.Price,
 		OrderStatus: p.OrderStatus,
-		Quantity:    &p.Quantity,
+		Quantity:    p.Quantity,
 	}
 	if p.OrderDate != nil {
 		str := p.OrderDate.Format(dateLayout)
@@ -92,8 +92,7 @@ func bulkPurchaseToRepo(p api.BulkPurchaseInput) repository.BulkPurchase {
 	return out
 }
 
-// stripBulkPurchasePrices clears price and currency from every purchase,
-// keeping each at its index.
+// stripBulkPurchasePrices clears price and currency from every purchase.
 func stripBulkPurchasePrices(purchases *[]api.BulkPurchase) {
 	if purchases == nil {
 		return

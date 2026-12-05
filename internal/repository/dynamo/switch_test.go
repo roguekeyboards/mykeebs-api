@@ -315,7 +315,7 @@ func (s *SwitchRepositorySuite) TestUpdate_WithPurchases_SetsPurchases() {
 		Return(&dynamodb.UpdateItemOutput{Attributes: s.updatedItem()}, nil)
 
 	ctx := apictx.WithUserID(s.T().Context(), "alice")
-	_, err := s.repo.Update(ctx, repository.Switch{ID: "sw1", Brand: "Gateron", Purchases: repository.BulkPurchases{{Quantity: new(70)}}})
+	_, err := s.repo.Update(ctx, repository.Switch{ID: "sw1", Brand: "Gateron", Purchases: repository.BulkPurchases{{Quantity: 70}}})
 
 	s.Require().NoError(err)
 	s.True(setsAttr(captured, "purchases"))
@@ -596,7 +596,7 @@ func (s *SwitchRepositorySuite) TestSplit_PutsCopyAndUpdatesOnlyTheSplitPurchase
 	in := s.captureTransaction()
 
 	err := s.split(repository.SplitChanges{Count: 3, Purchases: []repository.PurchaseSplit{
-		{Index: 0, Quantity: 70, Rest: &repository.BulkPurchase{Quantity: new(50)}},
+		{Index: 0, Quantity: 70, Rest: &repository.BulkPurchase{Quantity: 50}},
 		{Index: 2, Quantity: 35},
 	}})
 

@@ -2941,8 +2941,7 @@ components:
           type: integer
           minimum: 1
           description: >
-            How many items price paid for. Needed for this purchase's cost
-            to count toward a build's total_cost.
+            How many items price paid for.
 
     BulkPurchase:
       description: >
@@ -2950,6 +2949,7 @@ components:
       allOf:
         - $ref: "#/components/schemas/Purchase"
         - type: object
+          required: [quantity]
           properties:
             price:
               $ref: "#/components/schemas/Money"
@@ -2958,9 +2958,7 @@ components:
             quantity:
               type: integer
               minimum: 1
-              description: >
-                How many items price paid for. Needed for this purchase's cost
-                to count toward a build's total_cost.
+              description: How many items price paid for.
 
     SwitchInput:
       type: object
@@ -3047,7 +3045,7 @@ components:
           minimum: 0
           description: >
             The sum of the quantities of purchases not Cancelled. Absent
-            when none has a quantity.
+            when there are none.
         available_quantity:
           type: integer
           minimum: 0
@@ -3253,7 +3251,7 @@ components:
           minimum: 0
           description: >
             The sum of the quantities of purchases not Cancelled. Absent
-            when none has a quantity.
+            when there are none.
         order_status:
           type: string
           description: >

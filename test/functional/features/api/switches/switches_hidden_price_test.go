@@ -13,8 +13,9 @@ import (
 )
 
 type hiddenPricePurchase struct {
-	Vendor *string  `json:"vendor"`
-	Price  *float64 `json:"price"`
+	Vendor   *string  `json:"vendor"`
+	Price    *float64 `json:"price"`
+	Quantity int      `json:"quantity"`
 }
 
 var _ = Describe("Hiding a switch's purchase prices", func() {
@@ -33,12 +34,12 @@ var _ = Describe("Hiding a switch's purchase prices", func() {
 		Expect(err).NotTo(HaveOccurred())
 	})
 
-	Context("given a public switch whose first purchase has only a price", func() {
+	Context("given a public switch with a priced purchase", func() {
 		var switchID string
 
 		BeforeEach(func(ctx SpecContext) {
-			switchID = "price-only-switch-" + uuid.NewString()
-			Expect(db.SeedSwitchWithPriceOnlyPurchase(ctx, ownerID, switchID, "public")).To(Succeed())
+			switchID = "priced-switch-" + uuid.NewString()
+			Expect(db.SeedSwitch(ctx, ownerID, switchID, "public")).To(Succeed())
 		})
 
 		AfterEach(func(ctx SpecContext) {
@@ -61,14 +62,14 @@ var _ = Describe("Hiding a switch's purchase prices", func() {
 					Expect(err).NotTo(HaveOccurred())
 				})
 
-				It("keeps the emptied purchase in its position", func() {
+				It("returns the purchase without its price", func() {
 					Expect(resp.StatusCode).To(Equal(http.StatusOK))
 
 					var got struct {
 						Purchases []hiddenPricePurchase `json:"purchases"`
 					}
 					Expect(json.NewDecoder(resp.Body).Decode(&got)).To(Succeed())
-					Expect(got.Purchases).To(Equal([]hiddenPricePurchase{{}, {Vendor: new("NovelKeys")}}))
+					Expect(got.Purchases).To(Equal([]hiddenPricePurchase{{Vendor: new("NovelKeys"), Quantity: 70}}))
 				})
 			})
 
@@ -79,7 +80,7 @@ var _ = Describe("Hiding a switch's purchase prices", func() {
 					Expect(err).NotTo(HaveOccurred())
 				})
 
-				It("keeps the emptied purchase in its position, as getting it does", func() {
+				It("returns the purchase without its price, as getting it does", func() {
 					Expect(resp.StatusCode).To(Equal(http.StatusOK))
 
 					var page struct {
@@ -91,7 +92,7 @@ var _ = Describe("Hiding a switch's purchase prices", func() {
 					Expect(json.NewDecoder(resp.Body).Decode(&page)).To(Succeed())
 					Expect(page.Items).To(ContainElement(SatisfyAll(
 						HaveField("ID", switchID),
-						HaveField("Purchases", Equal([]hiddenPricePurchase{{}, {Vendor: new("NovelKeys")}})),
+						HaveField("Purchases", Equal([]hiddenPricePurchase{{Vendor: new("NovelKeys"), Quantity: 70}})),
 					)))
 				})
 			})

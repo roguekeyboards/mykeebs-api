@@ -23,7 +23,7 @@ func TestAvailabilitySuite(t *testing.T) {
 
 func delivered(quantity int) repository.Switch {
 	return repository.Switch{ID: "sw1", Purchases: repository.BulkPurchases{
-		{Quantity: new(quantity), OrderStatus: new("Delivered")},
+		{Quantity: quantity, OrderStatus: new("Delivered")},
 	}}
 }
 
@@ -41,7 +41,7 @@ func (s *AvailabilitySuite) TestNoBuilds_AllDeliveredAvailable() {
 
 func (s *AvailabilitySuite) TestNotDelivered_NotAvailable() {
 	sw := repository.Switch{ID: "sw1", Purchases: repository.BulkPurchases{
-		{Quantity: new(90), OrderStatus: new("Shipped")},
+		{Quantity: 90, OrderStatus: new("Shipped")},
 	}}
 
 	s.Equal(0, availability.Usage{}.SwitchQuantity(sw))

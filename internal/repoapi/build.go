@@ -329,7 +329,7 @@ func (b Build) pcbRefToAPI(p *repository.KeyboardPCB) *api.BuildPCBRef {
 // concurrently across entries since each only touches its own out[i]. Also
 // returns the summed cost across entries with a known per-unit price: an
 // entry contributes [repository.BulkPurchases.UnitPrice]*Count, or is excluded
-// rather than guessed at when no purchase has both a price and a quantity.
+// rather than guessed at when no purchase has a price.
 func (b Build) switchEntriesResolvedToAPI(
 	ctx context.Context, ownerID string, entries []repository.BuildSwitchEntry, isOwner bool,
 ) (*[]api.BuildSwitchEntryResolved, *float64, error) {

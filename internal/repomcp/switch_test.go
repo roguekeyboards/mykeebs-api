@@ -49,7 +49,7 @@ func (s *SwitchToMCPSuite) TestMapsAllFields() {
 		Purchases: repository.BulkPurchases{{
 			Vendor: &vendor, Price: &price,
 			OrderDate: &orderDate, DeliveryDate: &deliveryDate, EstimatedDeliveryDate: &estimatedDeliveryDate, OrderStatus: &status,
-			Quantity: &quantity,
+			Quantity: quantity,
 		}},
 		Notes:      &notes,
 		Visibility: repository.VisibilityPublic,
@@ -71,7 +71,7 @@ func (s *SwitchToMCPSuite) TestMapsAllFields() {
 	s.Require().NotNil(out.Spring)
 	s.Equal("steel", *out.Spring.Material)
 	s.Require().Len(out.Purchases, 1)
-	s.Equal(90, *out.Purchases[0].Quantity)
+	s.Equal(90, out.Purchases[0].Quantity)
 	s.Require().NotNil(out.Purchases[0].OrderDate)
 	s.Equal("2026-01-15", *out.Purchases[0].OrderDate)
 	s.Require().NotNil(out.Purchases[0].DeliveryDate)
@@ -141,11 +141,10 @@ func (s *SwitchToMCPSuite) TestOnlySpringLengthSet_SpringRetained() {
 func (s *SwitchToMCPSuite) TestRecordedZero_SurvivesRoundTrip() {
 	pins := 0
 	price := 0.0
-	quantity := 0
 
 	out := Switch{}.ToMCP(repository.Switch{
 		Pins:      &pins,
-		Purchases: repository.BulkPurchases{{Price: &price, Quantity: &quantity}},
+		Purchases: repository.BulkPurchases{{Price: &price, Quantity: 1}},
 	}, true, repository.ProfilePreferences{Currency: "USD"}, availability.Usage{})
 
 	s.Require().NotNil(out.Pins)
@@ -153,13 +152,11 @@ func (s *SwitchToMCPSuite) TestRecordedZero_SurvivesRoundTrip() {
 	s.Require().Len(out.Purchases, 1)
 	s.Require().NotNil(out.Purchases[0].Price)
 	s.Zero(*out.Purchases[0].Price)
-	s.Require().NotNil(out.Purchases[0].Quantity)
-	s.Zero(*out.Purchases[0].Quantity)
 
 	raw, err := json.Marshal(out)
 	s.Require().NoError(err)
 	s.JSONEq(
-		`{"id":"","brand":"","name":"","type":"","pins":0,"purchases":[{"price":0,"currency":"USD","quantity":0}],"total_quantity":0,"available_quantity":0,"total_cost":0,"currency":"USD","visibility":"","has_image":false}`,
+		`{"id":"","brand":"","name":"","type":"","pins":0,"purchases":[{"price":0,"currency":"USD","quantity":1}],"total_quantity":1,"available_quantity":0,"total_cost":0,"currency":"USD","visibility":"","has_image":false}`,
 		string(raw),
 	)
 }
@@ -424,10 +421,10 @@ func (s *SwitchToMCPSummarySuite) TestSeveralPurchases_AggregatesStatusAndPrice(
 func (s *SwitchToMCPSuite) TestSeveralPurchases_MapsEachAndTotalsQuantity() {
 	out := Switch{}.ToMCP(repository.Switch{
 		ID:        "sw-1",
-		Purchases: repository.BulkPurchases{{Vendor: new("CannonKeys"), Quantity: new(70)}, {Vendor: new("Divinikey"), Quantity: new(35)}},
+		Purchases: repository.BulkPurchases{{Vendor: new("CannonKeys"), Quantity: 70}, {Vendor: new("Divinikey"), Quantity: 35}},
 	}, true, repository.ProfilePreferences{}, availability.Usage{})
 
-	s.Equal([]schema.SwitchPurchase{{Vendor: new("CannonKeys"), Quantity: new(70)}, {Vendor: new("Divinikey"), Quantity: new(35)}}, out.Purchases)
+	s.Equal([]schema.SwitchPurchase{{Vendor: new("CannonKeys"), Quantity: 70}, {Vendor: new("Divinikey"), Quantity: 35}}, out.Purchases)
 	s.Equal(new(105), out.TotalQuantity)
 }
 
@@ -437,7 +434,7 @@ func (s *SwitchFromMCPSuite) TestSeveralPurchases_MapsEach() {
 		Purchases: []schema.SwitchPurchaseInput{{Vendor: new("CannonKeys"), Quantity: 70}, {Vendor: new("Divinikey"), Quantity: 35}},
 	})
 
-	s.Equal(repository.BulkPurchases{{Vendor: new("CannonKeys"), Quantity: new(70)}, {Vendor: new("Divinikey"), Quantity: new(35)}}, out.Purchases)
+	s.Equal(repository.BulkPurchases{{Vendor: new("CannonKeys"), Quantity: 70}, {Vendor: new("Divinikey"), Quantity: 35}}, out.Purchases)
 }
 
 func (s *SwitchFromMCPSuite) TestMods_RoundTrip() {

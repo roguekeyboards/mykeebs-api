@@ -120,7 +120,7 @@ type Switch struct {
 	Spring            *SwitchSpring    `json:"spring,omitempty" jsonschema:"spring material, plus its length and travel distances in mm"`
 	Mods              *SwitchMods      `json:"mods,omitempty" jsonschema:"how the owner modded the switch; material, force and spring keep describing it as bought"`
 	Purchases         []SwitchPurchase `json:"purchases,omitempty" jsonschema:"every order of this switch, each with where it was bought and the order's status"`
-	TotalQuantity     *int             `json:"total_quantity,omitempty" jsonschema:"the sum of the quantities of purchases not Cancelled; omitted if none has a quantity"`
+	TotalQuantity     *int             `json:"total_quantity,omitempty" jsonschema:"the sum of the quantities of purchases not Cancelled; omitted if there are none"`
 	AvailableQuantity int              `json:"available_quantity" jsonschema:"how many are free for a new build: the quantities of Delivered purchases, less the switches on each keyboard's current build (its newest by build_date, one without a build_date counting as oldest); never below 0"`
 	OrderStatus       *string          `json:"order_status,omitempty" jsonschema:"the least-progressed order_status across purchases; a Cancelled purchase is ignored unless every purchase is Cancelled"`
 	TotalCost         *float64         `json:"total_cost,omitempty" jsonschema:"the total price of purchases not Cancelled; shown under the same rules as purchase prices"`
@@ -197,7 +197,7 @@ type SwitchPurchase struct {
 	DeliveryDate          *string  `json:"delivery_date,omitempty" jsonschema:"when it arrived (YYYY-MM-DD)"`
 	EstimatedDeliveryDate *string  `json:"estimated_delivery_date,omitempty" jsonschema:"when it's expected to arrive (YYYY-MM-DD)"`
 	OrderStatus           *string  `json:"order_status,omitempty" jsonschema:"where the order stands, e.g. ordered or delivered"`
-	Quantity              *int     `json:"quantity,omitempty" jsonschema:"how many were bought"`
+	Quantity              int      `json:"quantity" jsonschema:"how many were bought"`
 }
 
 // SwitchPurchaseInput is the writable form of SwitchPurchase.

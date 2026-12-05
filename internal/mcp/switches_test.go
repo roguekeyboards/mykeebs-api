@@ -17,7 +17,7 @@ import (
 
 func deliveredSwitch(id string, quantity int) repository.Switch {
 	return repository.Switch{ID: id, Visibility: repository.VisibilityPublic, Purchases: repository.BulkPurchases{
-		{Quantity: new(quantity), OrderStatus: new("Delivered")},
+		{Quantity: quantity, OrderStatus: new("Delivered")},
 	}}
 }
 
@@ -1055,7 +1055,7 @@ func splitInput(count int) schema.SplitSwitchInput {
 func (s *HandleSplitSwitchSuite) withSwitch() {
 	s.mockSwitches.EXPECT().Get(mock.Anything, callerID, "sw1").Return(&repository.Switch{
 		ID: "sw1", Brand: "Gateron", Visibility: repository.VisibilityPrivate,
-		Purchases: repository.BulkPurchases{{OrderStatus: new("Delivered"), Quantity: new(70)}},
+		Purchases: repository.BulkPurchases{{OrderStatus: new("Delivered"), Quantity: 70}},
 	}, nil)
 }
 

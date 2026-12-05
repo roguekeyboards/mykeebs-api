@@ -115,7 +115,7 @@ func (s *ListSwitchesSuite) TestListSwitches_OwnerShowPriceToMeTrue_IncludesPric
 
 	s.mockRepo.EXPECT().
 		List(mock.Anything, "alice", mock.Anything, 20, "").
-		Return([]repository.Switch{{ID: "sw1", Purchases: repository.BulkPurchases{{Price: &price}}}}, "", nil)
+		Return([]repository.Switch{{ID: "sw1", Purchases: repository.BulkPurchases{{Price: &price, Quantity: 70}}}}, "", nil)
 	s.prefs = repository.ProfilePreferences{Currency: "EUR", ShowPriceToMe: true}
 
 	rec := httptest.NewRecorder()
@@ -140,7 +140,7 @@ func (s *ListSwitchesSuite) TestListSwitches_OwnerShowPriceToMeFalse_OmitsPrice(
 
 	s.mockRepo.EXPECT().
 		List(mock.Anything, "alice", mock.Anything, 20, "").
-		Return([]repository.Switch{{ID: "sw1", Purchases: repository.BulkPurchases{{Price: &price}}}}, "", nil)
+		Return([]repository.Switch{{ID: "sw1", Purchases: repository.BulkPurchases{{Price: &price, Quantity: 70}}}}, "", nil)
 	s.prefs = repository.ProfilePreferences{ShowPriceToMe: false}
 
 	rec := httptest.NewRecorder()
@@ -150,7 +150,7 @@ func (s *ListSwitchesSuite) TestListSwitches_OwnerShowPriceToMeFalse_OmitsPrice(
 	s.Require().NoError(json.Unmarshal(rec.Body.Bytes(), &got))
 	s.Require().NotNil(got.Items)
 	s.Require().Len(*got.Items, 1)
-	s.Equal(&[]api.BulkPurchase{{}}, (*got.Items)[0].Purchases)
+	s.Equal(&[]api.BulkPurchase{{Quantity: 70}}, (*got.Items)[0].Purchases)
 }
 
 func (s *ListSwitchesSuite) TestListSwitches_OwnerShowPriceToMeFalse_KeepsRestOfPurchase() {
@@ -185,7 +185,7 @@ func (s *ListSwitchesSuite) TestListSwitches_NonOwnerShowPriceToOthersFalse_Omit
 
 	s.mockRepo.EXPECT().
 		List(mock.Anything, "alice", mock.Anything, 20, "").
-		Return([]repository.Switch{{ID: "sw1", Purchases: repository.BulkPurchases{{Price: &price}}}}, "", nil)
+		Return([]repository.Switch{{ID: "sw1", Purchases: repository.BulkPurchases{{Price: &price, Quantity: 70}}}}, "", nil)
 	s.prefs = repository.ProfilePreferences{ShowPriceToOthers: false}
 
 	rec := httptest.NewRecorder()
@@ -195,7 +195,7 @@ func (s *ListSwitchesSuite) TestListSwitches_NonOwnerShowPriceToOthersFalse_Omit
 	s.Require().NoError(json.Unmarshal(rec.Body.Bytes(), &got))
 	s.Require().NotNil(got.Items)
 	s.Require().Len(*got.Items, 1)
-	s.Equal(&[]api.BulkPurchase{{}}, (*got.Items)[0].Purchases)
+	s.Equal(&[]api.BulkPurchase{{Quantity: 70}}, (*got.Items)[0].Purchases)
 }
 
 func (s *ListSwitchesSuite) TestListSwitches_NonOwnerShowPriceToOthersTrue_IncludesPrice() {
@@ -204,7 +204,7 @@ func (s *ListSwitchesSuite) TestListSwitches_NonOwnerShowPriceToOthersTrue_Inclu
 
 	s.mockRepo.EXPECT().
 		List(mock.Anything, "alice", mock.Anything, 20, "").
-		Return([]repository.Switch{{ID: "sw1", Purchases: repository.BulkPurchases{{Price: &price}}}}, "", nil)
+		Return([]repository.Switch{{ID: "sw1", Purchases: repository.BulkPurchases{{Price: &price, Quantity: 70}}}}, "", nil)
 	s.prefs = repository.ProfilePreferences{Currency: "EUR", ShowPriceToOthers: true}
 
 	rec := httptest.NewRecorder()
@@ -278,7 +278,7 @@ func (s *ListSwitchesSuite) TestListSwitches_AnonymousCaller_SubtractsCurrentBui
 	s.mockRepo.EXPECT().
 		List(mock.Anything, "alice", mock.Anything, 20, "").
 		Return([]repository.Switch{{ID: "sw1", Visibility: repository.VisibilityPublic, Purchases: repository.BulkPurchases{
-			{Quantity: new(90), OrderStatus: new("Delivered")},
+			{Quantity: 90, OrderStatus: new("Delivered")},
 		}}}, "", nil)
 	s.builds = []repository.Build{{Keyboard: "kb1", Visibility: repository.VisibilityPrivate, Switches: []repository.BuildSwitchEntry{{Switch: "sw1", Count: 65}}}}
 
@@ -376,7 +376,7 @@ func (s *GetSwitchSuite) TestGetSwitch_AnonymousReadingPublicSwitch_Succeeds() {
 
 func (s *GetSwitchSuite) TestGetSwitch_SubtractsCurrentBuilds() {
 	sw := repository.Switch{ID: "sw1", Visibility: repository.VisibilityPublic, Purchases: repository.BulkPurchases{
-		{Quantity: new(90), OrderStatus: new("Delivered")},
+		{Quantity: 90, OrderStatus: new("Delivered")},
 	}}
 	s.mockRepo.EXPECT().Get(mock.Anything, "alice", "sw1").Return(&sw, nil)
 	s.builds = []repository.Build{{Keyboard: "kb1", Switches: []repository.BuildSwitchEntry{{Switch: "sw1", Count: 65}}}}
@@ -440,7 +440,7 @@ func (s *GetSwitchSuite) TestGetSwitch_NonOwnerShowPriceToOthersTrue_IncludesPri
 		Get(mock.Anything, "alice", "sw1").
 		Return(&repository.Switch{
 			ID: "sw1", Visibility: repository.VisibilityPublic,
-			Purchases: repository.BulkPurchases{{Price: &price}},
+			Purchases: repository.BulkPurchases{{Price: &price, Quantity: 70}},
 		}, nil)
 	s.prefs = repository.ProfilePreferences{ShowPriceToOthers: true}
 
@@ -463,7 +463,7 @@ func (s *GetSwitchSuite) TestGetSwitch_NonOwnerShowPriceToOthersFalse_OmitsPrice
 		Get(mock.Anything, "alice", "sw1").
 		Return(&repository.Switch{
 			ID: "sw1", Visibility: repository.VisibilityPublic,
-			Purchases: repository.BulkPurchases{{Price: &price}},
+			Purchases: repository.BulkPurchases{{Price: &price, Quantity: 70}},
 		}, nil)
 	s.prefs = repository.ProfilePreferences{ShowPriceToOthers: false}
 
@@ -485,7 +485,7 @@ func (s *GetSwitchSuite) TestGetSwitch_Owner_AlwaysIncludesPriceAndCurrency() {
 		Get(mock.Anything, "alice", "sw1").
 		Return(&repository.Switch{
 			ID: "sw1", Visibility: repository.VisibilityPrivate,
-			Purchases: repository.BulkPurchases{{Price: &price}},
+			Purchases: repository.BulkPurchases{{Price: &price, Quantity: 70}},
 		}, nil)
 	s.prefs = repository.ProfilePreferences{Currency: "EUR", ShowPriceToMe: false}
 
@@ -842,7 +842,7 @@ func (s *UpdateSwitchSuite) TestUpdateSwitch_SubtractsCurrentBuilds() {
 	s.mockSwitchRepo.EXPECT().
 		Update(mock.Anything, mock.Anything).
 		Return(&repository.Switch{UserID: "alice", ID: "sw1", Purchases: repository.BulkPurchases{
-			{Quantity: new(90), OrderStatus: new("Delivered")},
+			{Quantity: 90, OrderStatus: new("Delivered")},
 		}}, nil)
 	s.builds = []repository.Build{{Keyboard: "kb1", Switches: []repository.BuildSwitchEntry{{Switch: "sw1", Count: 65}}}}
 
@@ -1565,7 +1565,7 @@ func (s *DeleteSwitchImageSuite) TestDeleteSwitchImage_S3DeleteError_Returns500_
 func (s *CreateSwitchSuite) TestCreateSwitch_ReturnsOwnersCurrencyWithPrice() {
 	price := 99.5
 	s.mockSwitchRepo.EXPECT().Create(mock.Anything, mock.Anything).
-		Return(&repository.Switch{UserID: "alice", ID: "sw1", Purchases: repository.BulkPurchases{{Price: &price}}}, nil)
+		Return(&repository.Switch{UserID: "alice", ID: "sw1", Purchases: repository.BulkPurchases{{Price: &price, Quantity: 70}}}, nil)
 
 	rec := httptest.NewRecorder()
 	s.handler(rec, s.newRequest(s.ownerCtx(), `{"brand":"Gateron","name":"Yellow","type":"Linear","visibility":"private"}`))
@@ -1582,7 +1582,7 @@ func (s *CreateSwitchSuite) TestCreateSwitch_ReturnsOwnersCurrencyWithPrice() {
 func (s *UpdateSwitchSuite) TestUpdateSwitch_ReturnsOwnersCurrencyWithPrice() {
 	price := 99.5
 	s.mockSwitchRepo.EXPECT().Update(mock.Anything, mock.Anything).
-		Return(&repository.Switch{UserID: "alice", ID: "sw1", Purchases: repository.BulkPurchases{{Price: &price}}}, nil)
+		Return(&repository.Switch{UserID: "alice", ID: "sw1", Purchases: repository.BulkPurchases{{Price: &price, Quantity: 70}}}, nil)
 
 	rec := httptest.NewRecorder()
 	s.handler(rec, s.newRequest(s.ownerCtx(), `{"brand":"Gateron","name":"Yellow","type":"Linear","visibility":"private"}`))
@@ -1659,7 +1659,7 @@ func (s *SplitSwitchSuite) ownerCtx() context.Context {
 func (s *SplitSwitchSuite) withSwitch() {
 	s.mockSwitchRepo.EXPECT().Get(mock.Anything, "alice", "sw1").Return(&repository.Switch{
 		ID: "sw1", Brand: "Gateron", Name: "Yellow", Type: "Linear", Visibility: repository.VisibilityPrivate,
-		Purchases: repository.BulkPurchases{{OrderStatus: new("Delivered"), Quantity: new(70), Price: new(45.0)}},
+		Purchases: repository.BulkPurchases{{OrderStatus: new("Delivered"), Quantity: 70, Price: new(45.0)}},
 	}, nil)
 }
 
@@ -1676,7 +1676,7 @@ func (s *SplitSwitchSuite) TestSplitSwitch_ReturnsTheNewSwitch() {
 	s.NotEqual("sw1", got.Id)
 	s.Equal(&api.SwitchMods{Stem: &api.SwitchStemMod{Lube: new("Krytox 205g0")}}, got.Mods)
 	s.Require().NotNil(got.Purchases)
-	s.Equal(new(20), (*got.Purchases)[0].Quantity)
+	s.Equal(20, (*got.Purchases)[0].Quantity)
 	s.Equal(20, got.AvailableQuantity)
 }
 

@@ -38,7 +38,7 @@ func delivered(quantity int, price float64) repository.BulkPurchase {
 		Price:       new(price),
 		OrderDate:   new("2026-01-15"),
 		OrderStatus: new("Delivered"),
-		Quantity:    new(quantity),
+		Quantity:    quantity,
 	}
 }
 
@@ -90,7 +90,7 @@ func (s *SplitSuite) TestPartOfAPurchase_ProratesQuantityAndPrice() {
 	s.Equal(lubed(), copied.Mods)
 
 	s.Require().Len(copied.Purchases, 1)
-	s.Equal(new(20), copied.Purchases[0].Quantity)
+	s.Equal(20, copied.Purchases[0].Quantity)
 	s.Equal(new(12.86), copied.Purchases[0].Price)
 	s.Equal(new("Amazon"), copied.Purchases[0].Vendor)
 	s.Equal(new("2026-01-15"), copied.Purchases[0].OrderDate)
@@ -122,9 +122,9 @@ func (s *SplitSuite) TestAcrossTwoPurchases_CopyKeepsThePurchaseOrder() {
 
 	s.Require().NoError(err)
 	s.Require().Len(copied.Purchases, 2)
-	s.Equal(new(55), copied.Purchases[0].Quantity)
+	s.Equal(55, copied.Purchases[0].Quantity)
 	s.Equal(new(35.36), copied.Purchases[0].Price)
-	s.Equal(new(35), copied.Purchases[1].Quantity)
+	s.Equal(35, copied.Purchases[1].Quantity)
 	s.Equal(new(21.0), copied.Purchases[1].Price)
 
 	s.Equal(repository.SplitChanges{Count: 2, Purchases: []repository.PurchaseSplit{
@@ -162,9 +162,7 @@ func (s *SplitSuite) TestModsReplaceTheOriginals() {
 func (s *SplitSuite) TestBrokenRules_ReportsEachAndWritesNothing() {
 	notDelivered := delivered(70, 45)
 	notDelivered.OrderStatus = new("Shipped")
-	noQuantity := delivered(70, 45)
-	noQuantity.Quantity = nil
-	s.withSwitch(repository.Switch{Purchases: repository.BulkPurchases{delivered(70, 45), notDelivered, noQuantity}})
+	s.withSwitch(repository.Switch{Purchases: repository.BulkPurchases{delivered(70, 45), notDelivered}})
 
 	got, fieldErrs, err := s.split(switchsplit.Request{
 		Entries: []switchsplit.Entry{
@@ -172,7 +170,6 @@ func (s *SplitSuite) TestBrokenRules_ReportsEachAndWritesNothing() {
 			{Purchase: 0, Count: 1},
 			{Purchase: 1, Count: 1},
 			{Purchase: 2, Count: 1},
-			{Purchase: 3, Count: 1},
 		},
 	})
 
@@ -183,8 +180,7 @@ func (s *SplitSuite) TestBrokenRules_ReportsEachAndWritesNothing() {
 		{Field: "purchases[0].count", Reason: "must be between 1 and purchase 0's quantity, 70"},
 		{Field: "purchases[1].purchase", Reason: "purchase 0 is listed more than once"},
 		{Field: "purchases[2].purchase", Reason: "purchase 1 isn't Delivered"},
-		{Field: "purchases[3].purchase", Reason: "purchase 2 has no quantity"},
-		{Field: "purchases[4].purchase", Reason: "the switch has no purchase 3"},
+		{Field: "purchases[3].purchase", Reason: "the switch has no purchase 2"},
 	}, fieldErrs)
 }
 

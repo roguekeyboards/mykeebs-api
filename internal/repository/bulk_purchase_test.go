@@ -16,24 +16,23 @@ func TestBulkPurchasesSuite(t *testing.T) {
 	suite.Run(t, new(BulkPurchasesSuite))
 }
 
-func (s *BulkPurchasesSuite) TestTotalQuantity_SumsKnownQuantities() {
-	ps := repository.BulkPurchases{{Quantity: new(70)}, {}, {Quantity: new(35)}}
+func (s *BulkPurchasesSuite) TestTotalQuantity_SumsNonCancelled() {
+	ps := repository.BulkPurchases{{Quantity: 70}, {Quantity: 10, OrderStatus: new("Cancelled")}, {Quantity: 35}}
 
 	s.Equal(new(105), ps.TotalQuantity())
 }
 
-func (s *BulkPurchasesSuite) TestTotalQuantity_NoneKnown_ReturnsNil() {
-	s.Nil(repository.BulkPurchases{{Price: new(10.0)}}.TotalQuantity())
+func (s *BulkPurchasesSuite) TestTotalQuantity_NoneCounted_ReturnsNil() {
+	s.Nil(repository.BulkPurchases{{Quantity: 10, OrderStatus: new("Cancelled")}}.TotalQuantity())
 	s.Nil(repository.BulkPurchases(nil).TotalQuantity())
 }
 
 func (s *BulkPurchasesSuite) TestDeliveredQuantity_SumsOnlyDelivered() {
 	ps := repository.BulkPurchases{
-		{Quantity: new(70), OrderStatus: new("Delivered")},
-		{Quantity: new(35), OrderStatus: new("Shipped")},
-		{Quantity: new(10)},
-		{OrderStatus: new("Delivered")},
-		{Quantity: new(20), OrderStatus: new("Delivered")},
+		{Quantity: 70, OrderStatus: new("Delivered")},
+		{Quantity: 35, OrderStatus: new("Shipped")},
+		{Quantity: 10},
+		{Quantity: 20, OrderStatus: new("Delivered")},
 	}
 
 	s.Equal(90, ps.DeliveredQuantity())
@@ -46,15 +45,15 @@ func (s *BulkPurchasesSuite) TestTotalPrice_SumsKnownPricesRoundedToCents() {
 }
 
 func (s *BulkPurchasesSuite) TestTotalPrice_NoneKnown_ReturnsNil() {
-	s.Nil(repository.BulkPurchases{{Quantity: new(1)}}.TotalPrice())
+	s.Nil(repository.BulkPurchases{{Quantity: 1}}.TotalPrice())
 }
 
-func (s *BulkPurchasesSuite) TestUnitPrice_AveragesAcrossPurchasesWithPriceAndQuantity() {
+func (s *BulkPurchasesSuite) TestUnitPrice_AveragesAcrossPricedPurchases() {
 	ps := repository.BulkPurchases{
-		{Price: new(36.0), Quantity: new(90)},
-		{Price: new(54.0), Quantity: new(90)},
-		{Price: new(100.0)},
-		{Quantity: new(500)},
+		{Price: new(36.0), Quantity: 90},
+		{Price: new(54.0), Quantity: 90},
+		{Price: new(100.0), Quantity: 10, OrderStatus: new("Cancelled")},
+		{Quantity: 500},
 	}
 
 	got := ps.UnitPrice()
@@ -63,8 +62,8 @@ func (s *BulkPurchasesSuite) TestUnitPrice_AveragesAcrossPurchasesWithPriceAndQu
 	s.InDelta(0.5, *got, 1e-9)
 }
 
-func (s *BulkPurchasesSuite) TestUnitPrice_NoneHasBoth_ReturnsNil() {
-	ps := repository.BulkPurchases{{Price: new(36.0)}, {Quantity: new(90)}, {Price: new(1.0), Quantity: new(0)}}
+func (s *BulkPurchasesSuite) TestUnitPrice_NonePriced_ReturnsNil() {
+	ps := repository.BulkPurchases{{Quantity: 90}, {Price: new(1.0), Quantity: 1, OrderStatus: new("Cancelled")}}
 
 	s.Nil(ps.UnitPrice())
 }
@@ -81,8 +80,8 @@ func (s *BulkPurchasesSuite) TestOrderStatus_NoneSet_ReturnsNil() {
 
 func (s *BulkPurchasesSuite) TestTotals_SkipCancelledPurchases() {
 	ps := repository.BulkPurchases{
-		{Price: new(35.0), Quantity: new(70), OrderStatus: new("Delivered")},
-		{Price: new(50.0), Quantity: new(70), OrderStatus: new("Cancelled")},
+		{Price: new(35.0), Quantity: 70, OrderStatus: new("Delivered")},
+		{Price: new(50.0), Quantity: 70, OrderStatus: new("Cancelled")},
 	}
 
 	s.Equal(new(70), ps.TotalQuantity())
@@ -92,7 +91,7 @@ func (s *BulkPurchasesSuite) TestTotals_SkipCancelledPurchases() {
 }
 
 func (s *BulkPurchasesSuite) TestTotals_AllCancelled_ReturnNil() {
-	ps := repository.BulkPurchases{{Price: new(50.0), Quantity: new(70), OrderStatus: new("Cancelled")}}
+	ps := repository.BulkPurchases{{Price: new(50.0), Quantity: 70, OrderStatus: new("Cancelled")}}
 
 	s.Nil(ps.TotalQuantity())
 	s.Nil(ps.TotalPrice())

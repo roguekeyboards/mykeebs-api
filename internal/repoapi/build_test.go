@@ -589,7 +589,7 @@ func (s *BuildToAPISuite) TestTotalCost_SumsKeyboardSwitchesKitsAndStabs() {
 	d.switchRepo.EXPECT().Get(mock.Anything, "alice", "sw1").
 		Return(&repository.Switch{
 			UserID: "alice", ID: "sw1", Brand: "Gateron", Name: "Oil King", Type: "Linear",
-			Purchases: repository.BulkPurchases{{Price: floatPtr(45), Quantity: intPtr(90)}},
+			Purchases: repository.BulkPurchases{{Price: floatPtr(45), Quantity: 90}},
 		}, nil)
 	d.keycapSetRepo.EXPECT().Get(mock.Anything, "alice", "ks1").
 		Return(&repository.KeycapSet{
@@ -668,7 +668,7 @@ func (s *BuildToAPISuite) TestTotalCost_RoundedToCents() {
 	d.switchRepo.EXPECT().Get(mock.Anything, "alice", "sw1").
 		Return(&repository.Switch{
 			UserID: "alice", ID: "sw1", Brand: "Gateron", Name: "Oil King", Type: "Linear",
-			Purchases: repository.BulkPurchases{{Price: floatPtr(10), Quantity: intPtr(3)}},
+			Purchases: repository.BulkPurchases{{Price: floatPtr(10), Quantity: 3}},
 		}, nil)
 	d.keycapSetRepo.EXPECT().Get(mock.Anything, "alice", "ks1").
 		Return(&repository.KeycapSet{
@@ -694,8 +694,8 @@ func (s *BuildToAPISuite) TestTotalCost_SwitchesCostedAtAverageAcrossPurchases()
 		Return(&repository.Switch{
 			UserID: "alice", ID: "sw1", Brand: "Gateron", Name: "Oil King", Type: "Linear",
 			Purchases: repository.BulkPurchases{
-				{Price: floatPtr(36), Quantity: intPtr(90)},
-				{Price: floatPtr(54), Quantity: intPtr(90)},
+				{Price: floatPtr(36), Quantity: 90},
+				{Price: floatPtr(54), Quantity: 90},
 			},
 		}, nil)
 	d.keycapSetRepo.EXPECT().Get(mock.Anything, "alice", "ks1").
@@ -745,7 +745,7 @@ func (s *BuildToAPISuite) TestTotalCost_UnknownComponentsExcludedNotZeroed() {
 	d.switchRepo.EXPECT().Get(mock.Anything, "alice", "sw1").
 		Return(&repository.Switch{
 			UserID: "alice", ID: "sw1", Brand: "Gateron", Name: "Oil King", Type: "Linear",
-			Purchases: repository.BulkPurchases{{Price: floatPtr(45), Quantity: intPtr(90)}},
+			Purchases: repository.BulkPurchases{{Price: floatPtr(45), Quantity: 90}},
 		}, nil)
 	d.keycapSetRepo.EXPECT().Get(mock.Anything, "alice", "ks1").
 		Return(&repository.KeycapSet{
@@ -786,7 +786,7 @@ func (s *BuildToAPISuite) TestNonOwnerShowPriceToOthersFalse_OmitsStabsPriceAndT
 	d.switchRepo.EXPECT().Get(mock.Anything, "alice", "sw1").
 		Return(&repository.Switch{
 			UserID: "alice", ID: "sw1", Brand: "Gateron", Name: "Oil King", Type: "Linear",
-			Purchases: repository.BulkPurchases{{Price: floatPtr(45), Quantity: intPtr(90)}},
+			Purchases: repository.BulkPurchases{{Price: floatPtr(45), Quantity: 90}},
 		}, nil)
 	d.keycapSetRepo.EXPECT().Get(mock.Anything, "alice", "ks1").
 		Return(&repository.KeycapSet{
@@ -821,7 +821,7 @@ func (s *BuildToAPISuite) TestNonOwnerShowPriceToOthersTrue_IncludesStabsPriceAn
 	d.switchRepo.EXPECT().Get(mock.Anything, "alice", "sw1").
 		Return(&repository.Switch{
 			UserID: "alice", ID: "sw1", Brand: "Gateron", Name: "Oil King", Type: "Linear",
-			Purchases: repository.BulkPurchases{{Price: floatPtr(45), Quantity: intPtr(90)}},
+			Purchases: repository.BulkPurchases{{Price: floatPtr(45), Quantity: 90}},
 		}, nil)
 	d.keycapSetRepo.EXPECT().Get(mock.Anything, "alice", "ks1").
 		Return(&repository.KeycapSet{
@@ -857,7 +857,7 @@ func (s *BuildToAPISuite) TestOwner_AlwaysIncludesStabsPriceAndTotalCostRegardle
 	d.switchRepo.EXPECT().Get(mock.Anything, "alice", "sw1").
 		Return(&repository.Switch{
 			UserID: "alice", ID: "sw1", Brand: "Gateron", Name: "Oil King", Type: "Linear",
-			Purchases: repository.BulkPurchases{{Price: floatPtr(45), Quantity: intPtr(90)}},
+			Purchases: repository.BulkPurchases{{Price: floatPtr(45), Quantity: 90}},
 		}, nil)
 	d.keycapSetRepo.EXPECT().Get(mock.Anything, "alice", "ks1").
 		Return(&repository.KeycapSet{
@@ -1013,7 +1013,7 @@ func (s *BuildToAPISuite) TestECBuild_ResolvesPartsSignsImagesAndPricesThem() {
 		Return(&repository.ECPart{
 			ID: "domes", Brand: "DynaCap", Name: "Heavy", PartType: repository.ECPartTypeDomes,
 			ImagePath: &domesImage, ImageStatus: repository.ImageStatusApproved,
-			Purchases: repository.BulkPurchases{{Price: floatPtr(36), Quantity: intPtr(72)}},
+			Purchases: repository.BulkPurchases{{Price: floatPtr(36), Quantity: 72}},
 		}, nil)
 	d.ecPartRepo.EXPECT().Get(mock.Anything, "alice", "sliders").
 		Return(&repository.ECPart{ID: "sliders", Brand: "DynaCap", Name: "Sliders", PartType: repository.ECPartTypeSliders}, nil)
