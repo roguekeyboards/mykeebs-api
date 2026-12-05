@@ -1,8 +1,7 @@
 // Package switchsplit splits part of a switch's Delivered purchases off
-// into a new, modded switch, behind the REST split endpoint and MCP
-// split_switch. The new switch is a copy of the original with the given
-// mods and its prorated share of each purchase it draws on; the original
-// keeps the rest, so the two still add up to what was bought.
+// into a new, modded switch. The new switch is a copy of the original with
+// the given mods and its prorated share of each purchase it draws on; the
+// original keeps the rest, so the two still add up to what was bought.
 package switchsplit
 
 import (
@@ -30,9 +29,7 @@ type Request struct {
 	Mods    repository.SwitchMods
 }
 
-// FieldError reports that Field breaks a split rule. Shaped like
-// [github.com/roguekeyboards/mykeebs-api/internal/lookup.FieldError] so
-// callers render both the same way.
+// FieldError reports that Field breaks a split rule for Reason.
 type FieldError struct {
 	Field  string
 	Reason string
@@ -41,8 +38,8 @@ type FieldError struct {
 // Split splits req off ownerID's switch id and returns the new switch. A
 // request breaking a rule returns its field errors and writes nothing. An
 // approved image is copied to the new switch; a pending or rejected one
-// isn't. Returns repository.ErrNotFound if the switch doesn't exist, and
-// repository.ErrMutationConflict if it changed while being split.
+// isn't. Returns [repository.ErrNotFound] if the switch doesn't exist, and
+// [repository.ErrMutationConflict] if it changed while being split.
 func Split(
 	ctx context.Context,
 	repo repository.SwitchRepository,

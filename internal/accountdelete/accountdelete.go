@@ -1,8 +1,6 @@
 // Package accountdelete deletes a user's whole account: every image they
 // own, every build, keyboard, switch, EC part, deskmat, artisan and keycap
 // set, then their profile.
-// mykeebs-api has no account apart from the profile, so the REST profile delete
-// and MCP's delete_profile both call [Account.Delete].
 package accountdelete
 
 import (
@@ -51,9 +49,7 @@ type Account struct {
 // idempotent, so a call that fails or times out partway can be retried to
 // finish the rest. Once everything is gone it sends the operator a notice;
 // a notice that fails is logged as [NoticeFailed], not returned, since the
-// delete itself succeeded.
-// Errors wrap the repository's, so callers can still match
-// [repository.ErrMutationConflict].
+// delete itself succeeded. Errors wrap the repository's.
 func (a Account) Delete(ctx context.Context) error {
 	for _, items := range []struct {
 		name  string

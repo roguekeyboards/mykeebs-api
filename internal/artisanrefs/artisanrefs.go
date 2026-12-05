@@ -5,16 +5,23 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/roguekeyboards/mykeebs-api/internal/buildrefs"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
+// FieldError reports that Field's Value doesn't name a keycap set the
+// caller owns.
+type FieldError struct {
+	Field  string
+	Value  string
+	Reason string
+}
+
 // ValidateReferences reports a's KeycapSetID if it doesn't name one of
-// ownerID's keycap sets. A set owned by someone else reads as missing, as
-// in [buildrefs.ValidateReferences].
+// ownerID's keycap sets. A set owned by someone else reads as missing, as in
+// [github.com/roguekeyboards/mykeebs-api/internal/buildrefs.ValidateReferences].
 func ValidateReferences(
 	ctx context.Context, ownerID string, a repository.Artisan, keycapSetRepo repository.KeycapSetRepository,
-) ([]buildrefs.FieldError, error) {
+) ([]FieldError, error) {
 	if a.KeycapSetID == nil {
 		return nil, nil
 	}
@@ -22,7 +29,7 @@ func ValidateReferences(
 	_, err := keycapSetRepo.Get(ctx, ownerID, *a.KeycapSetID)
 	switch {
 	case errors.Is(err, repository.ErrNotFound):
-		return []buildrefs.FieldError{{
+		return []FieldError{{
 			Field: "keycap_set_id", Value: *a.KeycapSetID,
 			Reason: "does not reference a keycap set in your collection",
 		}}, nil

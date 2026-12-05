@@ -8,28 +8,19 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// FieldError reports that Field's Value doesn't match a real resource
-// owned by the caller. Shaped like
-// [github.com/roguekeyboards/mykeebs-api/internal/lookup.FieldError] (Field/Value,
-// no Category) so REST/MCP callers can render it the same way they
-// already render lookup validation failures.
+// FieldError reports that Field's Value fails a reference rule for Reason.
+// Value is empty for a part list of the wrong kind.
 type FieldError struct {
 	Field  string
 	Value  string
 	Reason string
 }
 
-// ValidateReferences also checks that Plate and PCB are ids of the
-// referenced keyboard's plates and PCBs, and that the build lists the part
-// kind its build type takes: ec_parts for EC, switches otherwise. A list of
-// the wrong kind is reported, not fetched. It doesn't report an unset/empty Keyboard or
-// empty Switches/ECParts/KeycapKits/Artisans entry - required/minLength constraints
-// upstream already guard those.
-//
-// "Doesn't exist" and "exists but owned by someone else" are reported
-// identically (every Get's ErrNotFound is already scoped to ownerID's
-// collection), so this can't be used to probe whether an id exists under
-// another account.
+// ValidateReferences reports each reference in b that doesn't name one of
+// ownerID's resources, a Plate or PCB its keyboard lacks, and a part list
+// of the wrong kind for its build type (ec_parts for EC, switches
+// otherwise). Blank ids are skipped. Another owner's resource reads as
+// missing.
 func ValidateReferences(
 	ctx context.Context,
 	ownerID string,

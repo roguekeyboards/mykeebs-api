@@ -39,7 +39,7 @@ func validateBuildReferences(
 		return false
 	}
 
-	return writeReferenceErrors(w, fieldErrs)
+	return writeBuildRefErrors(w, fieldErrs)
 }
 
 // ListBuilds lists the {userId} owner's builds the caller may read, per

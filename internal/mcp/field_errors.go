@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/roguekeyboards/mykeebs-api/internal/artisanrefs"
 	"github.com/roguekeyboards/mykeebs-api/internal/buildrefs"
+	"github.com/roguekeyboards/mykeebs-api/internal/deskmatrefs"
 	"github.com/roguekeyboards/mykeebs-api/internal/ecpartvalidate"
 	"github.com/roguekeyboards/mykeebs-api/internal/lookup"
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/validate"
@@ -43,13 +45,26 @@ func validateErrors(fieldErrs []validate.FieldError) error {
 	return fieldErrors(fieldErrs, func(fe validate.FieldError) (string, string) { return fe.Field, fe.Reason })
 }
 
+func refReason(value, reason string) string {
+	if value == "" {
+		return reason
+	}
+	return fmt.Sprintf("%q %s", value, reason)
+}
+
 func buildRefErrors(fieldErrs []buildrefs.FieldError) error {
-	return fieldErrors(fieldErrs, func(fe buildrefs.FieldError) (string, string) {
-		if fe.Value == "" {
-			return fe.Field, fe.Reason
-		}
-		return fe.Field, fmt.Sprintf("%q %s", fe.Value, fe.Reason)
-	})
+	return fieldErrors(fieldErrs,
+		func(fe buildrefs.FieldError) (string, string) { return fe.Field, refReason(fe.Value, fe.Reason) })
+}
+
+func artisanRefErrors(fieldErrs []artisanrefs.FieldError) error {
+	return fieldErrors(fieldErrs,
+		func(fe artisanrefs.FieldError) (string, string) { return fe.Field, refReason(fe.Value, fe.Reason) })
+}
+
+func deskmatRefErrors(fieldErrs []deskmatrefs.FieldError) error {
+	return fieldErrors(fieldErrs,
+		func(fe deskmatrefs.FieldError) (string, string) { return fe.Field, refReason(fe.Value, fe.Reason) })
 }
 
 func ecPartErrors(fieldErrs []ecpartvalidate.FieldError) error {
@@ -57,5 +72,5 @@ func ecPartErrors(fieldErrs []ecpartvalidate.FieldError) error {
 }
 
 func profileErrors(fieldErrs []profilevalidate.FieldError) error {
-	return fieldErrors(fieldErrs, func(fe profilevalidate.FieldError) (string, string) { return fe.Name, fe.Reason })
+	return fieldErrors(fieldErrs, func(fe profilevalidate.FieldError) (string, string) { return fe.Field, fe.Reason })
 }

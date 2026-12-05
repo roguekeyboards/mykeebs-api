@@ -370,7 +370,7 @@ func validatedArtisan(
 		return repository.Artisan{}, errors.New("failed to validate artisan")
 	}
 	if len(fieldErrs) > 0 {
-		return repository.Artisan{}, buildRefErrors(fieldErrs)
+		return repository.Artisan{}, artisanRefErrors(fieldErrs)
 	}
 
 	return a, nil

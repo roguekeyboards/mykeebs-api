@@ -3,7 +3,9 @@ package handlers
 import (
 	"net/http"
 
+	"github.com/roguekeyboards/mykeebs-api/internal/artisanrefs"
 	"github.com/roguekeyboards/mykeebs-api/internal/buildrefs"
+	"github.com/roguekeyboards/mykeebs-api/internal/deskmatrefs"
 	"github.com/roguekeyboards/mykeebs-api/internal/ecpartvalidate"
 	"github.com/roguekeyboards/mykeebs-api/internal/lookup"
 	"github.com/roguekeyboards/mykeebs-api/internal/problem"
@@ -36,9 +38,21 @@ func writePurchaseErrors(w http.ResponseWriter, fieldErrs []purchasevalidate.Fie
 		func(fe purchasevalidate.FieldError) (string, string) { return fe.Field, fe.Reason })
 }
 
-func writeReferenceErrors(w http.ResponseWriter, fieldErrs []buildrefs.FieldError) (ok bool) {
-	return writeFieldErrors(w, "one or more fields do not reference resources in your collection", fieldErrs,
+const referenceDetail = "one or more fields do not reference resources in your collection"
+
+func writeBuildRefErrors(w http.ResponseWriter, fieldErrs []buildrefs.FieldError) (ok bool) {
+	return writeFieldErrors(w, referenceDetail, fieldErrs,
 		func(fe buildrefs.FieldError) (string, string) { return fe.Field, fe.Reason })
+}
+
+func writeArtisanRefErrors(w http.ResponseWriter, fieldErrs []artisanrefs.FieldError) (ok bool) {
+	return writeFieldErrors(w, referenceDetail, fieldErrs,
+		func(fe artisanrefs.FieldError) (string, string) { return fe.Field, fe.Reason })
+}
+
+func writeDeskmatRefErrors(w http.ResponseWriter, fieldErrs []deskmatrefs.FieldError) (ok bool) {
+	return writeFieldErrors(w, referenceDetail, fieldErrs,
+		func(fe deskmatrefs.FieldError) (string, string) { return fe.Field, fe.Reason })
 }
 
 func writeECPartErrors(w http.ResponseWriter, fieldErrs []ecpartvalidate.FieldError) (ok bool) {
@@ -48,7 +62,7 @@ func writeECPartErrors(w http.ResponseWriter, fieldErrs []ecpartvalidate.FieldEr
 
 func writeProfileErrors(w http.ResponseWriter, fieldErrs []profilevalidate.FieldError) (ok bool) {
 	return writeFieldErrors(w, "one or more fields are invalid", fieldErrs,
-		func(fe profilevalidate.FieldError) (string, string) { return fe.Name, fe.Reason })
+		func(fe profilevalidate.FieldError) (string, string) { return fe.Field, fe.Reason })
 }
 
 func writeSplitErrors(w http.ResponseWriter, fieldErrs []switchsplit.FieldError) (ok bool) {

@@ -21,8 +21,6 @@ const (
 	testFunction = "mykeebs-api-moderate-test"
 )
 
-// A RetriesExhausted record as Lambda writes it, for an object key S3
-// URL-encoded in the event.
 const failedRecord = `{
   "version": "1.0",
   "timestamp": "2026-10-13T10:00:00.000Z",
@@ -32,7 +30,6 @@ const failedRecord = `{
   "responsePayload": {"errorMessage": "detecting moderation labels: throttled", "errorType": "errorString"}
 }`
 
-// An EventAgeExceeded record: the event never ran, so it has no response.
 const agedRecord = `{
   "version": "1.0",
   "timestamp": "2026-10-13T11:00:00.000Z",
@@ -57,7 +54,6 @@ func (s *DLQSuite) SetupTest() {
 	s.dlq = &DLQ{sqs: s.sqs, lambda: s.lambda, queueURL: testQueue, function: testFunction}
 }
 
-// queued expects receives returning bodies, then an empty one.
 func (s *DLQSuite) queued(visibility int32, bodies ...string) {
 	msgs := make([]sqstypes.Message, len(bodies))
 	for i, b := range bodies {
@@ -94,7 +90,6 @@ func (s *DLQSuite) deleted(receipt string) {
 	})).Return(&sqs.DeleteMessageOutput{}, nil).Once()
 }
 
-// released expects each receipt made visible again.
 func (s *DLQSuite) released(receipts ...string) {
 	for _, r := range receipts {
 		s.sqs.EXPECT().ChangeMessageVisibility(mock.Anything, mock.MatchedBy(func(in *sqs.ChangeMessageVisibilityInput) bool {
@@ -151,7 +146,6 @@ func (s *DLQSuite) TestRedrive() {
 	s.Equal([]string{"profiles/user|1/avatar/up1", "switches/alice/sw1/image/up2"}, done)
 }
 
-// The first event fails again: it stays queued and the rest aren't tried.
 func (s *DLQSuite) TestRedrive_StopsAtFirstFailure() {
 	s.queued(redriveVisibility, failedRecord, agedRecord)
 	s.invoked("profiles/user|1/avatar/up1", true)

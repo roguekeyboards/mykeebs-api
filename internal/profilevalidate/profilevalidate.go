@@ -1,6 +1,5 @@
 // Package profilevalidate holds the field-level rules for a profile's
-// writable body, shared by the REST handlers and the MCP tools so the rules
-// can't drift.
+// writable body.
 package profilevalidate
 
 import (
@@ -13,10 +12,10 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// FieldError reports that Name (a JSON pointer-ish field path, e.g.
-// "username" or "links[0].url") failed validation for the stated Reason.
+// FieldError reports that Field, a path such as "username" or
+// "links[0].url", failed for Reason.
 type FieldError struct {
-	Name   string
+	Field  string
 	Reason string
 }
 
@@ -69,28 +68,28 @@ func Validate(p repository.Profile) []FieldError {
 
 	if !validUsername(p.Username) {
 		errs = append(errs, FieldError{
-			Name:   "username",
+			Field:  "username",
 			Reason: "must be 3-32 characters of lowercase letters, digits, hyphen, period, or underscore, not starting or ending with a period, hyphen, or underscore, with no consecutive periods",
 		})
 	}
 
 	if p.DiscordUsername != nil && !validDiscordUsername(*p.DiscordUsername) {
 		errs = append(errs, FieldError{
-			Name:   "discord_username",
+			Field:  "discord_username",
 			Reason: "must be 2-32 characters of lowercase letters, digits, period, or underscore, not starting or ending with a period or underscore, with no consecutive periods",
 		})
 	}
 
 	if p.Bio != nil && utf8.RuneCountInString(*p.Bio) > maxBio {
 		errs = append(errs, FieldError{
-			Name:   "bio",
+			Field:  "bio",
 			Reason: "must be at most 500 characters",
 		})
 	}
 
 	if len(p.Links) > maxLinks {
 		errs = append(errs, FieldError{
-			Name:   "links",
+			Field:  "links",
 			Reason: "must have at most 5 entries",
 		})
 	}
@@ -98,7 +97,7 @@ func Validate(p repository.Profile) []FieldError {
 
 	if !validCurrency(p.Preferences.Currency) {
 		errs = append(errs, FieldError{
-			Name:   "preferences.currency",
+			Field:  "preferences.currency",
 			Reason: "must be a 3-letter uppercase ISO 4217 currency code",
 		})
 	}
@@ -112,18 +111,18 @@ func validateLinks(links []repository.ProfileLink) []FieldError {
 	for i, l := range links {
 		if strings.TrimSpace(l.Name) == "" {
 			errs = append(errs, FieldError{
-				Name:   linkField(i, "name"),
+				Field:  linkField(i, "name"),
 				Reason: "must not be blank",
 			})
 		} else if utf8.RuneCountInString(l.Name) > maxLinkName {
 			errs = append(errs, FieldError{
-				Name:   linkField(i, "name"),
+				Field:  linkField(i, "name"),
 				Reason: "must be at most 32 characters",
 			})
 		}
 
 		if reason := badLinkURL(l.URL); reason != "" {
-			errs = append(errs, FieldError{Name: linkField(i, "url"), Reason: reason})
+			errs = append(errs, FieldError{Field: linkField(i, "url"), Reason: reason})
 		}
 	}
 

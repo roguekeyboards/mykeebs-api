@@ -95,8 +95,6 @@ func (s *RejectionsSuite) TestKeepsNewestPerKey() {
 	}, rs)
 }
 
-// Truncation is judged on the rows the query returned, before duplicate
-// keys are dropped.
 func (s *RejectionsSuite) TestTruncated() {
 	start := time.Now()
 	s.started(start)
@@ -112,8 +110,6 @@ func (s *RejectionsSuite) TestTruncated() {
 	s.Len(rs, 1)
 }
 
-// Results are newest first, so a review line comes before the decision
-// line it reviews.
 func (s *RejectionsSuite) reviewedResults(start time.Time) {
 	s.started(start)
 	s.results(logtypes.QueryStatusComplete,
@@ -124,7 +120,6 @@ func (s *RejectionsSuite) reviewedResults(start time.Time) {
 	)
 }
 
-// avatar stores owner's avatar at path with status.
 func (s *RejectionsSuite) avatar(owner, path string, status repository.ImageStatus) {
 	p := repository.ProfileImageKey(path)
 	s.profiles.EXPECT().Get(mock.Anything, owner).Return(&repository.Profile{AvatarPath: &p, AvatarStatus: status}, nil)
@@ -161,8 +156,6 @@ func (s *RejectionsSuite) TestAllIncludesReviewedAndTakedowns() {
 	}, rs)
 }
 
-// Only the latest review counts: a rejection upheld and later approved
-// shows as approved.
 func (s *RejectionsSuite) TestLatestReviewWins() {
 	start := time.Now()
 	s.started(start)
@@ -178,8 +171,6 @@ func (s *RejectionsSuite) TestLatestReviewWins() {
 	s.Equal(ActionApproved, rs[0].Review.Action)
 }
 
-// A takedown later reversed stays in the history, with the approval as
-// its review.
 func (s *RejectionsSuite) TestReversedTakedown() {
 	start := time.Now()
 	s.started(start)
@@ -197,8 +188,6 @@ func (s *RejectionsSuite) TestReversedTakedown() {
 	s.Equal(ActionApproved, rs[0].Review.Action)
 }
 
-// An image its owner replaced or deleted, or one approved without a
-// recorded review, has nothing left to decide.
 func (s *RejectionsSuite) TestHidesImagesNoLongerRejected() {
 	start := time.Now()
 	s.started(start)

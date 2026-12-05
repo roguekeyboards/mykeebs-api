@@ -181,7 +181,7 @@ func decodeArtisanInput(
 		problem.Internal(w, "failed to validate artisan")
 		return repository.Artisan{}, false
 	}
-	if !writeReferenceErrors(w, fieldErrs) {
+	if !writeArtisanRefErrors(w, fieldErrs) {
 		return repository.Artisan{}, false
 	}
 

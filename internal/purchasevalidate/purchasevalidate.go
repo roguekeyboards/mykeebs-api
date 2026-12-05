@@ -1,7 +1,6 @@
 // Package purchasevalidate holds the purchase rule api/openapi.yaml can't
 // express: delivery_date and estimated_delivery_date can't be before
-// order_date. Shared by the REST handlers and the MCP tools so the rule
-// can't drift.
+// order_date.
 package purchasevalidate
 
 import (
@@ -45,8 +44,7 @@ func BulkPurchases(ps repository.BulkPurchases) []FieldError {
 	return errs
 }
 
-// dates compares the dates as strings, which orders correctly because both
-// transports have already checked they're YYYY-MM-DD.
+// dates expects YYYY-MM-DD dates, which order correctly as strings.
 func dates(prefix string, orderDate, deliveryDate, estimatedDeliveryDate *string) []FieldError {
 	if orderDate == nil {
 		return nil

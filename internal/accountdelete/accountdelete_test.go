@@ -68,7 +68,6 @@ func (s *DeleteSuite) SetupTest() {
 	s.logs.Reset()
 }
 
-// ctx is alice's request context, logging to s.logs.
 func (s *DeleteSuite) ctx() context.Context {
 	ctx := apictx.WithUserID(s.T().Context(), "alice")
 	return log.WithLogger(ctx, slog.New(slog.NewTextHandler(&s.logs, nil)))
