@@ -107,12 +107,8 @@ func (b Build) ToAPI(ctx context.Context, build repository.Build, isOwner bool, 
 	return out, nil
 }
 
-// ToRepo maps a generated BuildInput (already schema-validated by the
-// OpenAPI request validator) to a repository.Build. It does not set UserID
-// or ID - those come from the request's path/caller, not the body, and stay
-// the handler's responsibility. Images is never set here - a build's images
-// are managed entirely through the dedicated image endpoints, never carried
-// in a build write.
+// ToRepo maps a BuildInput to a repository.Build, leaving UserID, ID and
+// Images unset.
 func (b Build) ToRepo(in api.BuildInput) repository.Build {
 	return repository.Build{
 		Keyboard:      in.Keyboard,
@@ -328,12 +324,9 @@ func (b Build) pcbRefToAPI(p *repository.KeyboardPCB) *api.BuildPCBRef {
 	}
 }
 
-// switchEntriesResolvedToAPI resolves each entry's Switch id into a
-// denormalized reference via a per-entry SwitchRepo.Get call, run
-// concurrently across entries since each only touches its own out[i]. Also
-// returns the summed cost across entries with a known per-unit price: an
-// entry contributes [repository.BulkPurchases.UnitPrice]*Count, or is excluded
-// rather than guessed at when no purchase has both a price and a quantity.
+// switchEntriesResolvedToAPI prices each entry at
+// [repository.BulkPurchases.UnitPrice]*Count, leaving out entries with no
+// known unit price.
 func (b Build) switchEntriesResolvedToAPI(
 	ctx context.Context, ownerID string, entries []repository.BuildSwitchEntry, isOwner bool,
 ) (*[]api.BuildSwitchEntryResolved, *float64, error) {

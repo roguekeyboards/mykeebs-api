@@ -302,8 +302,7 @@ func (s *HandleGetKeyboardSuite) TestOtherUsersPublicKeyboardShowPriceToOthersFa
 	_, out, err := handler(callerContext(s.T()), nil, schema.GetKeyboardInput{KeyboardID: "kb-1", UserID: otherID})
 
 	s.Require().NoError(err)
-	s.Require().NotNil(out.Keyboard.Purchase)
-	s.Nil(out.Keyboard.Purchase.Price)
+	s.Nil(out.Keyboard.Purchase)
 }
 
 func (s *HandleGetKeyboardSuite) TestOwner_AlwaysIncludesPriceAndCurrency() {

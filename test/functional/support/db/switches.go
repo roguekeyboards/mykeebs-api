@@ -40,6 +40,7 @@ func plainSwitch(ownerID, id, visibility string) map[string]any {
 			"vendor":       "NovelKeys",
 			"price":        0.35,
 			"order_status": "Delivered",
+			"quantity":     70,
 		}},
 	}
 }
@@ -73,8 +74,9 @@ func switchWithImage(ownerID, id, visibility string) map[string]any {
 		"visibility": visibility,
 		"version":    0,
 		"purchases": []map[string]any{{
-			"vendor": "NovelKeys",
-			"price":  0.35,
+			"vendor":   "NovelKeys",
+			"price":    0.35,
+			"quantity": 70,
 		}},
 		"image_path": fmt.Sprintf("switches/%s/%s/image/up1", ownerID, id),
 	}

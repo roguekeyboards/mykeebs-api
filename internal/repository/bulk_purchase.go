@@ -14,42 +14,30 @@ type BulkPurchase struct {
 	DeliveryDate          *string  `dynamodbav:"delivery_date,omitempty" json:"delivery_date,omitempty"`
 	EstimatedDeliveryDate *string  `dynamodbav:"estimated_delivery_date,omitempty" json:"estimated_delivery_date,omitempty"`
 	OrderStatus           *string  `dynamodbav:"order_status,omitempty" json:"order_status,omitempty"`
-	Quantity              *int     `dynamodbav:"quantity,omitempty" json:"quantity,omitempty"`
+	Quantity              int      `dynamodbav:"quantity" json:"quantity"`
 }
 
 // BulkPurchases is every order of one switch or EC part. The units are
 // interchangeable, so a build draws on all of them at their average cost.
 type BulkPurchases []BulkPurchase
 
-// WithoutEmpty drops purchases with no field set, returning nil if none
-// remain.
-func (ps BulkPurchases) WithoutEmpty() BulkPurchases {
-	var out BulkPurchases
-	for _, p := range ps {
-		if p != (BulkPurchase{}) {
-			out = append(out, p)
-		}
-	}
-	return out
-}
-
 func (p BulkPurchase) cancelled() bool {
 	return p.OrderStatus != nil && *p.OrderStatus == "Cancelled"
 }
 
-// TotalQuantity sums the non-Cancelled purchases with a known quantity, or
-// returns nil if none has one.
+// TotalQuantity sums the non-Cancelled purchases, or returns nil if every
+// purchase is Cancelled or there are none.
 func (ps BulkPurchases) TotalQuantity() *int {
 	var total int
-	known := false
+	counted := false
 	for _, p := range ps {
-		if p.Quantity == nil || p.cancelled() {
+		if p.cancelled() {
 			continue
 		}
-		total += *p.Quantity
-		known = true
+		total += p.Quantity
+		counted = true
 	}
-	if !known {
+	if !counted {
 		return nil
 	}
 	return &total
@@ -59,8 +47,8 @@ func (ps BulkPurchases) TotalQuantity() *int {
 func (ps BulkPurchases) DeliveredQuantity() int {
 	var total int
 	for _, p := range ps {
-		if p.Quantity != nil && p.OrderStatus != nil && *p.OrderStatus == "Delivered" {
-			total += *p.Quantity
+		if p.OrderStatus != nil && *p.OrderStatus == "Delivered" {
+			total += p.Quantity
 		}
 	}
 	return total
@@ -87,17 +75,16 @@ func (ps BulkPurchases) TotalPrice() *float64 {
 }
 
 // UnitPrice is the average price per unit across the non-Cancelled
-// purchases with both a price and a non-zero quantity, or nil if none has
-// both.
+// purchases with a price, or nil if none has one.
 func (ps BulkPurchases) UnitPrice() *float64 {
 	var price float64
 	var quantity int
 	for _, p := range ps {
-		if p.Price == nil || p.Quantity == nil || *p.Quantity == 0 || p.cancelled() {
+		if p.Price == nil || p.cancelled() {
 			continue
 		}
 		price += *p.Price
-		quantity += *p.Quantity
+		quantity += p.Quantity
 	}
 	if quantity == 0 {
 		return nil

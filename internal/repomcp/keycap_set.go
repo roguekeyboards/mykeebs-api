@@ -140,26 +140,14 @@ func (ks KeycapSet) kitPurchaseFromMCP(p *schema.KeycapKitPurchaseInput) reposit
 	}
 }
 
-// Dates pass through as strings, unlike repoapi's mapping, so this can't
-// fail on a malformed one. Mirrors [Keyboard.purchaseToMCP].
 func (ks KeycapSet) kitPurchaseToMCP(p repository.KeycapKitPurchase, isOwner bool, ownerPrefs repository.ProfilePreferences) *schema.KeycapKitPurchase {
-	if p == (repository.KeycapKitPurchase{}) {
+	kp := Keyboard{}.purchaseToMCP(repository.KeyboardPurchase(p), isOwner, ownerPrefs)
+	if kp == nil {
 		return nil
 	}
 
-	out := &schema.KeycapKitPurchase{
-		Vendor:                p.Vendor,
-		OrderDate:             p.OrderDate,
-		DeliveryDate:          p.DeliveryDate,
-		EstimatedDeliveryDate: p.EstimatedDeliveryDate,
-		OrderStatus:           p.OrderStatus,
-	}
-	if ownerPrefs.ShowPriceSingle(isOwner) {
-		out.Price = p.Price
-	}
-	out.Currency = ownerPrefs.CurrencyFor(out.Price)
-
-	return out
+	out := schema.KeycapKitPurchase(*kp)
+	return &out
 }
 
 // validPrimaryKitID returns primaryKitID unchanged if it names a kit still

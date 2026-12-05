@@ -75,10 +75,8 @@ func (ks KeycapSet) ToAPI(ctx context.Context, set repository.KeycapSet, isOwner
 	return out, nil
 }
 
-// ToRepo maps a generated KeycapSetInput (already schema-validated by the
-// OpenAPI request validator) to a repository.KeycapSet. It does not set
-// UserID or ID - those come from the request's path/caller, not the body,
-// and stay the handler's responsibility.
+// ToRepo maps a KeycapSetInput to a repository.KeycapSet, leaving UserID, ID
+// and the kits unset.
 func (ks KeycapSet) ToRepo(in api.KeycapSetInput) repository.KeycapSet {
 	return repository.KeycapSet{
 		Brand:        in.Brand,
@@ -99,15 +97,7 @@ func (ks KeycapSet) StripPrices(out *api.KeycapSet) {
 		return
 	}
 	for i := range *out.Kits {
-		kit := &(*out.Kits)[i]
-		if kit.Purchase == nil {
-			continue
-		}
-		kit.Purchase.Price = nil
-		kit.Purchase.Currency = nil
-		if *kit.Purchase == (api.Purchase{}) {
-			kit.Purchase = nil
-		}
+		(*out.Kits)[i].Purchase = Keyboard{}.stripPurchasePrice((*out.Kits)[i].Purchase)
 	}
 }
 
@@ -133,10 +123,8 @@ func (ks KeycapSet) KitToAPI(ctx context.Context, k repository.KeycapKit, isOwne
 	}, nil
 }
 
-// KitToRepo maps a generated KeycapKitInput (already schema-validated by
-// the OpenAPI request validator) to a repository.KeycapKit. It does not
-// set KitID - that's the handler's responsibility (server-generated on
-// create).
+// KitToRepo maps a KeycapKitInput to a repository.KeycapKit, leaving KitID
+// and the image unset.
 func (ks KeycapSet) KitToRepo(in api.KeycapKitInput) repository.KeycapKit {
 	return repository.KeycapKit{
 		Name:     in.Name,
@@ -145,72 +133,13 @@ func (ks KeycapSet) KitToRepo(in api.KeycapKitInput) repository.KeycapKit {
 }
 
 func (ks KeycapSet) kitPurchaseToAPI(p repository.KeycapKitPurchase, isOwner bool, ownerPrefs repository.ProfilePreferences) (*api.Purchase, error) {
-	if p == (repository.KeycapKitPurchase{}) {
-		return nil, nil //nolint:nilnil // no purchase data is a valid, expected result
-	}
-
-	out := &api.Purchase{
-		Vendor:      p.Vendor,
-		OrderStatus: p.OrderStatus,
-	}
-	if ownerPrefs.ShowPriceSingle(isOwner) {
-		out.Price = p.Price
-	}
-	out.Currency = ownerPrefs.CurrencyFor(out.Price)
-	if p.OrderDate != nil {
-		d, err := parseAPIDate(*p.OrderDate)
-		if err != nil {
-			return nil, fmt.Errorf("parsing order_date: %w", err)
-		}
-		out.OrderDate = d
-	}
-	if p.DeliveryDate != nil {
-		d, err := parseAPIDate(*p.DeliveryDate)
-		if err != nil {
-			return nil, fmt.Errorf("parsing delivery_date: %w", err)
-		}
-		out.DeliveryDate = d
-	}
-	if p.EstimatedDeliveryDate != nil {
-		d, err := parseAPIDate(*p.EstimatedDeliveryDate)
-		if err != nil {
-			return nil, fmt.Errorf("parsing estimated_delivery_date: %w", err)
-		}
-		out.EstimatedDeliveryDate = d
-	}
-
-	return out, nil
+	return Keyboard{}.purchaseToAPI(repository.KeyboardPurchase(p), isOwner, ownerPrefs)
 }
 
 func (ks KeycapSet) kitPurchaseToRepo(p *api.PurchaseInput) repository.KeycapKitPurchase {
-	if p == nil {
-		return repository.KeycapKitPurchase{}
-	}
-
-	out := repository.KeycapKitPurchase{
-		Vendor:      p.Vendor,
-		Price:       p.Price,
-		OrderStatus: p.OrderStatus,
-	}
-	if p.OrderDate != nil {
-		s := p.OrderDate.Format(dateLayout)
-		out.OrderDate = &s
-	}
-	if p.DeliveryDate != nil {
-		s := p.DeliveryDate.Format(dateLayout)
-		out.DeliveryDate = &s
-	}
-	if p.EstimatedDeliveryDate != nil {
-		s := p.EstimatedDeliveryDate.Format(dateLayout)
-		out.EstimatedDeliveryDate = &s
-	}
-
-	return out
+	return repository.KeycapKitPurchase(Keyboard{}.purchaseToRepo(p))
 }
 
-// validPrimaryKitID returns primaryKitID unchanged if it names a kit still
-// present in kits, or nil otherwise (never set, or naming a since-deleted
-// kit) - callers must not surface a dangling reference.
 func validPrimaryKitID(primaryKitID *string, kits map[string]repository.KeycapKit) *string {
 	if primaryKitID == nil {
 		return nil

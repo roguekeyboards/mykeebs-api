@@ -115,10 +115,8 @@ func validate(ctx context.Context, purchases repository.BulkPurchases, req Reque
 		switch {
 		case p.OrderStatus == nil || *p.OrderStatus != "Delivered":
 			errs = append(errs, FieldError{Field: field + ".purchase", Reason: fmt.Sprintf("purchase %d isn't Delivered", e.Purchase)})
-		case p.Quantity == nil:
-			errs = append(errs, FieldError{Field: field + ".purchase", Reason: fmt.Sprintf("purchase %d has no quantity", e.Purchase)})
-		case e.Count < 1 || e.Count > *p.Quantity:
-			errs = append(errs, FieldError{Field: field + ".count", Reason: fmt.Sprintf("must be between 1 and purchase %d's quantity, %d", e.Purchase, *p.Quantity)})
+		case e.Count < 1 || e.Count > p.Quantity:
+			errs = append(errs, FieldError{Field: field + ".count", Reason: fmt.Sprintf("must be between 1 and purchase %d's quantity, %d", e.Purchase, p.Quantity)})
 		}
 	}
 	return errs
@@ -147,9 +145,9 @@ func divide(sw repository.Switch, req Request) (copied repository.Switch, change
 			continue
 		}
 
-		quantity := *p.Quantity
+		quantity := p.Quantity
 		share, rest := p, p
-		share.Quantity = &count
+		share.Quantity = count
 		if p.Price != nil {
 			sharePrice := cents(*p.Price * float64(count) / float64(quantity))
 			restPrice := cents(*p.Price - sharePrice)
@@ -159,8 +157,7 @@ func divide(sw repository.Switch, req Request) (copied repository.Switch, change
 
 		change := repository.PurchaseSplit{Index: i, Quantity: quantity}
 		if count < quantity {
-			left := quantity - count
-			rest.Quantity = &left
+			rest.Quantity = quantity - count
 			change.Rest = &rest
 		}
 		changes.Purchases = append(changes.Purchases, change)

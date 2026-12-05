@@ -404,6 +404,20 @@ func (s *KeyboardToAPISuite) TestStripPrices_OnlyPriceSet_DropsPurchase() {
 	s.Nil(out.Purchase)
 }
 
+func (s *KeyboardToAPISuite) TestPriceOnlyPurchase_HiddenOnGetMatchesStrippedList() {
+	kb := repository.Keyboard{ID: "kb1", Purchase: repository.KeyboardPurchase{Price: floatPtr(199.99)}}
+	prefs := repository.ProfilePreferences{Currency: "EUR"}
+
+	got, err := Keyboard{}.ToAPI(s.T().Context(), kb, false, prefs)
+	s.Require().NoError(err)
+	listed, err := Keyboard{}.ToAPI(s.T().Context(), kb, true, prefs)
+	s.Require().NoError(err)
+	Keyboard{}.StripPrices(&listed)
+
+	s.Nil(got.Purchase)
+	s.Equal(got.Purchase, listed.Purchase)
+}
+
 func (s *KeyboardToAPISuite) TestStripPrices_ClearsTotalCostAndPartPrices() {
 	price, currency, vendor := 30.0, "EUR", "Amazon"
 	out := api.Keyboard{

@@ -18,7 +18,7 @@ func TestECPartValidateSuite(t *testing.T) {
 }
 
 func (s *ECPartValidateSuite) TestValidInputForEveryType_NoErrors() {
-	purchases := []schema.ECPartPurchaseInput{{Price: new(30.0), Quantity: new(90), OrderDate: new("2026-11-01")}}
+	purchases := []schema.ECPartPurchaseInput{{Price: new(30.0), Quantity: 90, OrderDate: new("2026-11-01")}}
 
 	for _, in := range []schema.ECPartInput{
 		{PartType: "domes", Domes: &schema.ECDomes{Weight: new(0.0)}},
@@ -39,7 +39,7 @@ func (s *ECPartValidateSuite) TestInvalidInput_ReportsEveryField() {
 		Sliders:    &schema.ECSliders{Size: new("3U"), Stem: new("Alps")},
 		Housings:   &schema.ECHousings{Size: new("1u")},
 		Rings:      &schema.ECRings{Thickness: new(-0.2)},
-		Purchases:  []schema.ECPartPurchaseInput{{Price: new(-1.0), Quantity: new(0)}},
+		Purchases:  []schema.ECPartPurchaseInput{{Price: new(-1.0), Quantity: 0}},
 		Visibility: "friends",
 	}
 

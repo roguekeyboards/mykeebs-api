@@ -72,11 +72,9 @@ func (k Keyboard) galleryImage(img repository.KeyboardImage) galleryImage {
 	}
 }
 
-// ToRepo maps a generated KeyboardInput (already schema-validated by the
-// OpenAPI request validator) to a repository.Keyboard. It does not set
-// UserID or ID - those come from the request's path/caller, not the body,
-// and stay the handler's responsibility. Plates and PCBs have their own
-// routes, so the input carries neither.
+// ToRepo maps a KeyboardInput to a repository.Keyboard, leaving UserID, ID
+// and Images unset. Plates and PCBs have their own routes, so the input
+// carries neither.
 func (k Keyboard) ToRepo(in api.KeyboardInput) repository.Keyboard {
 	return repository.Keyboard{
 		Brand:      in.Brand,
@@ -203,7 +201,7 @@ func (k Keyboard) PlateToAPI(p repository.KeyboardPlate, isOwner bool, ownerPref
 	}, nil
 }
 
-// PlateToRepo maps a plate request body. ID is left for the handler to set.
+// PlateToRepo maps a plate request body, leaving ID unset.
 func (k Keyboard) PlateToRepo(in api.KeyboardPlateInput) repository.KeyboardPlate {
 	return repository.KeyboardPlate{
 		Material:  in.Material,
@@ -247,7 +245,7 @@ func (k Keyboard) PCBToAPI(p repository.KeyboardPCB, isOwner bool, ownerPrefs re
 	}, nil
 }
 
-// PCBToRepo maps a PCB request body. ID is left for the handler to set.
+// PCBToRepo maps a PCB request body, leaving ID unset.
 func (k Keyboard) PCBToRepo(in api.KeyboardPCBInput) repository.KeyboardPCB {
 	return repository.KeyboardPCB{
 		Thickness:    in.Thickness,
@@ -259,10 +257,6 @@ func (k Keyboard) PCBToRepo(in api.KeyboardPCBInput) repository.KeyboardPCB {
 }
 
 func (k Keyboard) purchaseToAPI(p repository.KeyboardPurchase, isOwner bool, ownerPrefs repository.ProfilePreferences) (*api.Purchase, error) {
-	if p == (repository.KeyboardPurchase{}) {
-		return nil, nil //nolint:nilnil // no purchase data is a valid, expected result
-	}
-
 	out := &api.Purchase{
 		Vendor:      p.Vendor,
 		OrderStatus: p.OrderStatus,
@@ -291,6 +285,9 @@ func (k Keyboard) purchaseToAPI(p repository.KeyboardPurchase, isOwner bool, own
 			return nil, fmt.Errorf("parsing estimated_delivery_date: %w", err)
 		}
 		out.EstimatedDeliveryDate = d
+	}
+	if *out == (api.Purchase{}) {
+		return nil, nil //nolint:nilnil // nothing the caller may see is a valid, expected result
 	}
 
 	return out, nil

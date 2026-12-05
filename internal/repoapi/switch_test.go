@@ -57,7 +57,7 @@ func fullRepoSwitch() repository.Switch {
 			DeliveryDate:          strPtr("2026-01-22"),
 			EstimatedDeliveryDate: strPtr("2026-03-31"),
 			OrderStatus:           strPtr("Delivered"),
-			Quantity:              intPtr(90),
+			Quantity:              90,
 		}},
 		Notes:      strPtr("smooth"),
 		Visibility: repository.VisibilityPrivate,
@@ -316,7 +316,7 @@ func (s *SwitchToRepoSuite) TestFullRoundTrip_PreservesEveryField() {
 			DeliveryDate:          &deliveryDate,
 			EstimatedDeliveryDate: &estimatedDeliveryDate,
 			OrderStatus:           strPtr("Delivered"),
-			Quantity:              intPtr(90),
+			Quantity:              90,
 		}},
 		Notes:      strPtr("smooth"),
 		Visibility: api.VisibilityPrivate,
@@ -387,9 +387,9 @@ func (s *SwitchToRepoSuite) TestEmptyPurchasesSent_ClearsPurchases() {
 
 func (s *SwitchToAPISuite) TestPurchases_KeepsOrderAndTotalsQuantity() {
 	sw := repository.Switch{ID: "sw1", Purchases: repository.BulkPurchases{
-		{Vendor: strPtr("Undated"), Quantity: intPtr(10)},
-		{Vendor: strPtr("Later"), OrderDate: strPtr("2026-11-23"), Quantity: intPtr(70)},
-		{Vendor: strPtr("Earlier"), OrderDate: strPtr("2026-03-01"), Quantity: intPtr(70)},
+		{Vendor: strPtr("Undated"), Quantity: 10},
+		{Vendor: strPtr("Later"), OrderDate: strPtr("2026-11-23"), Quantity: 70},
+		{Vendor: strPtr("Earlier"), OrderDate: strPtr("2026-03-01"), Quantity: 70},
 	}}
 
 	out, err := Switch{}.ToAPI(s.T().Context(), sw, true, repository.ProfilePreferences{}, availability.Usage{})
@@ -401,23 +401,32 @@ func (s *SwitchToAPISuite) TestPurchases_KeepsOrderAndTotalsQuantity() {
 	s.Equal(intPtr(150), out.TotalQuantity)
 }
 
-func (s *SwitchToAPISuite) TestStripPrices_ClearsEveryPurchaseDroppingEmptyOnes() {
+func (s *SwitchToAPISuite) TestStripPrices_ClearsEveryPurchaseKeepingTheRest() {
 	out := api.Switch{Purchases: &[]api.BulkPurchase{
-		{Price: floatPtr(8.5), Currency: strPtr("EUR"), Vendor: strPtr("CannonKeys")},
-		{Price: floatPtr(4.0), Currency: strPtr("EUR")},
+		{Price: floatPtr(4.0), Currency: strPtr("EUR"), Quantity: 10},
+		{Price: floatPtr(8.5), Currency: strPtr("EUR"), Vendor: strPtr("CannonKeys"), Quantity: 70},
 	}}
 
 	Switch{}.StripPrices(&out)
 
-	s.Equal(&[]api.BulkPurchase{{Vendor: strPtr("CannonKeys")}}, out.Purchases)
+	s.Equal(&[]api.BulkPurchase{{Quantity: 10}, {Vendor: strPtr("CannonKeys"), Quantity: 70}}, out.Purchases)
 }
 
-func (s *SwitchToAPISuite) TestStripPrices_EveryPurchaseOnlyPriced_DropsPurchases() {
-	out := api.Switch{Purchases: &[]api.BulkPurchase{{Price: floatPtr(8.5), Currency: strPtr("EUR")}}}
+func (s *SwitchToAPISuite) TestHiddenPrices_GetMatchesStrippedList() {
+	sw := repository.Switch{Purchases: repository.BulkPurchases{
+		{Price: floatPtr(4.0), Quantity: 10},
+		{Price: floatPtr(8.5), Vendor: strPtr("CannonKeys"), Quantity: 70},
+	}}
+	prefs := repository.ProfilePreferences{Currency: "EUR"}
 
-	Switch{}.StripPrices(&out)
+	got, err := Switch{}.ToAPI(s.T().Context(), sw, false, prefs, availability.Usage{})
+	s.Require().NoError(err)
+	listed, err := Switch{}.ToAPI(s.T().Context(), sw, true, prefs, availability.Usage{})
+	s.Require().NoError(err)
+	Switch{}.StripPrices(&listed)
 
-	s.Nil(out.Purchases)
+	s.Equal(&[]api.BulkPurchase{{Quantity: 10}, {Vendor: strPtr("CannonKeys"), Quantity: 70}}, got.Purchases)
+	s.Equal(got.Purchases, listed.Purchases)
 }
 
 func (s *SwitchToAPISuite) TestPurchases_DerivesOrderStatusAndTotalCostSkippingCancelled() {
@@ -454,15 +463,6 @@ func (s *SwitchToAPISuite) TestStripPrices_ClearsTotalCost() {
 	s.Nil(out.TotalCost)
 	s.Nil(out.Currency)
 	s.Equal(strPtr("Ordered"), out.OrderStatus)
-}
-
-func (s *SwitchToRepoSuite) TestEmptyPurchaseObjects_Dropped() {
-	in := api.SwitchInput{
-		Brand: "Gateron", Name: "Yellow", Type: "Linear", Visibility: api.VisibilityPrivate,
-		Purchases: &[]api.BulkPurchaseInput{{}, {Vendor: strPtr("CannonKeys")}},
-	}
-
-	s.Equal(repository.BulkPurchases{{Vendor: strPtr("CannonKeys")}}, Switch{}.ToRepo(in).Purchases)
 }
 
 func (s *SwitchToRepoSuite) TestMods_RoundTrip() {

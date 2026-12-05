@@ -539,8 +539,7 @@ func (s *GetKeycapSetSuite) TestGetKeycapSet_NonOwnerShowPriceToOthersFalse_Omit
 	s.Require().NoError(json.Unmarshal(rec.Body.Bytes(), &got))
 	s.Require().NotNil(got.Kits)
 	s.Require().Len(*got.Kits, 1)
-	s.Require().NotNil((*got.Kits)[0].Purchase)
-	s.Nil((*got.Kits)[0].Purchase.Price)
+	s.Nil((*got.Kits)[0].Purchase)
 }
 
 func (s *GetKeycapSetSuite) TestGetKeycapSet_Owner_AlwaysIncludesKitPriceAndCurrency() {

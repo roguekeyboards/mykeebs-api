@@ -164,7 +164,7 @@ var _ = Describe("Creating a switch over MCP", func() {
 						"name":       "Yellow",
 						"type":       approvedType,
 						"visibility": "private",
-						"purchases":  []map[string]any{{"price": -1}},
+						"purchases":  []map[string]any{{"price": -1, "quantity": 70}},
 					})
 					captureCreatedID(result)
 				})

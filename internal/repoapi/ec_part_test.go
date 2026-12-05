@@ -27,7 +27,7 @@ func (s *ECPartSuite) TestToAPI_MapsSubObjectAndPurchase() {
 		ID: "p1", Brand: "DynaCap", Name: "Sliders", PartType: repository.ECPartTypeSliders,
 		Sliders: &repository.ECSliders{Size: new(repository.ECPartSize2U), Stem: new(repository.ECSliderStemOEM), Material: new("POM")},
 		Purchases: repository.BulkPurchases{{
-			Vendor: new("Omnitype"), Price: new(20.0), Quantity: new(72),
+			Vendor: new("Omnitype"), Price: new(20.0), Quantity: 72,
 			OrderDate: new("2026-09-21"), DeliveryDate: new("2026-09-25"), OrderStatus: new("Delivered"),
 		}},
 		Notes:      new("smooth"),
@@ -37,7 +37,7 @@ func (s *ECPartSuite) TestToAPI_MapsSubObjectAndPurchase() {
 	out, err := ECPart{}.ToAPI(s.T().Context(), p, true, repository.ProfilePreferences{Currency: "USD"})
 
 	purchase := api.BulkPurchase{
-		Vendor: new("Omnitype"), Price: new(20.0), Currency: new("USD"), Quantity: new(72),
+		Vendor: new("Omnitype"), Price: new(20.0), Currency: new("USD"), Quantity: 72,
 		OrderDate:    &openapi_types.Date{Time: time.Date(2026, 9, 21, 0, 0, 0, 0, time.UTC)},
 		DeliveryDate: &openapi_types.Date{Time: time.Date(2026, 9, 25, 0, 0, 0, 0, time.UTC)},
 		OrderStatus:  new("Delivered"),
@@ -93,10 +93,10 @@ func (s *ECPartSuite) TestToRepo_MapsEveryField() {
 		Rings: &api.ECRings{Material: new("Silicone"), Thickness: new(0.5)},
 		Purchases: &[]api.BulkPurchaseInput{
 			{
-				Vendor: new("Omnitype"), Price: new(6.0), Quantity: new(140),
+				Vendor: new("Omnitype"), Price: new(6.0), Quantity: 140,
 				OrderDate: &openapi_types.Date{Time: time.Date(2026, 9, 21, 0, 0, 0, 0, time.UTC)},
 			},
-			{Vendor: new("Omnitype"), Quantity: new(140)},
+			{Vendor: new("Omnitype"), Quantity: 140},
 		},
 		Notes:      new("0.5mm"),
 		Visibility: api.VisibilityPrivate,
@@ -106,8 +106,8 @@ func (s *ECPartSuite) TestToRepo_MapsEveryField() {
 		Brand: "DynaCap", Name: "Rings", PartType: repository.ECPartTypeRings,
 		Rings: &repository.ECRings{Material: new("Silicone"), Thickness: new(0.5)},
 		Purchases: repository.BulkPurchases{
-			{Vendor: new("Omnitype"), Price: new(6.0), Quantity: new(140), OrderDate: new("2026-09-21")},
-			{Vendor: new("Omnitype"), Quantity: new(140)},
+			{Vendor: new("Omnitype"), Price: new(6.0), Quantity: 140, OrderDate: new("2026-09-21")},
+			{Vendor: new("Omnitype"), Quantity: 140},
 		},
 		Notes:      new("0.5mm"),
 		Visibility: repository.VisibilityPrivate,
@@ -129,14 +129,6 @@ func (s *ECPartSuite) TestToRepo_EverySubObject() {
 	s.Equal(&repository.ECHousings{Size: new(repository.ECPartSize2U), Material: new("POM")}, out.Housings)
 	s.Equal(&repository.ECSprings{Material: new("Nickel-Plated")}, out.Springs)
 	s.Nil(out.Rings)
-}
-
-func (s *ECPartSuite) TestStripPrices_DropsPurchaseLeftEmpty() {
-	out := api.ECPart{Purchases: &[]api.BulkPurchase{{Price: new(6.0), Currency: new("USD")}}}
-
-	ECPart{}.StripPrices(&out)
-
-	s.Nil(out.Purchases)
 }
 
 func (s *ECPartSuite) TestStripPrices_KeepsRestOfPurchase() {

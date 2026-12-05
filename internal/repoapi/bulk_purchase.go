@@ -66,7 +66,7 @@ func bulkPurchasesToRepo(purchases *[]api.BulkPurchaseInput) repository.BulkPurc
 	for i, p := range *purchases {
 		out[i] = bulkPurchaseToRepo(p)
 	}
-	return out.WithoutEmpty()
+	return out
 }
 
 func bulkPurchaseToRepo(p api.BulkPurchaseInput) repository.BulkPurchase {
@@ -92,23 +92,12 @@ func bulkPurchaseToRepo(p api.BulkPurchaseInput) repository.BulkPurchase {
 	return out
 }
 
-// stripBulkPurchasePrices clears price and currency from every purchase,
-// dropping any left empty.
-func stripBulkPurchasePrices(purchases *[]api.BulkPurchase) *[]api.BulkPurchase {
+func stripBulkPurchasePrices(purchases *[]api.BulkPurchase) {
 	if purchases == nil {
-		return nil
+		return
 	}
-
-	kept := make([]api.BulkPurchase, 0, len(*purchases))
-	for _, p := range *purchases {
-		p.Price = nil
-		p.Currency = nil
-		if p != (api.BulkPurchase{}) {
-			kept = append(kept, p)
-		}
+	for i := range *purchases {
+		(*purchases)[i].Price = nil
+		(*purchases)[i].Currency = nil
 	}
-	if len(kept) == 0 {
-		return nil
-	}
-	return &kept
 }

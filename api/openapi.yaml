@@ -2912,6 +2912,7 @@ components:
         Same purchase-lifecycle tracking as PurchaseInput, plus a quantity,
         for things bought in bulk: switches and EC parts.
       additionalProperties: false
+      required: [quantity]
       properties:
         vendor:
           type: string
@@ -2939,9 +2940,7 @@ components:
         quantity:
           type: integer
           minimum: 1
-          description: >
-            How many items price paid for. Needed for this purchase's cost
-            to count toward a build's total_cost.
+          description: How many were bought.
 
     BulkPurchase:
       description: >
@@ -2949,6 +2948,7 @@ components:
       allOf:
         - $ref: "#/components/schemas/Purchase"
         - type: object
+          required: [quantity]
           properties:
             price:
               $ref: "#/components/schemas/Money"
@@ -2957,9 +2957,7 @@ components:
             quantity:
               type: integer
               minimum: 1
-              description: >
-                How many items price paid for. Needed for this purchase's cost
-                to count toward a build's total_cost.
+              description: How many were bought.
 
     SwitchInput:
       type: object
@@ -2999,7 +2997,7 @@ components:
           items:
             $ref: "#/components/schemas/BulkPurchaseInput"
           description: >
-            Every order of this switch, e.g. a restock bought later. An empty purchase is dropped.
+            Every order of this switch, e.g. a restock bought later.
         notes:
           type: string
         visibility:
@@ -3046,7 +3044,7 @@ components:
           minimum: 0
           description: >
             The sum of the quantities of purchases not Cancelled. Absent
-            when none has a quantity.
+            when every purchase is Cancelled or there are none.
         available_quantity:
           type: integer
           minimum: 0
@@ -3212,7 +3210,7 @@ components:
           items:
             $ref: "#/components/schemas/BulkPurchaseInput"
           description: >
-            Every order of this part, e.g. a second kit bought later. An empty purchase is dropped.
+            Every order of this part, e.g. a second kit bought later.
         notes:
           type: string
         visibility:
@@ -3252,7 +3250,7 @@ components:
           minimum: 0
           description: >
             The sum of the quantities of purchases not Cancelled. Absent
-            when none has a quantity.
+            when every purchase is Cancelled or there are none.
         order_status:
           type: string
           description: >

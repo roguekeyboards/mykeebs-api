@@ -291,6 +291,22 @@ func (s *KeycapSetToAPISuite) TestStripPrices_ClearsKitPricesAndTotalCostKeepsRe
 	s.Nil((*out.Kits)[2].Purchase)
 }
 
+func (s *KeycapSetToAPISuite) TestPriceOnlyKitPurchase_HiddenOnGetMatchesStrippedList() {
+	set := repository.KeycapSet{ID: "ks1", Kits: map[string]repository.KeycapKit{
+		"kit1": {KitID: "kit1", Purchase: repository.KeycapKitPurchase{Price: floatPtr(120)}},
+	}}
+	prefs := repository.ProfilePreferences{Currency: "EUR"}
+
+	got, err := KeycapSet{}.ToAPI(s.T().Context(), set, false, prefs, availability.Usage{})
+	s.Require().NoError(err)
+	listed, err := KeycapSet{}.ToAPI(s.T().Context(), set, true, prefs, availability.Usage{})
+	s.Require().NoError(err)
+	KeycapSet{}.StripPrices(&listed)
+
+	s.Nil((*got.Kits)[0].Purchase)
+	s.Equal(got.Kits, listed.Kits)
+}
+
 func (s *KeycapSetToAPISuite) TestStripPrices_NoKits_ClearsTotalCost() {
 	total, currency := 155.0, "EUR"
 	out := api.KeycapSet{Id: "ks1", TotalCost: &total, Currency: &currency}

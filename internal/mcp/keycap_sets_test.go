@@ -421,8 +421,7 @@ func (s *HandleGetKeycapSetSuite) TestOtherUsersPublicKeycapSetShowPriceToOthers
 
 	s.Require().NoError(err)
 	s.Require().Len(out.KeycapSet.Kits, 1)
-	s.Require().NotNil(out.KeycapSet.Kits[0].Purchase)
-	s.Nil(out.KeycapSet.Kits[0].Purchase.Price)
+	s.Nil(out.KeycapSet.Kits[0].Purchase)
 }
 
 func (s *HandleGetKeycapSetSuite) TestOwner_AlwaysIncludesKitPriceAndCurrency() {

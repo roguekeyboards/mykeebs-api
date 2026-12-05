@@ -21,14 +21,14 @@ func (s *ECPartSuite) TestToMCP_MapsSubObjectAndPurchase() {
 	p := repository.ECPart{
 		ID: "p1", Brand: "DynaCap", Name: "Housings", PartType: repository.ECPartTypeHousings,
 		Housings:   &repository.ECHousings{Size: new(repository.ECPartSize1U), Material: new("POM")},
-		Purchases:  repository.BulkPurchases{{Vendor: new("Omnitype"), Price: new(10.0), Quantity: new(72), OrderDate: new("2026-09-21")}},
+		Purchases:  repository.BulkPurchases{{Vendor: new("Omnitype"), Price: new(10.0), Quantity: 72, OrderDate: new("2026-09-21")}},
 		Visibility: repository.VisibilityPrivate,
 	}
 
 	s.Equal(schema.ECPart{
 		ID: "p1", Brand: "DynaCap", Name: "Housings", PartType: "housings",
 		Housings:      &schema.ECHousings{Size: new("1U"), Material: new("POM")},
-		Purchases:     []schema.ECPartPurchase{{Vendor: new("Omnitype"), Price: new(10.0), Currency: new("USD"), Quantity: new(72), OrderDate: new("2026-09-21")}},
+		Purchases:     []schema.ECPartPurchase{{Vendor: new("Omnitype"), Price: new(10.0), Currency: new("USD"), Quantity: 72, OrderDate: new("2026-09-21")}},
 		TotalQuantity: new(72),
 		TotalCost:     new(10.0),
 		Currency:      new("USD"),
@@ -69,7 +69,7 @@ func (s *ECPartSuite) TestFromMCP_MapsEveryField() {
 		Housings:   &schema.ECHousings{Size: new("1U")},
 		Springs:    &schema.ECSprings{Material: new("Nickel-Plated")},
 		Rings:      &schema.ECRings{Thickness: new(0.5)},
-		Purchases:  []schema.ECPartPurchaseInput{{Vendor: new("Omnitype"), DeliveryDate: new("2026-09-25")}},
+		Purchases:  []schema.ECPartPurchaseInput{{Vendor: new("Omnitype"), DeliveryDate: new("2026-09-25"), Quantity: 140}},
 		Notes:      new("n"),
 		Visibility: "public",
 	}
@@ -81,7 +81,7 @@ func (s *ECPartSuite) TestFromMCP_MapsEveryField() {
 		Housings:   &repository.ECHousings{Size: new(repository.ECPartSize1U)},
 		Springs:    &repository.ECSprings{Material: new("Nickel-Plated")},
 		Rings:      &repository.ECRings{Thickness: new(0.5)},
-		Purchases:  repository.BulkPurchases{{Vendor: new("Omnitype"), DeliveryDate: new("2026-09-25")}},
+		Purchases:  repository.BulkPurchases{{Vendor: new("Omnitype"), DeliveryDate: new("2026-09-25"), Quantity: 140}},
 		Notes:      new("n"),
 		Visibility: repository.VisibilityPublic,
 	}, ECPart{}.FromMCP(in))
@@ -124,11 +124,4 @@ func (s *ECPartSuite) TestToMCP_NonOwner_HidesUnsharedTotalCostKeepsOrderStatus(
 	s.Equal(new("Delivered"), out.OrderStatus)
 	s.Nil(out.TotalCost)
 	s.Nil(out.Currency)
-}
-
-func (s *ECPartSuite) TestFromMCP_DropsEmptyPurchases() {
-	in := schema.ECPartInput{Brand: "DynaCap", Name: "Domes", PartType: "domes", Visibility: "private",
-		Purchases: []schema.ECPartPurchaseInput{{}, {Vendor: new("Omnitype")}}}
-
-	s.Equal(repository.BulkPurchases{{Vendor: new("Omnitype")}}, ECPart{}.FromMCP(in).Purchases)
 }
