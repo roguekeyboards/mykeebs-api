@@ -93,7 +93,7 @@ type ECPart struct {
 	Springs       *ECSprings       `json:"springs,omitempty" jsonschema:"spring details"`
 	Rings         *ECRings         `json:"rings,omitempty" jsonschema:"silencing ring details"`
 	Purchases     []ECPartPurchase `json:"purchases,omitempty" jsonschema:"every order of this part, each with where it was bought and the order's status"`
-	TotalQuantity *int             `json:"total_quantity,omitempty" jsonschema:"the sum of the quantities of purchases not Cancelled; omitted if there are none"`
+	TotalQuantity *int             `json:"total_quantity,omitempty" jsonschema:"the sum of the quantities of purchases not Cancelled; omitted if every purchase is Cancelled or there are none"`
 	OrderStatus   *string          `json:"order_status,omitempty" jsonschema:"the least-progressed order_status across purchases; a Cancelled purchase is ignored unless every purchase is Cancelled"`
 	TotalCost     *float64         `json:"total_cost,omitempty" jsonschema:"the total price of purchases not Cancelled; shown under the same rules as purchase prices"`
 	Currency      *string          `json:"currency,omitempty" jsonschema:"the owner's display currency (an ISO 4217 code) for total_cost; present exactly when total_cost is"`

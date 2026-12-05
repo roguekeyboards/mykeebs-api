@@ -140,7 +140,6 @@ func (ks KeycapSet) kitPurchaseToRepo(p *api.PurchaseInput) repository.KeycapKit
 	return repository.KeycapKitPurchase(Keyboard{}.purchaseToRepo(p))
 }
 
-// validPrimaryKitID returns primaryKitID if it names a kit in kits, or nil.
 func validPrimaryKitID(primaryKitID *string, kits map[string]repository.KeycapKit) *string {
 	if primaryKitID == nil {
 		return nil

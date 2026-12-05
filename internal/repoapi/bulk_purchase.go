@@ -92,7 +92,6 @@ func bulkPurchaseToRepo(p api.BulkPurchaseInput) repository.BulkPurchase {
 	return out
 }
 
-// stripBulkPurchasePrices clears price and currency from every purchase.
 func stripBulkPurchasePrices(purchases *[]api.BulkPurchase) {
 	if purchases == nil {
 		return

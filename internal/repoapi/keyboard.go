@@ -72,9 +72,9 @@ func (k Keyboard) galleryImage(img repository.KeyboardImage) galleryImage {
 	}
 }
 
-// ToRepo maps a KeyboardInput to a repository.Keyboard, leaving UserID and
-// ID unset. Plates and PCBs have their own routes, so the input carries
-// neither.
+// ToRepo maps a KeyboardInput to a repository.Keyboard, leaving UserID, ID
+// and Images unset. Plates and PCBs have their own routes, so the input
+// carries neither.
 func (k Keyboard) ToRepo(in api.KeyboardInput) repository.Keyboard {
 	return repository.Keyboard{
 		Brand:      in.Brand,

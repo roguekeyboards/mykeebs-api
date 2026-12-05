@@ -2940,8 +2940,7 @@ components:
         quantity:
           type: integer
           minimum: 1
-          description: >
-            How many items price paid for.
+          description: How many were bought.
 
     BulkPurchase:
       description: >
@@ -2958,7 +2957,7 @@ components:
             quantity:
               type: integer
               minimum: 1
-              description: How many items price paid for.
+              description: How many were bought.
 
     SwitchInput:
       type: object
@@ -3045,7 +3044,7 @@ components:
           minimum: 0
           description: >
             The sum of the quantities of purchases not Cancelled. Absent
-            when there are none.
+            when every purchase is Cancelled or there are none.
         available_quantity:
           type: integer
           minimum: 0
@@ -3251,7 +3250,7 @@ components:
           minimum: 0
           description: >
             The sum of the quantities of purchases not Cancelled. Absent
-            when there are none.
+            when every purchase is Cancelled or there are none.
         order_status:
           type: string
           description: >

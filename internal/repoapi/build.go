@@ -324,12 +324,9 @@ func (b Build) pcbRefToAPI(p *repository.KeyboardPCB) *api.BuildPCBRef {
 	}
 }
 
-// switchEntriesResolvedToAPI resolves each entry's Switch id into a
-// denormalized reference via a per-entry SwitchRepo.Get call, run
-// concurrently across entries since each only touches its own out[i]. Also
-// returns the summed cost across entries with a known per-unit price: an
-// entry contributes [repository.BulkPurchases.UnitPrice]*Count, or is excluded
-// rather than guessed at when no purchase has a price.
+// switchEntriesResolvedToAPI prices each entry at
+// [repository.BulkPurchases.UnitPrice]*Count, leaving out entries with no
+// known unit price.
 func (b Build) switchEntriesResolvedToAPI(
 	ctx context.Context, ownerID string, entries []repository.BuildSwitchEntry, isOwner bool,
 ) (*[]api.BuildSwitchEntryResolved, *float64, error) {
