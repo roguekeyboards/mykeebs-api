@@ -42,11 +42,16 @@ func NewProfileRepository(client *dynamodb.Client, profileTableName, usernameTab
 
 // Get implements repository.ProfileRepository.
 func (r *ProfileRepository) Get(ctx context.Context, ownerID string) (*repository.Profile, error) {
+	return r.get(ctx, ownerID, false)
+}
+
+func (r *ProfileRepository) get(ctx context.Context, ownerID string, consistent bool) (*repository.Profile, error) {
 	out, err := r.client.GetItem(ctx, &dynamodb.GetItemInput{
 		TableName: &r.profileTableName,
 		Key: map[string]types.AttributeValue{
 			"user_id": &types.AttributeValueMemberS{Value: ownerID},
 		},
+		ConsistentRead: aws.Bool(consistent),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("getting profile for user %q: %w", ownerID, err)
@@ -56,15 +61,23 @@ func (r *ProfileRepository) Get(ctx context.Context, ownerID string) (*repositor
 		return nil, repository.ErrNotFound
 	}
 
-	var p repository.Profile
-	if err := attributevalue.UnmarshalMap(out.Item, &p); err != nil {
+	p, err := unmarshalProfile(out.Item)
+	if err != nil {
 		return nil, fmt.Errorf("unmarshalling profile for user %q: %w", ownerID, err)
-	}
-	if _, ok := out.Item["preferences"]; !ok {
-		p.Preferences = repository.DefaultProfilePreferences()
 	}
 
 	return &p, nil
+}
+
+func unmarshalProfile(item map[string]types.AttributeValue) (repository.Profile, error) {
+	var p repository.Profile
+	if err := attributevalue.UnmarshalMap(item, &p); err != nil {
+		return repository.Profile{}, err
+	}
+	if _, ok := item["preferences"]; !ok {
+		p.Preferences = repository.DefaultProfilePreferences()
+	}
+	return p, nil
 }
 
 // GetPreferences implements repository.ProfileRepository. A caller with no
@@ -133,9 +146,9 @@ func (r *ProfileRepository) Create(ctx context.Context, p repository.Profile) (*
 
 // setProfileDirectoryKeys derives the sparse-GSI discriminators from p's
 // Discoverable / DiscordUsername fields, leaving each nil when the profile
-// shouldn't be in that index. Callers are expected to have already run
-// profilevalidate.Normalize on p, so a blank DiscordUsername is nil by the
-// time it gets here.
+// shouldn't be in that index. p must already be normalized by
+// [github.com/roguekeyboards/mykeebs-api/internal/profilevalidate.Normalize],
+// so a blank DiscordUsername is nil.
 func setProfileDirectoryKeys(p *repository.Profile) {
 	p.DiscoverablePK = nil
 	p.DiscordPK = nil
@@ -193,7 +206,7 @@ func (r *ProfileRepository) Update(ctx context.Context, p repository.Profile) (*
 		return nil, fmt.Errorf("updating profile: %w", repository.ErrNoUserID)
 	}
 
-	existing, err := r.Get(ctx, ownerID)
+	existing, err := r.get(ctx, ownerID, true)
 	if err != nil {
 		return nil, err
 	}
@@ -243,8 +256,8 @@ func (r *ProfileRepository) updateProfileItem(
 	// ALL_NEW is the complete post-write item - unmarshal into a zero value,
 	// not the pre-Get profile, so a REMOVEd attribute (absent from
 	// out.Attributes) doesn't survive as a stale field.
-	var updated repository.Profile
-	if err := attributevalue.UnmarshalMap(out.Attributes, &updated); err != nil {
+	updated, err := unmarshalProfile(out.Attributes)
+	if err != nil {
 		return nil, fmt.Errorf("unmarshalling updated profile for user %q: %w", ownerID, err)
 	}
 	return &updated, nil
@@ -292,7 +305,7 @@ func (r *ProfileRepository) renameProfile(
 	}
 
 	for range maxProfileMutationAttempts {
-		existing, err := r.Get(ctx, ownerID)
+		existing, err := r.get(ctx, ownerID, true)
 		if err != nil {
 			return nil, err
 		}
@@ -327,7 +340,7 @@ func (r *ProfileRepository) renameProfile(
 			},
 		})
 		if err == nil {
-			return r.Get(ctx, ownerID)
+			return r.get(ctx, ownerID, true)
 		}
 
 		switch classifyProfileRenameConflict(err) {
@@ -554,7 +567,7 @@ func (r *ProfileRepository) Delete(ctx context.Context) error {
 	}
 
 	for range maxProfileMutationAttempts {
-		p, err := r.Get(ctx, ownerID)
+		p, err := r.get(ctx, ownerID, true)
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil
 		}
@@ -590,7 +603,7 @@ func (r *ProfileRepository) Delete(ctx context.Context) error {
 		}
 
 		if profileDeleteShouldRetry(err) {
-			log.FromContext(ctx).Warn("profile delete CAS retry", log.ProfileID, ownerID)
+			log.FromContext(ctx).Warn("profile delete retry", log.ProfileID, ownerID)
 			continue
 		}
 		return fmt.Errorf("deleting profile for user %q: %w", ownerID, err)
@@ -641,9 +654,9 @@ var directoryIndexKeys = map[string]map[string]struct{}{
 // ListPublic implements repository.ProfileRepository. discordPrefix routes
 // to the discord index, else the username index; either prefix is
 // lowercased before the begins_with, matching the all-lowercase stored
-// sort keys. The handler guarantees at most one prefix. A bad cursor, or one minted
-// under a different index or prefix filter than the current call, is
-// repository.ErrInvalidCursor.
+// sort keys. discordPrefix takes precedence if both are set. A bad cursor, or
+// one minted under a different index or prefix filter than the current call,
+// is repository.ErrInvalidCursor.
 func (r *ProfileRepository) ListPublic(
 	ctx context.Context,
 	usernamePrefix, discordPrefix string,
@@ -695,9 +708,13 @@ func (r *ProfileRepository) ListPublic(
 		return nil, "", fmt.Errorf("querying discoverable profiles: %w", err)
 	}
 
-	profiles := []repository.Profile{}
-	if err := attributevalue.UnmarshalListOfMaps(out.Items, &profiles); err != nil {
-		return nil, "", fmt.Errorf("unmarshalling discoverable profiles: %w", err)
+	profiles := make([]repository.Profile, 0, len(out.Items))
+	for _, item := range out.Items {
+		p, err := unmarshalProfile(item)
+		if err != nil {
+			return nil, "", fmt.Errorf("unmarshalling discoverable profiles: %w", err)
+		}
+		profiles = append(profiles, p)
 	}
 
 	nextCursor, err := encodeCursor(out.LastEvaluatedKey, indexName, activePrefix)
