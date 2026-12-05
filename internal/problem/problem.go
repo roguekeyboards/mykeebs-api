@@ -61,11 +61,6 @@ func Internal(w http.ResponseWriter, detail string) {
 	Write(w, http.StatusInternalServerError, "https://mykeebs.info/errors/internal-error", "Internal Server Error", detail)
 }
 
-// Forbidden writes a 403 Problem response.
-func Forbidden(w http.ResponseWriter, detail string) {
-	Write(w, http.StatusForbidden, "https://mykeebs.info/errors/forbidden", "Forbidden", detail)
-}
-
 // Unauthorized writes a 401 Problem response.
 func Unauthorized(w http.ResponseWriter, detail string) {
 	Write(w, http.StatusUnauthorized, "https://mykeebs.info/errors/unauthorized", "Unauthorized", detail)

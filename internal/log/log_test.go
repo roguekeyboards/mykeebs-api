@@ -20,9 +20,6 @@ func TestDeniedReadSuite(t *testing.T) {
 	suite.Run(t, new(DeniedReadSuite))
 }
 
-// The denial is invisible to the caller by design, so this line is the only
-// signal an operator gets. Assert its contents, not just that something was
-// written.
 func (s *DeniedReadSuite) TestRecordsOwnerAndVisibility() {
 	var buf bytes.Buffer
 	logger := slog.New(slog.NewJSONHandler(&buf, nil))

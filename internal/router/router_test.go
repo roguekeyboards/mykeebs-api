@@ -135,12 +135,6 @@ func (s *ValidationErrorHandlerSuite) TestSingleFieldViolation_NamesTheField() {
 	s.Equal("name", body.InvalidParams[0].Name)
 }
 
-// kin-openapi's object-schema validation stops at the first invalid
-// property it walks within a single JSON object, even with
-// openapi3filter.Options.MultiError set - name and count are both invalid
-// here, but only one is ever reported. MultiError aggregates across
-// separate validation steps (e.g. a param plus a body), not every property
-// inside one object schema.
 func (s *ValidationErrorHandlerSuite) TestMultipleFieldViolationsInOneObject_ReportsOnlyOne() {
 	rec := s.post(`{"name":"ab","count":11}`)
 

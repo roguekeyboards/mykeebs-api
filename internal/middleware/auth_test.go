@@ -33,11 +33,6 @@ func (s *OptionalAuthSuite) SetupTest() {
 }
 
 func (s *OptionalAuthSuite) TestNoTokenProceedsAnonymously() {
-	// mockVerifier has no EXPECT() set up - if OptionalAuth called
-	// Verify at all in this case, the mock would fail the test on its
-	// own (mockery's generated mocks fail on unexpected calls by
-	// default), so this doubles as an assertion that VerifyToken is
-	// never invoked for a request with no token.
 	var calledWithUserID string
 	next := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		calledWithUserID, _ = ctxpkg.UserID(r.Context())
@@ -104,9 +99,6 @@ func (s *RequireAuthSuite) SetupTest() {
 }
 
 func (s *RequireAuthSuite) TestNoTokenIsRejectedWithMetadataURL() {
-	// mockVerifier has no EXPECT() set up - a missing token must be
-	// rejected before ever calling Verify, same as OptionalAuth's
-	// equivalent case.
 	nextCalled := false
 	next := http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
 		nextCalled = true

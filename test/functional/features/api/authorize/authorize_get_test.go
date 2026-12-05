@@ -47,6 +47,19 @@ var _ = Describe("Fetching the IdP consent page", func() {
 		})
 	})
 
+	Context("given a HEAD request", func() {
+		When("the page is requested", func() {
+			BeforeEach(func(ctx SpecContext) {
+				resp, err = client.Do(ctx, http.MethodHead, "/authorize", "", nil)
+			})
+
+			It("returns 200", func() {
+				Expect(err).NotTo(HaveOccurred())
+				Expect(resp.StatusCode).To(Equal(http.StatusOK))
+			})
+		})
+	})
+
 	Context("given a POST request", func() {
 		When("the page is requested", func() {
 			BeforeEach(func(ctx SpecContext) {

@@ -1,10 +1,6 @@
 // Package gatewayroutes builds the HTTP API's OpenAPI definition, the routes
 // API Gateway sends to ApiFunction, from api/openapi.yaml plus the few routes
-// outside it. template.yaml pulls the result in with AWS::Include rather than
-// declaring one SAM event per route: each event adds its own statement to
-// ApiFunction's resource policy, and at around 50 routes the policy outgrew
-// Lambda's 20 KB limit. With the definition written out, one wildcard
-// permission (ApiFunctionInvokePermission) covers every route.
+// outside it.
 package gatewayroutes
 
 import (
@@ -38,7 +34,7 @@ var extraRoutes = []Route{
 	// This metadata tells an unauthenticated client where to authenticate.
 	{Method: http.MethodGet, Path: "/.well-known/oauth-protected-resource"},
 	{Method: http.MethodGet, Path: "/.well-known/oauth-protected-resource/mcp"},
-	// ANY so a non-GET request reaches the handler's own 405 instead of a 404.
+	// ANY so an unsupported method reaches the app's 405 instead of a 404.
 	{Method: "ANY", Path: "/authorize"},
 	// Redirects to the pages' new home on mykeebs.com.
 	{Method: "ANY", Path: "/privacy"},
