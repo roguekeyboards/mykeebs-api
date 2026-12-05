@@ -739,8 +739,8 @@ func (s *HandleDeleteBuildSuite) TestImagesAreDeletedFromS3BeforeDB() {
 			{ImageID: "img-1", Path: key1},
 			{ImageID: "img-2", Path: key2},
 		})}, nil)
-	s.mockImages.EXPECT().DeleteBuildImage(mock.Anything, key1).Return(nil)
-	s.mockImages.EXPECT().DeleteBuildImage(mock.Anything, key2).Return(nil)
+	s.mockImages.EXPECT().Delete(mock.Anything, key1).Return(nil)
+	s.mockImages.EXPECT().Delete(mock.Anything, key2).Return(nil)
 	s.mockBuilds.EXPECT().Delete(mock.Anything, "build-1").Return(nil)
 
 	handler := handleDeleteBuild(s.mockBuilds, s.mockImages)
@@ -756,7 +756,7 @@ func (s *HandleDeleteBuildSuite) TestImageDeleteFails_ReturnsError_DoesNotDelete
 		Return(&repository.Build{ID: "build-1", Images: repository.BuildImagesMap([]repository.BuildImage{
 			{ImageID: "img-1", Path: key1},
 		})}, nil)
-	s.mockImages.EXPECT().DeleteBuildImage(mock.Anything, key1).Return(errors.New("s3 unavailable"))
+	s.mockImages.EXPECT().Delete(mock.Anything, key1).Return(errors.New("s3 unavailable"))
 
 	handler := handleDeleteBuild(s.mockBuilds, s.mockImages)
 	_, _, err := handler(callerContext(s.T()), nil, schema.DeleteBuildInput{BuildID: "build-1"})
@@ -820,7 +820,7 @@ func (s *HandleAddBuildImageSuite) TestSucceeds() {
 		})).
 		Return(nil)
 	s.mockImages.EXPECT().
-		PresignPutBuildImage(mock.Anything, mock.Anything, "image/webp", int64(524288)).
+		PresignPut(mock.Anything, mock.Anything, "image/webp", int64(524288)).
 		Return("https://example.com/upload", nil).
 		NotBefore(reserved)
 
@@ -840,7 +840,7 @@ func (s *HandleAddBuildImageSuite) TestImageLimitReached_ReturnsError() {
 	s.expectBuild(0)
 	expectUploadReserved(s.mockUploads)
 	s.mockImages.EXPECT().
-		PresignPutBuildImage(mock.Anything, mock.Anything, "image/webp", int64(524288)).
+		PresignPut(mock.Anything, mock.Anything, "image/webp", int64(524288)).
 		Return("https://example.com/upload", nil)
 	s.mockBuilds.EXPECT().
 		AddImage(mock.Anything, "build-1", mock.Anything).
@@ -897,7 +897,7 @@ func (s *HandleAddBuildImageSuite) TestPresignError_ReturnsError() {
 	s.expectBuild(0)
 	expectUploadReserved(s.mockUploads)
 	s.mockImages.EXPECT().
-		PresignPutBuildImage(mock.Anything, mock.Anything, "image/webp", int64(524288)).
+		PresignPut(mock.Anything, mock.Anything, "image/webp", int64(524288)).
 		Return("", errors.New("s3: access denied"))
 
 	handler := handleAddBuildImage(s.mockBuilds, s.mockImages, uploadlimit.New(s.mockUploads, 500))
@@ -914,7 +914,7 @@ func (s *HandleAddBuildImageSuite) TestRepositoryError_ReturnsError() {
 	s.expectBuild(0)
 	expectUploadReserved(s.mockUploads)
 	s.mockImages.EXPECT().
-		PresignPutBuildImage(mock.Anything, mock.Anything, "image/webp", int64(524288)).
+		PresignPut(mock.Anything, mock.Anything, "image/webp", int64(524288)).
 		Return("https://example.com/upload", nil)
 	s.mockBuilds.EXPECT().
 		AddImage(mock.Anything, "build-1", mock.Anything).
@@ -953,7 +953,7 @@ func (s *HandleDeleteBuildImageSuite) TestSucceeds() {
 		Return(&repository.Build{ID: "build-1", Images: repository.BuildImagesMap([]repository.BuildImage{
 			{ImageID: "img-1", Path: key},
 		})}, nil)
-	s.mockImages.EXPECT().DeleteBuildImage(mock.Anything, key).Return(nil)
+	s.mockImages.EXPECT().Delete(mock.Anything, key).Return(nil)
 	s.mockBuilds.EXPECT().DeleteImage(mock.Anything, "build-1", "img-1").Return(&key, nil)
 
 	handler := handleDeleteBuildImage(s.mockBuilds, s.mockImages)
@@ -969,7 +969,7 @@ func (s *HandleDeleteBuildImageSuite) TestDeleteImageNotFound_IdempotentNoError(
 		Return(&repository.Build{ID: "build-1", Images: repository.BuildImagesMap([]repository.BuildImage{
 			{ImageID: "img-1", Path: key},
 		})}, nil)
-	s.mockImages.EXPECT().DeleteBuildImage(mock.Anything, key).Return(nil)
+	s.mockImages.EXPECT().Delete(mock.Anything, key).Return(nil)
 	s.mockBuilds.EXPECT().DeleteImage(mock.Anything, "build-1", "img-1").Return(nil, repository.ErrNotFound)
 
 	handler := handleDeleteBuildImage(s.mockBuilds, s.mockImages)
@@ -1018,7 +1018,7 @@ func (s *HandleDeleteBuildImageSuite) TestImageDeleteFailure_ReturnsError_DoesNo
 		Return(&repository.Build{ID: "build-1", Images: repository.BuildImagesMap([]repository.BuildImage{
 			{ImageID: "img-1", Path: key},
 		})}, nil)
-	s.mockImages.EXPECT().DeleteBuildImage(mock.Anything, key).Return(errors.New("s3 delete failed"))
+	s.mockImages.EXPECT().Delete(mock.Anything, key).Return(errors.New("s3 delete failed"))
 
 	handler := handleDeleteBuildImage(s.mockBuilds, s.mockImages)
 	_, _, err := handler(callerContext(s.T()), nil, schema.DeleteBuildImageInput{BuildID: "build-1", ImageID: "img-1"})

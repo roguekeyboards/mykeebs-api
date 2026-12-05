@@ -11,20 +11,16 @@ import (
 )
 
 // cursorEnvelope is the JSON payload base64-encoded into a cursor string.
-// idx and pfx bind a cursor to the index and filter value it was minted
-// under (the directory's username/discord prefix, the builds keyboard_id);
-// List callers that take no filter leave both empty, and decoding always
-// returns "" for them, so those paths behave exactly as before this field
-// existed.
+// Idx and Pfx bind a cursor to the index and filter value it was minted
+// under; both are empty for an unfiltered List.
 type cursorEnvelope struct {
 	Key map[string]string `json:"k,omitempty"`
 	Idx string            `json:"idx,omitempty"`
 	Pfx string            `json:"pfx,omitempty"`
 }
 
-// decodeCursor reverses encodeCursor, returning a nil key (no key) for an
-// empty cursor. idx/pfx are the index name and filter value the cursor
-// was minted under, empty for callers with no filter.
+// decodeCursor reverses encodeCursor, returning a nil key for an empty
+// cursor.
 func decodeCursor(cursor string) (key map[string]types.AttributeValue, idx, pfx string, err error) {
 	if cursor == "" {
 		return nil, "", "", nil //nolint:nilnil // no key is a valid, expected result
@@ -49,10 +45,8 @@ func decodeCursor(cursor string) (key map[string]types.AttributeValue, idx, pfx 
 }
 
 // decodeOwnerCursor is decodeCursor for a List over ownerID's base-table
-// partition: a cursor that doesn't decode, or whose key isn't exactly
-// {user_id: ownerID, id}, is repository.ErrInvalidCursor rather than a
-// start key DynamoDB rejects. pfx is the filter value the cursor was
-// minted under.
+// partition: a cursor whose key isn't exactly {user_id: ownerID, id} is
+// [repository.ErrInvalidCursor].
 func decodeOwnerCursor(cursor, ownerID string) (key map[string]types.AttributeValue, pfx string, err error) {
 	key, _, pfx, err = decodeCursor(cursor)
 	if err != nil {
@@ -71,13 +65,9 @@ func decodeOwnerCursor(cursor, ownerID string) (key map[string]types.AttributeVa
 	return key, pfx, nil
 }
 
-// encodeCursor is decodeCursor's inverse. Every LastEvaluatedKey paginated
-// here is string-valued (base-table user_id/id and the directory GSI
-// keys), so a plain map[string]string round-trips it without
-// attributevalue's cursor-unfriendly type-tagged encoding. idx/pfx are
-// stamped into the envelope so a future decodeCursor call can bind the
-// cursor back to the filter it was minted under; pass "" for callers with
-// no filter.
+// encodeCursor is decodeCursor's inverse. Every paginated key is
+// string-valued, so it's stored as a plain map[string]string rather than
+// attributevalue's type-tagged encoding.
 func encodeCursor(key map[string]types.AttributeValue, idx, pfx string) (string, error) {
 	if len(key) == 0 {
 		return "", nil

@@ -47,12 +47,12 @@ func (_m *MockKeyboardImageStore) EXPECT() *MockKeyboardImageStore_Expecter {
 	return &MockKeyboardImageStore_Expecter{mock: &_m.Mock}
 }
 
-// DeleteKeyboardImage provides a mock function for the type MockKeyboardImageStore
-func (_mock *MockKeyboardImageStore) DeleteKeyboardImage(ctx context.Context, key repository.KeyboardImageKey) error {
+// Delete provides a mock function for the type MockKeyboardImageStore
+func (_mock *MockKeyboardImageStore) Delete(ctx context.Context, key repository.KeyboardImageKey) error {
 	ret := _mock.Called(ctx, key)
 
 	if len(ret) == 0 {
-		panic("no return value specified for DeleteKeyboardImage")
+		panic("no return value specified for Delete")
 	}
 
 	var r0 error
@@ -64,19 +64,19 @@ func (_mock *MockKeyboardImageStore) DeleteKeyboardImage(ctx context.Context, ke
 	return r0
 }
 
-// MockKeyboardImageStore_DeleteKeyboardImage_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteKeyboardImage'
-type MockKeyboardImageStore_DeleteKeyboardImage_Call struct {
+// MockKeyboardImageStore_Delete_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Delete'
+type MockKeyboardImageStore_Delete_Call struct {
 	*mock.Call
 }
 
-// DeleteKeyboardImage is a helper method to define mock.On call
+// Delete is a helper method to define mock.On call
 //   - ctx context.Context
 //   - key repository.KeyboardImageKey
-func (_e *MockKeyboardImageStore_Expecter) DeleteKeyboardImage(ctx any, key any) *MockKeyboardImageStore_DeleteKeyboardImage_Call {
-	return &MockKeyboardImageStore_DeleteKeyboardImage_Call{Call: _e.mock.On("DeleteKeyboardImage", ctx, key)}
+func (_e *MockKeyboardImageStore_Expecter) Delete(ctx any, key any) *MockKeyboardImageStore_Delete_Call {
+	return &MockKeyboardImageStore_Delete_Call{Call: _e.mock.On("Delete", ctx, key)}
 }
 
-func (_c *MockKeyboardImageStore_DeleteKeyboardImage_Call) Run(run func(ctx context.Context, key repository.KeyboardImageKey)) *MockKeyboardImageStore_DeleteKeyboardImage_Call {
+func (_c *MockKeyboardImageStore_Delete_Call) Run(run func(ctx context.Context, key repository.KeyboardImageKey)) *MockKeyboardImageStore_Delete_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -94,22 +94,22 @@ func (_c *MockKeyboardImageStore_DeleteKeyboardImage_Call) Run(run func(ctx cont
 	return _c
 }
 
-func (_c *MockKeyboardImageStore_DeleteKeyboardImage_Call) Return(err error) *MockKeyboardImageStore_DeleteKeyboardImage_Call {
+func (_c *MockKeyboardImageStore_Delete_Call) Return(err error) *MockKeyboardImageStore_Delete_Call {
 	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *MockKeyboardImageStore_DeleteKeyboardImage_Call) RunAndReturn(run func(ctx context.Context, key repository.KeyboardImageKey) error) *MockKeyboardImageStore_DeleteKeyboardImage_Call {
+func (_c *MockKeyboardImageStore_Delete_Call) RunAndReturn(run func(ctx context.Context, key repository.KeyboardImageKey) error) *MockKeyboardImageStore_Delete_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
-// PresignPutKeyboardImage provides a mock function for the type MockKeyboardImageStore
-func (_mock *MockKeyboardImageStore) PresignPutKeyboardImage(ctx context.Context, key repository.KeyboardImageKey, contentType string, size int64) (string, error) {
+// PresignPut provides a mock function for the type MockKeyboardImageStore
+func (_mock *MockKeyboardImageStore) PresignPut(ctx context.Context, key repository.KeyboardImageKey, contentType string, size int64) (string, error) {
 	ret := _mock.Called(ctx, key, contentType, size)
 
 	if len(ret) == 0 {
-		panic("no return value specified for PresignPutKeyboardImage")
+		panic("no return value specified for PresignPut")
 	}
 
 	var r0 string
@@ -130,21 +130,21 @@ func (_mock *MockKeyboardImageStore) PresignPutKeyboardImage(ctx context.Context
 	return r0, r1
 }
 
-// MockKeyboardImageStore_PresignPutKeyboardImage_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'PresignPutKeyboardImage'
-type MockKeyboardImageStore_PresignPutKeyboardImage_Call struct {
+// MockKeyboardImageStore_PresignPut_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'PresignPut'
+type MockKeyboardImageStore_PresignPut_Call struct {
 	*mock.Call
 }
 
-// PresignPutKeyboardImage is a helper method to define mock.On call
+// PresignPut is a helper method to define mock.On call
 //   - ctx context.Context
 //   - key repository.KeyboardImageKey
 //   - contentType string
 //   - size int64
-func (_e *MockKeyboardImageStore_Expecter) PresignPutKeyboardImage(ctx any, key any, contentType any, size any) *MockKeyboardImageStore_PresignPutKeyboardImage_Call {
-	return &MockKeyboardImageStore_PresignPutKeyboardImage_Call{Call: _e.mock.On("PresignPutKeyboardImage", ctx, key, contentType, size)}
+func (_e *MockKeyboardImageStore_Expecter) PresignPut(ctx any, key any, contentType any, size any) *MockKeyboardImageStore_PresignPut_Call {
+	return &MockKeyboardImageStore_PresignPut_Call{Call: _e.mock.On("PresignPut", ctx, key, contentType, size)}
 }
 
-func (_c *MockKeyboardImageStore_PresignPutKeyboardImage_Call) Run(run func(ctx context.Context, key repository.KeyboardImageKey, contentType string, size int64)) *MockKeyboardImageStore_PresignPutKeyboardImage_Call {
+func (_c *MockKeyboardImageStore_PresignPut_Call) Run(run func(ctx context.Context, key repository.KeyboardImageKey, contentType string, size int64)) *MockKeyboardImageStore_PresignPut_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -172,22 +172,22 @@ func (_c *MockKeyboardImageStore_PresignPutKeyboardImage_Call) Run(run func(ctx 
 	return _c
 }
 
-func (_c *MockKeyboardImageStore_PresignPutKeyboardImage_Call) Return(url string, err error) *MockKeyboardImageStore_PresignPutKeyboardImage_Call {
+func (_c *MockKeyboardImageStore_PresignPut_Call) Return(url string, err error) *MockKeyboardImageStore_PresignPut_Call {
 	_c.Call.Return(url, err)
 	return _c
 }
 
-func (_c *MockKeyboardImageStore_PresignPutKeyboardImage_Call) RunAndReturn(run func(ctx context.Context, key repository.KeyboardImageKey, contentType string, size int64) (string, error)) *MockKeyboardImageStore_PresignPutKeyboardImage_Call {
+func (_c *MockKeyboardImageStore_PresignPut_Call) RunAndReturn(run func(ctx context.Context, key repository.KeyboardImageKey, contentType string, size int64) (string, error)) *MockKeyboardImageStore_PresignPut_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
-// SignGetKeyboardImage provides a mock function for the type MockKeyboardImageStore
-func (_mock *MockKeyboardImageStore) SignGetKeyboardImage(ctx context.Context, key repository.KeyboardImageKey) (string, error) {
+// SignGet provides a mock function for the type MockKeyboardImageStore
+func (_mock *MockKeyboardImageStore) SignGet(ctx context.Context, key repository.KeyboardImageKey) (string, error) {
 	ret := _mock.Called(ctx, key)
 
 	if len(ret) == 0 {
-		panic("no return value specified for SignGetKeyboardImage")
+		panic("no return value specified for SignGet")
 	}
 
 	var r0 string
@@ -208,19 +208,19 @@ func (_mock *MockKeyboardImageStore) SignGetKeyboardImage(ctx context.Context, k
 	return r0, r1
 }
 
-// MockKeyboardImageStore_SignGetKeyboardImage_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SignGetKeyboardImage'
-type MockKeyboardImageStore_SignGetKeyboardImage_Call struct {
+// MockKeyboardImageStore_SignGet_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SignGet'
+type MockKeyboardImageStore_SignGet_Call struct {
 	*mock.Call
 }
 
-// SignGetKeyboardImage is a helper method to define mock.On call
+// SignGet is a helper method to define mock.On call
 //   - ctx context.Context
 //   - key repository.KeyboardImageKey
-func (_e *MockKeyboardImageStore_Expecter) SignGetKeyboardImage(ctx any, key any) *MockKeyboardImageStore_SignGetKeyboardImage_Call {
-	return &MockKeyboardImageStore_SignGetKeyboardImage_Call{Call: _e.mock.On("SignGetKeyboardImage", ctx, key)}
+func (_e *MockKeyboardImageStore_Expecter) SignGet(ctx any, key any) *MockKeyboardImageStore_SignGet_Call {
+	return &MockKeyboardImageStore_SignGet_Call{Call: _e.mock.On("SignGet", ctx, key)}
 }
 
-func (_c *MockKeyboardImageStore_SignGetKeyboardImage_Call) Run(run func(ctx context.Context, key repository.KeyboardImageKey)) *MockKeyboardImageStore_SignGetKeyboardImage_Call {
+func (_c *MockKeyboardImageStore_SignGet_Call) Run(run func(ctx context.Context, key repository.KeyboardImageKey)) *MockKeyboardImageStore_SignGet_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -238,12 +238,12 @@ func (_c *MockKeyboardImageStore_SignGetKeyboardImage_Call) Run(run func(ctx con
 	return _c
 }
 
-func (_c *MockKeyboardImageStore_SignGetKeyboardImage_Call) Return(url string, err error) *MockKeyboardImageStore_SignGetKeyboardImage_Call {
+func (_c *MockKeyboardImageStore_SignGet_Call) Return(url string, err error) *MockKeyboardImageStore_SignGet_Call {
 	_c.Call.Return(url, err)
 	return _c
 }
 
-func (_c *MockKeyboardImageStore_SignGetKeyboardImage_Call) RunAndReturn(run func(ctx context.Context, key repository.KeyboardImageKey) (string, error)) *MockKeyboardImageStore_SignGetKeyboardImage_Call {
+func (_c *MockKeyboardImageStore_SignGet_Call) RunAndReturn(run func(ctx context.Context, key repository.KeyboardImageKey) (string, error)) *MockKeyboardImageStore_SignGet_Call {
 	_c.Call.Return(run)
 	return _c
 }

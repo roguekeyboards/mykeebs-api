@@ -1233,10 +1233,10 @@ func (s *DeleteBuildSuite) TestDeleteBuild_ImagesPresent_DeletesEachFromS3Before
 			{ImageID: "img2", Path: key2},
 		})}, nil)
 	s.mockImages.EXPECT().
-		DeleteBuildImage(mock.Anything, key1).
+		Delete(mock.Anything, key1).
 		Return(nil)
 	s.mockImages.EXPECT().
-		DeleteBuildImage(mock.Anything, key2).
+		Delete(mock.Anything, key2).
 		Return(nil)
 	s.mockBuildRepo.EXPECT().
 		Delete(mock.Anything, "build1").
@@ -1256,7 +1256,7 @@ func (s *DeleteBuildSuite) TestDeleteBuild_ImageDeleteFails_Returns500_DoesNotDe
 			{ImageID: "img1", Path: key1},
 		})}, nil)
 	s.mockImages.EXPECT().
-		DeleteBuildImage(mock.Anything, key1).
+		Delete(mock.Anything, key1).
 		Return(errors.New("s3 unavailable"))
 
 	rec := httptest.NewRecorder()
@@ -1370,7 +1370,7 @@ func (s *AddBuildImageSuite) TestAddBuildImage_Succeeds() {
 		})).
 		Return(nil)
 	s.mockImages.EXPECT().
-		PresignPutBuildImage(mock.Anything, mock.Anything, "image/webp", int64(524288)).
+		PresignPut(mock.Anything, mock.Anything, "image/webp", int64(524288)).
 		Return("https://example.com/presigned-put", nil).
 		NotBefore(reserved)
 
@@ -1459,7 +1459,7 @@ func (s *AddBuildImageSuite) TestAddBuildImage_ImageLimitReached_Returns409() {
 	s.expectBuild(0)
 	expectUploadReserved(s.mockUploads)
 	s.mockImages.EXPECT().
-		PresignPutBuildImage(mock.Anything, mock.Anything, "image/webp", int64(524288)).
+		PresignPut(mock.Anything, mock.Anything, "image/webp", int64(524288)).
 		Return("https://example.com/presigned-put", nil)
 	s.mockBuildRepo.EXPECT().
 		AddImage(mock.Anything, "build1", mock.Anything).
@@ -1477,7 +1477,7 @@ func (s *AddBuildImageSuite) TestAddBuildImage_PresignError_Returns500() {
 	s.expectBuild(0)
 	expectUploadReserved(s.mockUploads)
 	s.mockImages.EXPECT().
-		PresignPutBuildImage(mock.Anything, mock.Anything, "image/webp", int64(524288)).
+		PresignPut(mock.Anything, mock.Anything, "image/webp", int64(524288)).
 		Return("", errors.New("s3: access denied"))
 
 	req := s.newRequest(s.ownerCtx(), `{"content_type":"image/webp","size_bytes":524288}`)
@@ -1492,7 +1492,7 @@ func (s *AddBuildImageSuite) TestAddBuildImage_RepositoryError_Returns500() {
 	s.expectBuild(0)
 	expectUploadReserved(s.mockUploads)
 	s.mockImages.EXPECT().
-		PresignPutBuildImage(mock.Anything, mock.Anything, "image/webp", int64(524288)).
+		PresignPut(mock.Anything, mock.Anything, "image/webp", int64(524288)).
 		Return("https://example.com/presigned-put", nil)
 	s.mockBuildRepo.EXPECT().
 		AddImage(mock.Anything, "build1", mock.Anything).
@@ -1538,14 +1538,14 @@ func (s *DeleteBuildImageSuite) ownerCtx() context.Context {
 
 var deleteBuildImageTestKey = repository.BuildImageKey("builds/alice/build1/images/img1")
 
-func (s *DeleteBuildImageSuite) TestDeleteBuildImage_Succeeds() {
+func (s *DeleteBuildImageSuite) TestDelete_Succeeds() {
 	s.mockBuildRepo.EXPECT().
 		Get(mock.Anything, "alice", "build1").
 		Return(&repository.Build{ID: "build1", Images: repository.BuildImagesMap([]repository.BuildImage{
 			{ImageID: "img1", Path: deleteBuildImageTestKey},
 		})}, nil)
 	s.mockImages.EXPECT().
-		DeleteBuildImage(mock.Anything, deleteBuildImageTestKey).
+		Delete(mock.Anything, deleteBuildImageTestKey).
 		Return(nil)
 	s.mockBuildRepo.EXPECT().
 		DeleteImage(mock.Anything, "build1", "img1").
@@ -1557,14 +1557,14 @@ func (s *DeleteBuildImageSuite) TestDeleteBuildImage_Succeeds() {
 	s.Equal(http.StatusNoContent, rec.Code)
 }
 
-func (s *DeleteBuildImageSuite) TestDeleteBuildImage_DeleteImageNotFound_Returns204() {
+func (s *DeleteBuildImageSuite) TestDelete_DeleteImageNotFound_Returns204() {
 	s.mockBuildRepo.EXPECT().
 		Get(mock.Anything, "alice", "build1").
 		Return(&repository.Build{ID: "build1", Images: repository.BuildImagesMap([]repository.BuildImage{
 			{ImageID: "img1", Path: deleteBuildImageTestKey},
 		})}, nil)
 	s.mockImages.EXPECT().
-		DeleteBuildImage(mock.Anything, deleteBuildImageTestKey).
+		Delete(mock.Anything, deleteBuildImageTestKey).
 		Return(nil)
 	s.mockBuildRepo.EXPECT().
 		DeleteImage(mock.Anything, "build1", "img1").
@@ -1576,7 +1576,7 @@ func (s *DeleteBuildImageSuite) TestDeleteBuildImage_DeleteImageNotFound_Returns
 	s.Equal(http.StatusNoContent, rec.Code)
 }
 
-func (s *DeleteBuildImageSuite) TestDeleteBuildImage_AlreadyAbsent_SucceedsWithoutS3Call() {
+func (s *DeleteBuildImageSuite) TestDelete_AlreadyAbsent_SucceedsWithoutS3Call() {
 	s.mockBuildRepo.EXPECT().
 		Get(mock.Anything, "alice", "build1").
 		Return(&repository.Build{ID: "build1"}, nil)
@@ -1587,7 +1587,7 @@ func (s *DeleteBuildImageSuite) TestDeleteBuildImage_AlreadyAbsent_SucceedsWitho
 	s.Equal(http.StatusNoContent, rec.Code)
 }
 
-func (s *DeleteBuildImageSuite) TestDeleteBuildImage_NotOwner_Returns404() {
+func (s *DeleteBuildImageSuite) TestDelete_NotOwner_Returns404() {
 	ctx := apictx.WithUserID(s.T().Context(), "bob")
 
 	rec := httptest.NewRecorder()
@@ -1597,7 +1597,7 @@ func (s *DeleteBuildImageSuite) TestDeleteBuildImage_NotOwner_Returns404() {
 	s.Equal("application/problem+json", rec.Header().Get("Content-Type"))
 }
 
-func (s *DeleteBuildImageSuite) TestDeleteBuildImage_Anonymous_Returns404() {
+func (s *DeleteBuildImageSuite) TestDelete_Anonymous_Returns404() {
 	rec := httptest.NewRecorder()
 	s.handler(rec, s.newRequest(s.T().Context()))
 
@@ -1605,7 +1605,7 @@ func (s *DeleteBuildImageSuite) TestDeleteBuildImage_Anonymous_Returns404() {
 	s.Equal("application/problem+json", rec.Header().Get("Content-Type"))
 }
 
-func (s *DeleteBuildImageSuite) TestDeleteBuildImage_NotFound_Returns404() {
+func (s *DeleteBuildImageSuite) TestDelete_NotFound_Returns404() {
 	s.mockBuildRepo.EXPECT().
 		Get(mock.Anything, "alice", "build1").
 		Return(nil, repository.ErrNotFound)
@@ -1617,7 +1617,7 @@ func (s *DeleteBuildImageSuite) TestDeleteBuildImage_NotFound_Returns404() {
 	s.Equal("application/problem+json", rec.Header().Get("Content-Type"))
 }
 
-func (s *DeleteBuildImageSuite) TestDeleteBuildImage_RepositoryError_Returns500() {
+func (s *DeleteBuildImageSuite) TestDelete_RepositoryError_Returns500() {
 	s.mockBuildRepo.EXPECT().
 		Get(mock.Anything, "alice", "build1").
 		Return(nil, errors.New("get item failed"))
@@ -1629,14 +1629,14 @@ func (s *DeleteBuildImageSuite) TestDeleteBuildImage_RepositoryError_Returns500(
 	s.Equal("application/problem+json", rec.Header().Get("Content-Type"))
 }
 
-func (s *DeleteBuildImageSuite) TestDeleteBuildImage_S3DeleteError_Returns500_DoesNotDeleteDBRecord() {
+func (s *DeleteBuildImageSuite) TestDelete_S3DeleteError_Returns500_DoesNotDeleteDBRecord() {
 	s.mockBuildRepo.EXPECT().
 		Get(mock.Anything, "alice", "build1").
 		Return(&repository.Build{ID: "build1", Images: repository.BuildImagesMap([]repository.BuildImage{
 			{ImageID: "img1", Path: deleteBuildImageTestKey},
 		})}, nil)
 	s.mockImages.EXPECT().
-		DeleteBuildImage(mock.Anything, deleteBuildImageTestKey).
+		Delete(mock.Anything, deleteBuildImageTestKey).
 		Return(errors.New("s3: access denied"))
 
 	rec := httptest.NewRecorder()

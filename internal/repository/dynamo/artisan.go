@@ -37,9 +37,7 @@ func (r *ArtisanRepository) List(
 	limit int,
 	cursor string,
 ) ([]repository.Artisan, string, error) {
-	// No visibility tier is readable, so nothing can match - short-circuit
-	// rather than build a Query with an empty IN(...) filter (which the
-	// expression builder below would panic constructing).
+	// The expression builder panics on an empty IN(...).
 	if len(visibilities) == 0 {
 		return []repository.Artisan{}, "", nil
 	}
@@ -149,7 +147,6 @@ func (r *ArtisanRepository) Create(ctx context.Context, a repository.Artisan) (*
 	return &a, nil
 }
 
-// artisanKey builds the base-table primary key for an artisan.
 func artisanKey(ownerID, artisanID string) map[string]types.AttributeValue {
 	return map[string]types.AttributeValue{
 		"user_id": &types.AttributeValueMemberS{Value: ownerID},
@@ -157,10 +154,7 @@ func artisanKey(ownerID, artisanID string) map[string]types.AttributeValue {
 	}
 }
 
-// Update rewrites the caller's artisan from the request body with a single
-// UpdateItem. The image attributes aren't named, so they carry forward.
-// id is the sort key, so a failed attribute_exists(id) can only mean the
-// artisan is gone -> ErrNotFound.
+// Update implements repository.ArtisanRepository.
 func (r *ArtisanRepository) Update(ctx context.Context, a repository.Artisan) (*repository.Artisan, error) {
 	ownerID, ok := apictx.UserID(ctx)
 	if !ok {
@@ -212,8 +206,7 @@ func (r *ArtisanRepository) Update(ctx context.Context, a repository.Artisan) (*
 	return &updated, nil
 }
 
-// Delete implements repository.ArtisanRepository. Idempotent: a
-// nonexistent id is not an error.
+// Delete implements repository.ArtisanRepository.
 func (r *ArtisanRepository) Delete(ctx context.Context, id string) error {
 	ownerID, ok := apictx.UserID(ctx)
 	if !ok {
@@ -272,8 +265,7 @@ func (r *ArtisanRepository) SetImagePath(ctx context.Context, id string, key rep
 	return nil
 }
 
-// ClearImagePath implements repository.ArtisanRepository. ALL_OLD reports the
-// key that was cleared, or nil when nothing was set.
+// ClearImagePath implements repository.ArtisanRepository.
 func (r *ArtisanRepository) ClearImagePath(ctx context.Context, id string) (*repository.ArtisanImageKey, error) {
 	ownerID, ok := apictx.UserID(ctx)
 	if !ok {

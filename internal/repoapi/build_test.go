@@ -228,8 +228,8 @@ func (s *BuildToAPISuite) TestImagesPopulated_SignsURLPerImage() {
 
 	d := newBuildToAPIDeps(s.T())
 	d.expectFullyResolvable()
-	d.images.EXPECT().SignGetBuildImage(mock.Anything, img1).Return("https://example.com/img1", nil)
-	d.images.EXPECT().SignGetBuildImage(mock.Anything, img2).Return("https://example.com/img2", nil)
+	d.images.EXPECT().SignGet(mock.Anything, img1).Return("https://example.com/img1", nil)
+	d.images.EXPECT().SignGet(mock.Anything, img2).Return("https://example.com/img2", nil)
 
 	out, err := d.call(context.Background(), b)
 	s.Require().NoError(err)
@@ -248,7 +248,7 @@ func (s *BuildToAPISuite) TestSignFails_ReturnsError() {
 	b.Images = map[string]repository.BuildImageEntry{"img1": {Path: imgPath}}
 
 	d := newBuildToAPIDeps(s.T())
-	d.images.EXPECT().SignGetBuildImage(mock.Anything, imgPath).Return("", errors.New("s3: access denied"))
+	d.images.EXPECT().SignGet(mock.Anything, imgPath).Return("", errors.New("s3: access denied"))
 
 	_, err := d.call(context.Background(), b)
 
@@ -463,7 +463,7 @@ func (s *BuildToAPISuite) TestKeyboardWithImage_SignsURLForFirstImage() {
 		Return(&repository.Switch{UserID: "alice", ID: "sw1", Brand: "Gateron", Name: "Oil King", Type: "Linear"}, nil)
 	d.keycapSetRepo.EXPECT().Get(mock.Anything, "alice", "ks1").
 		Return(&repository.KeycapSet{UserID: "alice", ID: "ks1", Brand: "GMK", Name: "Olivia", Kits: map[string]repository.KeycapKit{"kit1": {KitID: "kit1", Name: "Base"}}}, nil)
-	d.keyboardImages.EXPECT().SignGetKeyboardImage(mock.Anything, imgPath).Return("https://example.com/kb1-img1.png", nil)
+	d.keyboardImages.EXPECT().SignGet(mock.Anything, imgPath).Return("https://example.com/kb1-img1.png", nil)
 
 	out, err := d.call(context.Background(), b)
 	s.Require().NoError(err)
@@ -496,7 +496,7 @@ func (s *BuildToAPISuite) TestKeyboardImageSignFails_ReturnsError() {
 			UserID: "alice", ID: "kb1", Brand: "Keychron", Name: "Q1",
 			Images: repository.KeyboardImagesMap([]repository.KeyboardImage{{ImageID: "img1", Path: imgPath}}),
 		}, nil)
-	d.keyboardImages.EXPECT().SignGetKeyboardImage(mock.Anything, imgPath).Return("", errors.New("s3: access denied"))
+	d.keyboardImages.EXPECT().SignGet(mock.Anything, imgPath).Return("", errors.New("s3: access denied"))
 
 	_, err := d.call(context.Background(), b)
 	s.Require().Error(err)

@@ -591,7 +591,7 @@ func (s *HandleDeleteKeyboardSuite) TestImageDeleteFails_ReturnsError_DoesNotDel
 			{ImageID: "img-1", Path: "keyboards/alice/kb-1/images/img-1"},
 		})}, nil)
 	s.mockKeyboardImages.EXPECT().
-		DeleteKeyboardImage(mock.Anything, repository.KeyboardImageKey("keyboards/alice/kb-1/images/img-1")).
+		Delete(mock.Anything, repository.KeyboardImageKey("keyboards/alice/kb-1/images/img-1")).
 		Return(errors.New("s3 unavailable"))
 
 	handler := handleDeleteKeyboard(s.mockKeyboards, s.mockBuilds, s.mockBuildImages, s.mockKeyboardImages)
@@ -703,7 +703,7 @@ func (s *HandleAddKeyboardImageSuite) TestSucceeds() {
 		})).
 		Return(nil)
 	s.mockImages.EXPECT().
-		PresignPutKeyboardImage(mock.Anything, mock.Anything, "image/webp", int64(524288)).
+		PresignPut(mock.Anything, mock.Anything, "image/webp", int64(524288)).
 		Return("https://example.com/upload", nil).
 		NotBefore(reserved)
 
@@ -723,7 +723,7 @@ func (s *HandleAddKeyboardImageSuite) TestImageLimitReached_ReturnsError() {
 	s.expectKeyboard(0)
 	expectUploadReserved(s.mockUploads)
 	s.mockImages.EXPECT().
-		PresignPutKeyboardImage(mock.Anything, mock.Anything, "image/webp", int64(524288)).
+		PresignPut(mock.Anything, mock.Anything, "image/webp", int64(524288)).
 		Return("https://example.com/upload", nil)
 	s.mockKeyboards.EXPECT().
 		AddImage(mock.Anything, "kb-1", mock.Anything).
@@ -779,7 +779,7 @@ func (s *HandleAddKeyboardImageSuite) TestPresignError_ReturnsError() {
 	s.expectKeyboard(0)
 	expectUploadReserved(s.mockUploads)
 	s.mockImages.EXPECT().
-		PresignPutKeyboardImage(mock.Anything, mock.Anything, "image/webp", int64(524288)).
+		PresignPut(mock.Anything, mock.Anything, "image/webp", int64(524288)).
 		Return("", errors.New("s3: access denied"))
 
 	handler := handleAddKeyboardImage(s.mockKeyboards, s.mockImages, uploadlimit.New(s.mockUploads, 500))
@@ -815,7 +815,7 @@ func (s *HandleDeleteKeyboardImageSuite) TestSucceeds() {
 		Return(&repository.Keyboard{ID: "kb-1", Images: repository.KeyboardImagesMap([]repository.KeyboardImage{
 			{ImageID: "img-1", Path: key},
 		})}, nil)
-	s.mockImages.EXPECT().DeleteKeyboardImage(mock.Anything, key).Return(nil)
+	s.mockImages.EXPECT().Delete(mock.Anything, key).Return(nil)
 	s.mockKeyboards.EXPECT().DeleteImage(mock.Anything, "kb-1", "img-1").Return(&key, nil)
 
 	handler := handleDeleteKeyboardImage(s.mockKeyboards, s.mockImages)
@@ -831,7 +831,7 @@ func (s *HandleDeleteKeyboardImageSuite) TestDeleteImageNotFound_IdempotentNoErr
 		Return(&repository.Keyboard{ID: "kb-1", Images: repository.KeyboardImagesMap([]repository.KeyboardImage{
 			{ImageID: "img-1", Path: key},
 		})}, nil)
-	s.mockImages.EXPECT().DeleteKeyboardImage(mock.Anything, key).Return(nil)
+	s.mockImages.EXPECT().Delete(mock.Anything, key).Return(nil)
 	s.mockKeyboards.EXPECT().DeleteImage(mock.Anything, "kb-1", "img-1").Return(nil, repository.ErrNotFound)
 
 	handler := handleDeleteKeyboardImage(s.mockKeyboards, s.mockImages)
@@ -869,7 +869,7 @@ func (s *HandleDeleteKeyboardImageSuite) TestS3DeleteFails_ReturnsError_DoesNotD
 		Return(&repository.Keyboard{ID: "kb-1", Images: repository.KeyboardImagesMap([]repository.KeyboardImage{
 			{ImageID: "img-1", Path: key},
 		})}, nil)
-	s.mockImages.EXPECT().DeleteKeyboardImage(mock.Anything, key).Return(errors.New("s3 unavailable"))
+	s.mockImages.EXPECT().Delete(mock.Anything, key).Return(errors.New("s3 unavailable"))
 
 	handler := handleDeleteKeyboardImage(s.mockKeyboards, s.mockImages)
 	_, _, err := handler(callerContext(s.T()), nil, schema.DeleteKeyboardImageInput{KeyboardID: "kb-1", ImageID: "img-1"})

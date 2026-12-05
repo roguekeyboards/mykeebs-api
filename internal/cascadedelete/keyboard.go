@@ -17,7 +17,7 @@ func deleteKeyboardImages(ctx context.Context, images repository.KeyboardImageSt
 	for _, entry := range kb.Images {
 		idx := i
 		wg.Go(func() {
-			errs[idx] = images.DeleteKeyboardImage(ctx, entry.Path)
+			errs[idx] = images.Delete(ctx, entry.Path)
 		})
 		i++
 	}

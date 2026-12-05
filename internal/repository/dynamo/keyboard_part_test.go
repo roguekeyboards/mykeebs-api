@@ -36,7 +36,6 @@ func (s *KeyboardPartRepositorySuite) ctx() context.Context {
 	return apictx.WithUserID(s.T().Context(), "alice")
 }
 
-// names reports whether every want appears among an expression's names.
 func names(in map[string]string, want ...string) bool {
 	have := map[string]bool{}
 	for _, n := range in {

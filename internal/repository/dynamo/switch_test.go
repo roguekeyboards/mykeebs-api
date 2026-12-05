@@ -58,9 +58,6 @@ func (s *SwitchRepositorySuite) TestList_Succeeds() {
 }
 
 func (s *SwitchRepositorySuite) TestList_EmptyVisibilities_ReturnsEmptySliceWithoutQuerying() {
-	// No EXPECT() on s.mockClient.Query - an empty visibilities slice must
-	// short-circuit before building a Query, since expression.In(...)
-	// requires at least one value and would otherwise panic.
 	switches, next, err := s.repo.List(s.T().Context(), "alice", nil, 20, "")
 
 	s.Require().NoError(err)
@@ -104,8 +101,6 @@ func (s *SwitchRepositorySuite) TestList_ReturnsEncodedCursor_WhenMorePagesExist
 }
 
 func (s *SwitchRepositorySuite) TestList_DecodesCursor_IntoExclusiveStartKey() {
-	// Round-trip: encode a key via a first call, then confirm the second
-	// call's ExclusiveStartKey matches what was encoded.
 	s.mockClient.EXPECT().
 		Query(mock.Anything, mock.MatchedBy(func(in *dynamodb.QueryInput) bool {
 			return len(in.ExclusiveStartKey) == 0
@@ -241,14 +236,12 @@ func (s *SwitchRepositorySuite) TestCreate_PutItemError_Propagates() {
 }
 
 func (s *SwitchRepositorySuite) TestCreate_NoUserIDInContext_ReturnsError() {
-	// No EXPECT() on PutItem - see repository.ErrNoUserID.
 	sw, err := s.repo.Create(s.T().Context(), repository.Switch{ID: "sw1"})
 
 	s.Require().Error(err)
 	s.Nil(sw)
 }
 
-// updatedItem is a stand-in for an UpdateItem ALL_NEW response.
 func (s *SwitchRepositorySuite) updatedItem() map[string]types.AttributeValue {
 	return map[string]types.AttributeValue{
 		"user_id": &types.AttributeValueMemberS{Value: "alice"},
@@ -258,7 +251,6 @@ func (s *SwitchRepositorySuite) updatedItem() map[string]types.AttributeValue {
 }
 
 func (s *SwitchRepositorySuite) TestUpdate_Succeeds() {
-	// A bare EXPECT() on UpdateItem, no GetItem: the happy path never reads.
 	s.mockClient.EXPECT().
 		UpdateItem(mock.Anything, mock.MatchedBy(func(in *dynamodb.UpdateItemInput) bool {
 			key := in.Key["id"].(*types.AttributeValueMemberS)
@@ -278,7 +270,6 @@ func (s *SwitchRepositorySuite) TestUpdate_Succeeds() {
 func (s *SwitchRepositorySuite) TestUpdate_OmittedOptionalFields_AreRemoved() {
 	s.mockClient.EXPECT().
 		UpdateItem(mock.Anything, mock.MatchedBy(func(in *dynamodb.UpdateItemInput) bool {
-			// the four nil optional fields become a REMOVE clause
 			return strings.Contains(*in.UpdateExpression, "REMOVE")
 		})).
 		Return(&dynamodb.UpdateItemOutput{Attributes: s.updatedItem()}, nil)
@@ -337,8 +328,6 @@ func (s *SwitchRepositorySuite) TestUpdate_ReturnsPersistedImagePath() {
 }
 
 func (s *SwitchRepositorySuite) TestUpdate_ConditionFails_ReturnsErrNotFound() {
-	// attribute_exists(id) on the sort key can only fail when no item exists
-	// at (user_id, id) - a concurrent delete. No follow-up read.
 	s.mockClient.EXPECT().
 		UpdateItem(mock.Anything, mock.Anything).
 		Return(nil, &types.ConditionalCheckFailedException{})
@@ -364,7 +353,6 @@ func (s *SwitchRepositorySuite) TestUpdate_UpdateItemError_Propagates() {
 }
 
 func (s *SwitchRepositorySuite) TestUpdate_NoUserIDInContext_ReturnsError() {
-	// No EXPECT() on UpdateItem - see repository.ErrNoUserID.
 	sw, err := s.repo.Update(s.T().Context(), repository.Switch{ID: "sw1"})
 
 	s.Require().Error(err)
@@ -383,7 +371,6 @@ func (s *SwitchRepositorySuite) TestDelete_Succeeds() {
 }
 
 func (s *SwitchRepositorySuite) TestDelete_NoUserIDInContext_ReturnsError() {
-	// No EXPECT() on DeleteItem - see repository.ErrNoUserID.
 	err := s.repo.Delete(s.T().Context(), "sw1")
 
 	s.Require().Error(err)
@@ -438,7 +425,6 @@ func (s *SwitchRepositorySuite) TestSetImagePath_UpdateItemError_Propagates() {
 }
 
 func (s *SwitchRepositorySuite) TestSetImagePath_NoUserIDInContext_ReturnsError() {
-	// No EXPECT() on UpdateItem - see repository.ErrNoUserID.
 	err := s.repo.SetImagePath(s.T().Context(), "sw1", "p")
 
 	s.Require().Error(err)
@@ -463,7 +449,6 @@ func (s *SwitchRepositorySuite) TestClearImagePath_Succeeds() {
 }
 
 func (s *SwitchRepositorySuite) TestClearImagePath_ImageAlreadyAbsent_ReturnsNilWithoutError() {
-	// The REMOVE still runs; ALL_OLD without image_path means nothing was set.
 	s.mockClient.EXPECT().
 		UpdateItem(mock.Anything, mock.Anything).
 		Return(&dynamodb.UpdateItemOutput{Attributes: map[string]types.AttributeValue{
@@ -490,7 +475,6 @@ func (s *SwitchRepositorySuite) TestClearImagePath_NotFound_ReturnsErrNotFound()
 }
 
 func (s *SwitchRepositorySuite) TestClearImagePath_NoUserIDInContext_ReturnsError() {
-	// No EXPECT() on UpdateItem - see repository.ErrNoUserID.
 	cleared, err := s.repo.ClearImagePath(s.T().Context(), "sw1")
 
 	s.Require().Error(err)

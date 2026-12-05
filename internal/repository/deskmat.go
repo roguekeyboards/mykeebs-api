@@ -124,13 +124,12 @@ type DeskmatRepository interface {
 	// the caller.
 	Update(ctx context.Context, dm Deskmat) (*Deskmat, error)
 
-	// Delete removes the caller's deskmat with the given id. Callers clean
-	// up its images themselves, before calling Delete. Idempotent: a
-	// nonexistent id is not an error.
+	// Delete removes the caller's deskmat with the given id. Delete its image
+	// objects first: their keys are on the item. Idempotent.
 	Delete(ctx context.Context, id string) error
 
-	// DeleteAll removes every deskmat the caller owns. Callers clean up
-	// images themselves, before calling DeleteAll. Idempotent.
+	// DeleteAll removes every deskmat the caller owns. Delete their image
+	// objects first. Idempotent.
 	DeleteAll(ctx context.Context) error
 
 	// AddImage adds image (image.ImageID must be set) to the deskmat's
@@ -176,14 +175,10 @@ type DeskmatImageStore interface {
 	// SignGet returns a signed GET URL for key on the images distribution.
 	SignGet(ctx context.Context, key DeskmatImageKey) (url string, err error)
 
-	// PresignPut returns a short-lived presigned PUT URL for key, locked
-	// to contentType and size via the Content-Type and Content-Length the
-	// upload must match.
-	// Single-use: the upload must also send If-None-Match: *, so once an
-	// object exists at key the URL can't write it again.
+	// PresignPut returns a short-lived, single-use presigned PUT URL for
+	// key, locked to contentType and size.
 	PresignPut(ctx context.Context, key DeskmatImageKey, contentType string, size int64) (url string, err error)
 
-	// Delete removes the object at key. Idempotent: a nonexistent key is
-	// not an error, matching S3's own DeleteObject semantics.
+	// Delete removes the object at key. Idempotent.
 	Delete(ctx context.Context, key DeskmatImageKey) error
 }

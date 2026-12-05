@@ -23,10 +23,8 @@ type KeyboardDesign struct {
 	Weight     KeyboardMaterialColor `dynamodbav:"weight" json:"weight"`
 }
 
-// KeyboardPlate is one plate a keyboard has. ID is server-generated and
-// unique within the keyboard; builds reference a plate by it. A plate
-// with no purchase came with the keyboard at no extra cost. Seq orders a
-// keyboard's plates, the same way KeyboardImageEntry.Seq orders images.
+// KeyboardPlate is one of a keyboard's plates. A plate with no purchase
+// came with the keyboard. Seq orders a keyboard's plates.
 type KeyboardPlate struct {
 	ID        string           `dynamodbav:"id" json:"id"`
 	Material  string           `dynamodbav:"material" json:"material"`
@@ -36,10 +34,8 @@ type KeyboardPlate struct {
 	Seq       int              `dynamodbav:"seq" json:"-"`
 }
 
-// KeyboardPCB is one PCB a keyboard has. ID is server-generated and unique
-// within the keyboard; builds reference a PCB by it. A PCB with no
-// purchase came with the keyboard at no extra cost. Seq orders a
-// keyboard's PCBs, the same way KeyboardImageEntry.Seq orders images.
+// KeyboardPCB is one of a keyboard's PCBs. A PCB with no purchase came
+// with the keyboard. Seq orders a keyboard's PCBs.
 type KeyboardPCB struct {
 	ID           string           `dynamodbav:"id" json:"id"`
 	Thickness    *float64         `dynamodbav:"thickness,omitempty" json:"thickness,omitempty"`
@@ -61,8 +57,7 @@ func SortedPCBs(pcbs map[string]KeyboardPCB) []KeyboardPCB {
 }
 
 // KeyboardPlatesMap builds a Plates map from an ordered slice, assigning
-// Seq by position. The inverse of SortedPlates, for callers holding plates
-// as a list (e.g. tests).
+// Seq by position: the inverse of [SortedPlates].
 func KeyboardPlatesMap(plates []KeyboardPlate) map[string]KeyboardPlate {
 	if len(plates) == 0 {
 		return nil
@@ -75,7 +70,7 @@ func KeyboardPlatesMap(plates []KeyboardPlate) map[string]KeyboardPlate {
 	return out
 }
 
-// KeyboardPCBsMap is KeyboardPlatesMap for PCBs.
+// KeyboardPCBsMap is [KeyboardPlatesMap] for PCBs.
 func KeyboardPCBsMap(pcbs []KeyboardPCB) map[string]KeyboardPCB {
 	if len(pcbs) == 0 {
 		return nil
@@ -106,9 +101,8 @@ func sortedBySeq[T any](m map[string]T, key func(T) (int, string)) []T {
 	return out
 }
 
-// KeyboardPurchase is where/how much a keyboard was bought, plus its
-// order lifecycle. Fuller shape than SwitchPurchase - keyboards are
-// tracked with order/delivery dates and status.
+// KeyboardPurchase is where/how much a keyboard was bought, plus its order
+// lifecycle.
 type KeyboardPurchase struct {
 	Vendor                *string  `dynamodbav:"vendor,omitempty" json:"vendor,omitempty"`
 	Price                 *float64 `dynamodbav:"price,omitempty" json:"price,omitempty"`
@@ -118,28 +112,19 @@ type KeyboardPurchase struct {
 	OrderStatus           *string  `dynamodbav:"order_status,omitempty" json:"order_status,omitempty"`
 }
 
-// KeyboardImageEntry is one value in the Keyboard.Images map (keyed by
-// image id). Seq is a repository-internal ordering key: on add it's set to
-// time.Now().UnixNano(), so a new image sorts after existing ones without
-// reading the current max. Wall-clock, not a monotonic source - a backward
-// clock step between two adds could misorder one image (cosmetic on a
-// single-user list, and self-heals if the images are ever reordered). The
-// API/MCP layers sort on Seq to present images in add order; it's not in
-// JSON. A future reorder endpoint would renumber entries 0..n - a later
-// add's nanosecond stamp still sorts last.
+// KeyboardImageEntry is one value in [Keyboard.Images]. Seq orders images by
+// when they were added.
 type KeyboardImageEntry struct {
 	Path KeyboardImageKey `dynamodbav:"path" json:"-"`
 	Seq  int              `dynamodbav:"seq" json:"-"`
 
 	// Status is empty on images stored before moderation; read it through
-	// ImageStatus.Effective. RejectionReason is set only when rejected.
+	// [ImageStatus.Effective]. RejectionReason is set only when rejected.
 	Status          ImageStatus `dynamodbav:"status,omitempty" json:"-"`
 	RejectionReason *string     `dynamodbav:"rejection_reason,omitempty" json:"-"`
 }
 
-// KeyboardImage is an image id paired with its stored entry, the ordered
-// element type the API/MCP layers work with. SortedKeyboardImages builds a
-// []KeyboardImage from a Keyboard.Images map.
+// KeyboardImage is an image id paired with its stored entry.
 type KeyboardImage struct {
 	ImageID string
 	Path    KeyboardImageKey
@@ -150,8 +135,7 @@ type KeyboardImage struct {
 	RejectionReason *string
 }
 
-// SortedKeyboardImages flattens an Images map into a slice ordered by Seq
-// (ascending), the order images were added in.
+// SortedKeyboardImages flattens an Images map into a slice ordered by Seq.
 func SortedKeyboardImages(images map[string]KeyboardImageEntry) []KeyboardImage {
 	out := make([]KeyboardImage, 0, len(images))
 	for id, entry := range images {
@@ -168,8 +152,7 @@ func SortedKeyboardImages(images map[string]KeyboardImageEntry) []KeyboardImage 
 }
 
 // KeyboardImagesMap builds an Images map from an ordered slice, assigning
-// Seq by position. The inverse of SortedKeyboardImages, for callers holding
-// images as a list (e.g. reload tooling, tests).
+// Seq by position: the inverse of [SortedKeyboardImages].
 func KeyboardImagesMap(images []KeyboardImage) map[string]KeyboardImageEntry {
 	if len(images) == 0 {
 		return nil
@@ -181,15 +164,9 @@ func KeyboardImagesMap(images []KeyboardImage) map[string]KeyboardImageEntry {
 	return out
 }
 
-// Keyboard is a mechanical keyboard in a user's collection, or shared with
-// the caller. UserID is the DynamoDB partition key (the owner's IdP-issued
-// user ID); ID is the sort key. Only Brand, Name, and Visibility are
-// required, per api/openapi.yaml's KeyboardInput schema; every other
-// optional field (here and in KeyboardMaterialColor/KeyboardDesign/
-// KeyboardPlate/KeyboardPCB/KeyboardPurchase) is a pointer so nil ("not
-// provided") round-trips distinctly from an explicit zero value.
-// Purchase.Price is the base price, excluding plates and PCBs that carry
-// their own purchase.
+// Keyboard is a mechanical keyboard in a user's collection. Purchase.Price
+// is the base price, excluding plates and PCBs that carry their own
+// purchase.
 type Keyboard struct {
 	UserID string         `dynamodbav:"user_id" json:"-"`
 	ID     string         `dynamodbav:"id" json:"id"`
@@ -198,18 +175,14 @@ type Keyboard struct {
 	Size   *string        `dynamodbav:"size,omitempty" json:"size,omitempty"`
 	Layout *string        `dynamodbav:"layout,omitempty" json:"layout,omitempty"`
 	Design KeyboardDesign `dynamodbav:"design" json:"design"`
-	// Plates and PCBs are keyed by part id, so a single part is addressable
-	// via UpdateItem (plates.<id>) without a whole-item read-modify-write.
-	// The API/MCP layers project them to ordered lists via SortedPlates and
-	// SortedPCBs.
+	// Plates and PCBs are keyed by part id; [SortedPlates] and [SortedPCBs]
+	// order them.
 	Plates     map[string]KeyboardPlate `dynamodbav:"plates,omitempty" json:"-"`
 	PCBs       map[string]KeyboardPCB   `dynamodbav:"pcbs,omitempty" json:"-"`
 	Purchase   KeyboardPurchase         `dynamodbav:"purchase" json:"purchase"`
 	Notes      *string                  `dynamodbav:"notes,omitempty" json:"notes,omitempty"`
 	Visibility Visibility               `dynamodbav:"visibility" json:"visibility"`
-	// Images is keyed by image id. AddImage/DeleteImage address a single
-	// entry in place (images.<id>); the API/MCP layers project it to an
-	// ordered list via SortedKeyboardImages, sorting on each entry's Seq.
+	// Images is keyed by image id; [SortedKeyboardImages] orders it.
 	Images map[string]KeyboardImageEntry `dynamodbav:"images,omitempty" json:"-"`
 }
 
@@ -294,11 +267,7 @@ type KeyboardRepository interface {
 	List(ctx context.Context, ownerID string, visibilities []Visibility, limit int, cursor string) (keyboards []Keyboard, nextCursor string, err error)
 
 	// Get returns the keyboard owned by ownerID with the given id, or
-	// ErrNotFound if it doesn't exist. Get doesn't take a visibility
-	// argument: unlike List, it fetches by exact key regardless of
-	// visibility - the caller (a handler) checks the returned item's
-	// Visibility via
-	// [github.com/roguekeyboards/mykeebs-api/internal/authz.CanReadVisibility].
+	// ErrNotFound if it doesn't exist, whatever its visibility.
 	Get(ctx context.Context, ownerID, id string) (*Keyboard, error)
 
 	// Create stores kb (UserID is set from ctx, kb.ID must already be set).
@@ -337,23 +306,20 @@ type KeyboardRepository interface {
 	// DeletePCB is DeletePlate for PCBs.
 	DeletePCB(ctx context.Context, keyboardID, pcbID string) error
 
-	// Delete removes the caller's keyboard with the given id. Callers clean
-	// up any images it had in a KeyboardImageStore themselves, before
-	// calling Delete - see
-	// [github.com/roguekeyboards/mykeebs-api/internal/cascadedelete.DeleteKeyboard].
-	// Idempotent: a nonexistent id is not an error.
+	// Delete removes the caller's keyboard with the given id. Delete its image
+	// objects first: their keys are on the item. Idempotent.
 	Delete(ctx context.Context, id string) error
 
-	// DeleteAll removes every keyboard the caller owns. Callers clean
-	// up images themselves, before calling DeleteAll. Idempotent.
+	// DeleteAll removes every keyboard the caller owns. Delete their image
+	// objects first. Idempotent.
 	DeleteAll(ctx context.Context) error
 
 	// AddImage adds image (image.ImageID must be set) to the keyboard's Images
-	// map with a server-assigned Seq that sorts it after every existing image
-	// (see KeyboardImageEntry.Seq), with Status pending; image.Seq and
-	// image.Status are ignored. Returns ErrNotFound if the keyboard doesn't
-	// exist, ErrImageLimitReached if it already has MaxImagesPerItem images,
-	// or a wrapped duplicate-id error if image.ImageID is already present.
+	// map with a server-assigned Seq that sorts it after every existing image,
+	// with Status pending; image.Seq and image.Status are ignored. Returns
+	// ErrNotFound if the keyboard doesn't exist, ErrImageLimitReached if it
+	// already has MaxImagesPerItem images, or a wrapped duplicate-id error
+	// if image.ImageID is already present.
 	AddImage(ctx context.Context, keyboardID string, image KeyboardImage) error
 
 	// DeleteImage removes imageID from keyboardID's Images map and returns
@@ -387,23 +353,15 @@ func NewKeyboardImageKey(ctx context.Context, keyboardID, imageID string) (Keybo
 	return KeyboardImageKey(fmt.Sprintf("keyboards/%s/%s/images/%s", ownerID, keyboardID, imageID)), nil
 }
 
-// KeyboardImageStore is a parallel interface to [SwitchImageStore], not
-// shared, since a keyboard's images are a growable array of
-// server-generated ids rather than a single optional slot.
+// KeyboardImageStore holds keyboard image objects.
 type KeyboardImageStore interface {
-	// SignGetKeyboardImage returns a signed GET URL for key on the images
-	// distribution, and when it stops working.
-	SignGetKeyboardImage(ctx context.Context, key KeyboardImageKey) (url string, err error)
+	// SignGet returns a signed GET URL for key on the images distribution.
+	SignGet(ctx context.Context, key KeyboardImageKey) (url string, err error)
 
-	// PresignPutKeyboardImage returns a short-lived presigned PUT URL for
-	// key, locked to contentType and size via the Content-Type and
-	// Content-Length the upload must match.
-	// Single-use: the upload must also send If-None-Match: *, so once an
-	// object exists at key the URL can't write it again.
-	PresignPutKeyboardImage(ctx context.Context, key KeyboardImageKey, contentType string, size int64) (url string, err error)
+	// PresignPut returns a short-lived, single-use presigned PUT URL for
+	// key, locked to contentType and size.
+	PresignPut(ctx context.Context, key KeyboardImageKey, contentType string, size int64) (url string, err error)
 
-	// DeleteKeyboardImage removes the object at key. Idempotent: a
-	// nonexistent key is not an error, matching S3's own DeleteObject
-	// semantics.
-	DeleteKeyboardImage(ctx context.Context, key KeyboardImageKey) error
+	// Delete removes the object at key. Idempotent.
+	Delete(ctx context.Context, key KeyboardImageKey) error
 }

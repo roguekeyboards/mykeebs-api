@@ -36,9 +36,7 @@ func (r *SwitchRepository) List(
 	limit int,
 	cursor string,
 ) ([]repository.Switch, string, error) {
-	// No visibility tier is readable, so nothing can match - short-circuit
-	// rather than build a Query with an empty IN(...) filter (which the
-	// expression builder below would panic constructing).
+	// The expression builder panics on an empty IN(...).
 	if len(visibilities) == 0 {
 		return []repository.Switch{}, "", nil
 	}
@@ -140,13 +138,7 @@ func (r *SwitchRepository) Create(ctx context.Context, sw repository.Switch) (*r
 	return &sw, nil
 }
 
-// Update rewrites the caller's switch from the request body. image_path is
-// left unnamed so it carries forward - the body never sets it.
-//
-// The condition is attribute_exists(id) alone: a full-body write is
-// last-write-wins, but it must not resurrect a row a concurrent Delete just
-// removed. id is the sort key, so the condition can only fail when no item
-// exists at (user_id, id) - that's ErrNotFound.
+// Update implements repository.SwitchRepository.
 func (r *SwitchRepository) Update(ctx context.Context, sw repository.Switch) (*repository.Switch, error) {
 	ownerID, ok := apictx.UserID(ctx)
 	if !ok {
@@ -200,11 +192,7 @@ func (r *SwitchRepository) Update(ctx context.Context, sw repository.Switch) (*r
 	return &updated, nil
 }
 
-// Split implements repository.SwitchRepository. It puts copied and
-// updates only the split purchases of switch id in one transaction, the
-// update conditioned on the purchase count and each split purchase's
-// quantity still being as read. Taking every purchase removes the
-// attribute rather than leaving an empty list.
+// Split implements repository.SwitchRepository.
 func (r *SwitchRepository) Split(ctx context.Context, id string, copied repository.Switch, changes repository.SplitChanges) error {
 	ownerID, ok := apictx.UserID(ctx)
 	if !ok {
@@ -292,8 +280,7 @@ func mapSplitConflict(err error) error {
 	}
 }
 
-// Delete implements repository.SwitchRepository. Idempotent: a nonexistent
-// id is not an error.
+// Delete implements repository.SwitchRepository.
 func (r *SwitchRepository) Delete(ctx context.Context, id string) error {
 	ownerID, ok := apictx.UserID(ctx)
 	if !ok {
@@ -321,23 +308,6 @@ func switchKey(ownerID, switchID string) map[string]types.AttributeValue {
 		"user_id": &types.AttributeValueMemberS{Value: ownerID},
 		"id":      &types.AttributeValueMemberS{Value: switchID},
 	}
-}
-
-// setOrRemovePtr SETs an optional field when set, REMOVEs it when nil, so an
-// Update that omits a field clears it rather than leaving the stale value.
-func setOrRemovePtr[T any](update expression.UpdateBuilder, name string, v *T) expression.UpdateBuilder {
-	if v == nil {
-		return update.Remove(expression.Name(name))
-	}
-	return update.Set(expression.Name(name), expression.Value(*v))
-}
-
-// setOrRemoveSlice is setOrRemovePtr for a list, REMOVEing it when empty.
-func setOrRemoveSlice[S ~[]E, E any](update expression.UpdateBuilder, name string, v S) expression.UpdateBuilder {
-	if len(v) == 0 {
-		return update.Remove(expression.Name(name))
-	}
-	return update.Set(expression.Name(name), expression.Value(v))
 }
 
 // SetImagePath implements repository.SwitchRepository.
@@ -376,8 +346,7 @@ func (r *SwitchRepository) SetImagePath(ctx context.Context, id string, key repo
 	return nil
 }
 
-// ClearImagePath implements repository.SwitchRepository. ALL_OLD reports the
-// key that was cleared, or nil when nothing was set.
+// ClearImagePath implements repository.SwitchRepository.
 func (r *SwitchRepository) ClearImagePath(ctx context.Context, id string) (*repository.SwitchImageKey, error) {
 	ownerID, ok := apictx.UserID(ctx)
 	if !ok {

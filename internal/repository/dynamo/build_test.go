@@ -96,8 +96,6 @@ func (s *BuildRepositorySuite) TestList_KeyboardIDEmpty_OmitsKeyboardFilter() {
 	s.Require().NoError(err)
 }
 
-// findExpressionName reports the placeholder key (e.g. "#0") whose
-// ExpressionAttributeNames value matches attrName.
 func findExpressionName(names map[string]string, attrName string) (string, bool) {
 	for k, v := range names {
 		if v == attrName {
@@ -108,9 +106,6 @@ func findExpressionName(names map[string]string, attrName string) (string, bool)
 }
 
 func (s *BuildRepositorySuite) TestList_EmptyVisibilities_ReturnsEmptySliceWithoutQuerying() {
-	// No EXPECT() on s.mockClient.Query - an empty visibilities slice must
-	// short-circuit before building a Query, since expression.In(...)
-	// requires at least one value and would otherwise panic.
 	builds, next, err := s.repo.List(s.T().Context(), "alice", nil, "", 20, "")
 
 	s.Require().NoError(err)
@@ -154,8 +149,6 @@ func (s *BuildRepositorySuite) TestList_ReturnsEncodedCursor_WhenMorePagesExist(
 }
 
 func (s *BuildRepositorySuite) TestList_DecodesCursor_IntoExclusiveStartKey() {
-	// Round-trip: encode a key via a first call, then confirm the second
-	// call's ExclusiveStartKey matches what was encoded.
 	s.mockClient.EXPECT().
 		Query(mock.Anything, mock.MatchedBy(func(in *dynamodb.QueryInput) bool {
 			return len(in.ExclusiveStartKey) == 0
@@ -312,7 +305,6 @@ func (s *BuildRepositorySuite) TestGet_GetItemError_Propagates() {
 func (s *BuildRepositorySuite) TestCreate_Succeeds() {
 	s.mockClient.EXPECT().
 		TransactWriteItems(mock.Anything, mock.MatchedBy(func(in *dynamodb.TransactWriteItemsInput) bool {
-			// One item for the base Build, one marker for its keyboard.
 			return len(in.TransactItems) == 2 && in.TransactItems[0].Put != nil
 		})).
 		Return(&dynamodb.TransactWriteItemsOutput{}, nil)
@@ -384,8 +376,6 @@ func (s *BuildRepositorySuite) TestCreate_NoUserIDInContext_ReturnsError() {
 	s.Nil(b)
 }
 
-// storedBuild is a GetItemOutput for build b1 referencing keyboard kb1,
-// optionally with the given image id->seq pairs in its images map.
 func (s *BuildRepositorySuite) storedBuild(seqByImageID map[string]int) *dynamodb.GetItemOutput {
 	item := map[string]types.AttributeValue{
 		"user_id":  &types.AttributeValueMemberS{Value: "alice"},
@@ -414,13 +404,10 @@ func txCanceled(codes ...string) *types.TransactionCanceledException {
 }
 
 func (s *BuildRepositorySuite) TestUpdate_Succeeds() {
-	// Get (for the marker diff), the transaction, then a Get to return the
-	// persisted build.
 	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).
 		Return(s.storedBuild(nil), nil).Twice()
 	s.mockClient.EXPECT().
 		TransactWriteItems(mock.Anything, mock.MatchedBy(func(in *dynamodb.TransactWriteItemsInput) bool {
-			// Item 0 is an Update action on the build item, not a Put.
 			return in.TransactItems[0].Update != nil && in.TransactItems[0].Put == nil &&
 				strings.Contains(*in.TransactItems[0].Update.ConditionExpression, "attribute_exists")
 		})).
@@ -434,14 +421,12 @@ func (s *BuildRepositorySuite) TestUpdate_Succeeds() {
 }
 
 func (s *BuildRepositorySuite) TestUpdate_ReferenceChange_DiffsMarkers() {
-	// Existing build references kb1; updating to kb2 adds a kb2 marker and
-	// removes the kb1 marker, alongside the build item's Update action.
 	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).
-		Return(s.storedBuild(nil), nil).Once() // diff-get: still kb1
+		Return(s.storedBuild(nil), nil).Once()
 	kb2 := s.storedBuild(nil)
 	kb2.Item["keyboard"] = &types.AttributeValueMemberS{Value: "kb2"}
 	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).
-		Return(kb2, nil).Once() // return-get: reflects the committed kb2
+		Return(kb2, nil).Once()
 	s.mockClient.EXPECT().
 		TransactWriteItems(mock.Anything, mock.MatchedBy(func(in *dynamodb.TransactWriteItemsInput) bool {
 			if len(in.TransactItems) != 3 || in.TransactItems[0].Update == nil {
@@ -481,7 +466,6 @@ func (s *BuildRepositorySuite) TestUpdate_DoesNotNameImages_SoTheyCarryForward()
 			return true
 		})).
 		Return(&dynamodb.TransactWriteItemsOutput{}, nil)
-	// Return-read shows img1 still present.
 	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).
 		Return(s.storedBuild(map[string]int{"img1": 0}), nil).Once()
 
@@ -510,7 +494,7 @@ func (s *BuildRepositorySuite) TestUpdate_BuildGone_ReturnsErrNotFound() {
 
 func (s *BuildRepositorySuite) TestUpdate_TransactionConflict_RetriesThenSucceeds() {
 	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).
-		Return(s.storedBuild(nil), nil).Times(3) // diff-get x2 + final return-get
+		Return(s.storedBuild(nil), nil).Times(3)
 	s.mockClient.EXPECT().
 		TransactWriteItems(mock.Anything, mock.Anything).
 		Return(nil, txCanceled("TransactionConflict")).Once()
@@ -571,12 +555,11 @@ func (s *BuildRepositorySuite) TestUpdate_NoUserIDInContext_ReturnsError() {
 	s.Nil(b)
 }
 
-func (s *BuildRepositorySuite) TestDelete_Succeeds_NoVersionConditionOnBuildItem() {
+func (s *BuildRepositorySuite) TestDelete_BuildItemDeleteIsUnconditional() {
 	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).
 		Return(s.storedBuild(nil), nil)
 	s.mockClient.EXPECT().
 		TransactWriteItems(mock.Anything, mock.MatchedBy(func(in *dynamodb.TransactWriteItemsInput) bool {
-			// The build-item Delete carries no condition now.
 			return in.TransactItems[0].Delete != nil &&
 				in.TransactItems[0].Delete.ConditionExpression == nil
 		})).
@@ -589,8 +572,6 @@ func (s *BuildRepositorySuite) TestDelete_Succeeds_NoVersionConditionOnBuildItem
 }
 
 func (s *BuildRepositorySuite) TestDelete_DeletesRefMarkers() {
-	// storedBuild references kb1, so the transaction includes the build
-	// Delete plus a kb1 marker Delete.
 	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).
 		Return(s.storedBuild(nil), nil)
 	s.mockClient.EXPECT().
@@ -641,7 +622,6 @@ func (s *BuildRepositorySuite) TestDelete_ConflictExhaustsRetries_ReturnsErrMuta
 func (s *BuildRepositorySuite) TestDelete_NotFound_IsNoOpSuccess() {
 	s.mockClient.EXPECT().GetItem(mock.Anything, mock.Anything).
 		Return(&dynamodb.GetItemOutput{Item: map[string]types.AttributeValue{}}, nil)
-	// No TransactWriteItems - nothing to delete.
 
 	ctx := apictx.WithUserID(s.T().Context(), "alice")
 	err := s.repo.Delete(ctx, "b1")
@@ -679,7 +659,6 @@ func (s *BuildRepositorySuite) TestDelete_TransactWriteItemsError_Propagates() {
 }
 
 func (s *BuildRepositorySuite) TestAddImage_Succeeds_PlainUpdateItemNoTransaction() {
-	// One UpdateItem, no GetItem, no transaction. seq is a wall-clock stamp.
 	before := time.Now().UnixNano()
 	var captured *dynamodb.UpdateItemInput
 	s.mockClient.EXPECT().
@@ -711,7 +690,6 @@ func (s *BuildRepositorySuite) TestAddImage_Succeeds_PlainUpdateItemNoTransactio
 }
 
 func (s *BuildRepositorySuite) TestAddImage_ParentBuildNotFound_ReturnsErrNotFound() {
-	// attribute_exists(id) fails; the returned item is empty.
 	s.mockClient.EXPECT().
 		UpdateItem(mock.Anything, mock.Anything).
 		Return(nil, &types.ConditionalCheckFailedException{})
@@ -723,8 +701,6 @@ func (s *BuildRepositorySuite) TestAddImage_ParentBuildNotFound_ReturnsErrNotFou
 }
 
 func (s *BuildRepositorySuite) TestAddImage_DuplicateImageID_ReturnsError() {
-	// attribute_not_exists(images.img1) fails; the returned item exists and
-	// is under the cap, so the id is a duplicate.
 	s.mockClient.EXPECT().
 		UpdateItem(mock.Anything, mock.Anything).
 		Return(nil, &types.ConditionalCheckFailedException{Item: s.storedBuild(nil).Item})
@@ -732,11 +708,10 @@ func (s *BuildRepositorySuite) TestAddImage_DuplicateImageID_ReturnsError() {
 	ctx := apictx.WithUserID(s.T().Context(), "alice")
 	err := s.repo.AddImage(ctx, "b1", repository.BuildImage{ImageID: "img1", Path: "p2"})
 
-	s.Require().ErrorIs(err, errDuplicateImageID)
+	s.Require().ErrorIs(err, errDuplicateBuildImageID)
 }
 
 func (s *BuildRepositorySuite) TestAddImage_AtImageLimit_ReturnsErrImageLimitReached() {
-	// size(images) < MaxImagesPerItem fails; the returned item is at the cap.
 	full := map[string]types.AttributeValue{}
 	for i := range repository.MaxImagesPerItem {
 		full[fmt.Sprintf("img%d", i)] = &types.AttributeValueMemberM{Value: map[string]types.AttributeValue{}}

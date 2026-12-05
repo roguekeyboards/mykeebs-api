@@ -287,7 +287,7 @@ func (b Build) keyboardRefToAPI(
 	imgs := repository.SortedKeyboardImages(kb.Images)
 	served := func(img repository.KeyboardImage) bool { return servedInRef(img.Status, isOwner) }
 	if i := slices.IndexFunc(imgs, served); i >= 0 {
-		url, err := b.KeyboardImages.SignGetKeyboardImage(ctx, imgs[i].Path)
+		url, err := b.KeyboardImages.SignGet(ctx, imgs[i].Path)
 		if err != nil {
 			return api.BuildKeyboardRef{}, nil, fmt.Errorf("signing keyboard image for keyboard %q: %w", keyboardID, err)
 		}
@@ -476,7 +476,7 @@ func (b Build) galleryImage(img repository.BuildImage) galleryImage {
 		status: img.Status,
 		reason: img.RejectionReason,
 		signGet: func(ctx context.Context) (string, error) {
-			return b.Images.SignGetBuildImage(ctx, img.Path)
+			return b.Images.SignGet(ctx, img.Path)
 		},
 	}
 }

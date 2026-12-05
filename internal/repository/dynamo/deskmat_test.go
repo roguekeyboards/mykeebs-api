@@ -321,7 +321,6 @@ func (s *DeskmatRepositorySuite) TestUpdate_LeavesImagesUntouched() {
 func (s *DeskmatRepositorySuite) TestUpdate_OmittedOptionalFields_AreRemoved() {
 	s.mockClient.EXPECT().
 		UpdateItem(mock.Anything, mock.MatchedBy(func(in *dynamodb.UpdateItemInput) bool {
-
 			return strings.Contains(*in.UpdateExpression, "REMOVE")
 		})).
 		Return(&dynamodb.UpdateItemOutput{Attributes: s.updatedItem()}, nil)

@@ -57,9 +57,6 @@ func (s *KeycapSetRepositorySuite) TestList_Succeeds() {
 }
 
 func (s *KeycapSetRepositorySuite) TestList_EmptyVisibilities_ReturnsEmptySliceWithoutQuerying() {
-	// No EXPECT() on s.mockClient.Query - an empty visibilities slice must
-	// short-circuit before building a Query, since expression.In(...)
-	// requires at least one value and would otherwise panic.
 	sets, next, err := s.repo.List(s.T().Context(), "alice", nil, 20, "")
 
 	s.Require().NoError(err)
@@ -103,8 +100,6 @@ func (s *KeycapSetRepositorySuite) TestList_ReturnsEncodedCursor_WhenMorePagesEx
 }
 
 func (s *KeycapSetRepositorySuite) TestList_DecodesCursor_IntoExclusiveStartKey() {
-	// Round-trip: encode a key via a first call, then confirm the second
-	// call's ExclusiveStartKey matches what was encoded.
 	s.mockClient.EXPECT().
 		Query(mock.Anything, mock.MatchedBy(func(in *dynamodb.QueryInput) bool {
 			return len(in.ExclusiveStartKey) == 0
@@ -215,7 +210,6 @@ func (s *KeycapSetRepositorySuite) TestCreate_Succeeds() {
 }
 
 func (s *KeycapSetRepositorySuite) TestCreate_StoresKitsAsEmptyMap() {
-	// AddKit's SET kits.<kit_id> requires "kits" to already exist as a Map.
 	s.mockClient.EXPECT().
 		PutItem(mock.Anything, mock.MatchedBy(func(in *dynamodb.PutItemInput) bool {
 			kits, ok := in.Item["kits"].(*types.AttributeValueMemberM)
@@ -261,7 +255,6 @@ func (s *KeycapSetRepositorySuite) TestCreate_NoUserIDInContext_ReturnsError() {
 	s.Nil(ks)
 }
 
-// updatedItem is a stand-in for an UpdateItem ALL_NEW response.
 func (s *KeycapSetRepositorySuite) updatedItem() map[string]types.AttributeValue {
 	return map[string]types.AttributeValue{
 		"user_id": &types.AttributeValueMemberS{Value: "alice"},
@@ -319,8 +312,6 @@ func (s *KeycapSetRepositorySuite) TestUpdate_DoesNotNameKitsOrPrimaryKitID() {
 }
 
 func (s *KeycapSetRepositorySuite) TestUpdate_ConditionFails_ReturnsErrNotFound() {
-	// attribute_exists(id) on the sort key can only fail when no item exists
-	// at (user_id, id) - a concurrent delete. No follow-up read.
 	s.mockClient.EXPECT().
 		UpdateItem(mock.Anything, mock.Anything).
 		Return(nil, &types.ConditionalCheckFailedException{})
@@ -380,7 +371,6 @@ func (s *KeycapSetRepositorySuite) TestDelete_DeleteItemError_Propagates() {
 	s.Require().Error(err)
 }
 
-// kitAttr builds one kit's M attribute value.
 func kitAttr(kitID, name string, imagePath *string) *types.AttributeValueMemberM {
 	m := map[string]types.AttributeValue{
 		"kit_id":   &types.AttributeValueMemberS{Value: kitID},
@@ -393,8 +383,6 @@ func kitAttr(kitID, name string, imagePath *string) *types.AttributeValueMemberM
 	return &types.AttributeValueMemberM{Value: m}
 }
 
-// itemWithKit is a GetItem/UpdateItem Attributes stand-in for a set with one
-// existing kit, "kit1".
 func (s *KeycapSetRepositorySuite) itemWithKit(name string, imagePath *string) map[string]types.AttributeValue {
 	return map[string]types.AttributeValue{
 		"user_id": &types.AttributeValueMemberS{Value: "alice"},
@@ -560,7 +548,6 @@ func (s *KeycapSetRepositorySuite) TestAddKit_UpdateItemError_Propagates() {
 }
 
 func (s *KeycapSetRepositorySuite) TestAddKit_EmptyKitID_ReturnsError() {
-	// No EXPECT() on UpdateItem - caught before any DynamoDB call.
 	ctx := apictx.WithUserID(s.T().Context(), "alice")
 	kit, err := s.repo.AddKit(ctx, "ks1", repository.KeycapKit{Name: "Base"}, nil)
 
@@ -668,8 +655,6 @@ func (s *KeycapSetRepositorySuite) TestUpdateKit_PrimaryFalse_ClearPrimaryError_
 }
 
 func (s *KeycapSetRepositorySuite) TestUpdateKit_KitMissingFromResponse_ReturnsError() {
-	// Defensive/should-be-unreachable: ALL_NEW omits the kit this call just
-	// wrote.
 	s.mockClient.EXPECT().
 		UpdateItem(mock.Anything, mock.Anything).
 		Return(&dynamodb.UpdateItemOutput{Attributes: map[string]types.AttributeValue{
@@ -686,7 +671,6 @@ func (s *KeycapSetRepositorySuite) TestUpdateKit_KitMissingFromResponse_ReturnsE
 }
 
 func (s *KeycapSetRepositorySuite) TestUpdateKit_PrimaryNil_LeavesPrimaryKitIDUntouched_NoSecondCall() {
-	// A single EXPECT() on UpdateItem - a second call would fail the mock.
 	s.mockClient.EXPECT().
 		UpdateItem(mock.Anything, mock.Anything).
 		Return(&dynamodb.UpdateItemOutput{Attributes: s.itemWithKit("Base", nil)}, nil).
@@ -699,8 +683,6 @@ func (s *KeycapSetRepositorySuite) TestUpdateKit_PrimaryNil_LeavesPrimaryKitIDUn
 }
 
 func (s *KeycapSetRepositorySuite) TestUpdateKit_KitOrSetNotFound_ReturnsErrNotFound() {
-	// A single EXPECT() on UpdateItem - both a missing set and a missing kit
-	// fail the same compound condition, so no classify read follows.
 	s.mockClient.EXPECT().
 		UpdateItem(mock.Anything, mock.Anything).
 		Return(nil, &types.ConditionalCheckFailedException{}).
@@ -809,8 +791,6 @@ func (s *KeycapSetRepositorySuite) TestDeleteKit_ClassifyGetItemError_Propagates
 }
 
 func (s *KeycapSetRepositorySuite) TestDeleteKit_KitAlreadyAbsent_SucceedsIdempotently() {
-	// A single EXPECT() on UpdateItem - the classify path returns success
-	// without attempting the primary-kit-id clear.
 	s.mockClient.EXPECT().
 		UpdateItem(mock.Anything, mock.Anything).
 		Return(nil, &types.ConditionalCheckFailedException{}).
@@ -918,7 +898,6 @@ func (s *KeycapSetRepositorySuite) TestClearKitImagePath_Succeeds() {
 }
 
 func (s *KeycapSetRepositorySuite) TestClearKitImagePath_AlreadyAbsent_ReturnsNilWithoutError() {
-	// The REMOVE still runs; ALL_OLD without image_path means nothing was set.
 	s.mockClient.EXPECT().
 		UpdateItem(mock.Anything, mock.Anything).
 		Return(&dynamodb.UpdateItemOutput{Attributes: s.itemWithKit("Base", nil)}, nil)
@@ -961,9 +940,6 @@ func (s *KeycapSetRepositorySuite) TestClearKitImagePath_NoUserIDInContext_Retur
 	s.Nil(cleared)
 }
 
-// namesPrimaryKitID reports whether "primary_kit_id" was referenced
-// anywhere in an UpdateItem's ExpressionAttributeNames (placeholder -> real
-// name), i.e. whether the expression touches it at all.
 func namesPrimaryKitID(m map[string]string) bool {
 	for _, val := range m {
 		if val == "primary_kit_id" {

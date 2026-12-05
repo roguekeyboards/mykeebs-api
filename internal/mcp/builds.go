@@ -366,7 +366,7 @@ func handleAddBuildImage(
 			return nil, schema.AddBuildImageOutput{}, errors.New("failed to add build image")
 		}
 
-		uploadURL, err := images.PresignPutBuildImage(ctx, key, in.ContentType, in.SizeBytes)
+		uploadURL, err := images.PresignPut(ctx, key, in.ContentType, in.SizeBytes)
 		if err != nil {
 			log.FromContext(ctx).Error("presigning build image upload", log.BuildID, in.BuildID, log.Error, err)
 			return nil, schema.AddBuildImageOutput{}, errors.New("failed to add build image")
@@ -417,7 +417,7 @@ func handleDeleteBuildImage(
 			return nil, schema.DeleteBuildImageOutput{}, nil
 		}
 
-		if err := images.DeleteBuildImage(ctx, entry.Path); err != nil {
+		if err := images.Delete(ctx, entry.Path); err != nil {
 			log.FromContext(ctx).Error("deleting build image object", log.BuildID, in.BuildID, log.Error, err)
 			return nil, schema.DeleteBuildImageOutput{}, errors.New("failed to delete build image")
 		}

@@ -71,12 +71,12 @@ type ArtisanRepository interface {
 	// caller.
 	Update(ctx context.Context, a Artisan) (*Artisan, error)
 
-	// Delete removes the caller's artisan with the given id. Callers clean
-	// up its image first. Idempotent.
+	// Delete removes the caller's artisan with the given id. Delete its image
+	// object first: its key is on the item. Idempotent.
 	Delete(ctx context.Context, id string) error
 
-	// DeleteAll removes every artisan the caller owns. Callers clean up
-	// images themselves. Idempotent.
+	// DeleteAll removes every artisan the caller owns. Delete their image
+	// objects first. Idempotent.
 	DeleteAll(ctx context.Context) error
 
 	// SetImagePath sets the caller's artisan's ImagePath, with ImageStatus
@@ -111,8 +111,7 @@ func NewArtisanImageKey(ctx context.Context, artisanID, uploadID string) (Artisa
 	return ArtisanImageKey(fmt.Sprintf("artisans/%s/%s/image/%s", ownerID, artisanID, uploadID)), nil
 }
 
-// ArtisanImageStore stores an artisan's image object in a private object
-// store, addressed by ArtisanImageKey.
+// ArtisanImageStore holds artisan image objects.
 type ArtisanImageStore interface {
 	// SignGet returns a signed GET URL for key on the images distribution.
 	SignGet(ctx context.Context, key ArtisanImageKey) (url string, err error)

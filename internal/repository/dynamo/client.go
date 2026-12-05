@@ -2,7 +2,6 @@ package dynamo
 
 import (
 	"context"
-	"errors"
 	"math"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -10,10 +9,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 )
 
-// queryLimit clamps a caller-supplied page size to [1, math.MaxInt32] and
-// returns it as the *int32 a QueryInput.Limit wants. The two returns above
-// the final conversion keep limit provably in range at the int32() cast -
-// both for correctness and so static analysis can see the bound.
+// queryLimit clamps limit to [1, math.MaxInt32]. The early returns let
+// gosec prove the int32 conversion is in range.
 func queryLimit(limit int) *int32 {
 	if limit < 1 {
 		return aws.Int32(1)
@@ -24,16 +21,12 @@ func queryLimit(limit int) *int32 {
 	return aws.Int32(int32(limit))
 }
 
-// queryReadSize is how many items each of queryFullPage's Queries reads:
-// the largest page a client can ask for, so a page whose filter drops few
-// items still takes one Query.
+// queryReadSize is each Query's read size: the largest page a client can
+// ask for.
 const queryReadSize = 100
 
-// queryFullPage runs in, a filtered Query on a user_id/id base table, until
-// it has limit matches or the key range runs out. DynamoDB applies Limit
-// before FilterExpression, so a single Query can return a short or empty
-// page that still has a LastEvaluatedKey. Matches past limit are dropped
-// and the returned key resumes after the last one kept.
+// queryFullPage repeats in until it has limit matches or the key range runs
+// out, since DynamoDB applies Limit before the filter.
 func queryFullPage(ctx context.Context, client dynamoAPI, in *dynamodb.QueryInput, limit int) ([]map[string]types.AttributeValue, map[string]types.AttributeValue, error) {
 	in.Limit = aws.Int32(queryReadSize)
 	want := int(*queryLimit(limit))
@@ -59,14 +52,8 @@ func queryFullPage(ctx context.Context, client dynamoAPI, in *dynamodb.QueryInpu
 	}
 }
 
-// errKitMissingAfterWrite means UpdateKit's own kit isn't present by KitID
-// in the response UpdateItem returned - should be unreachable in practice.
-var errKitMissingAfterWrite = errors.New("kit not found in set after write")
-
-// dynamoAPI is the subset of *dynamodb.Client's methods used by the
-// repository implementations in this package.
+// dynamoAPI is the subset of *dynamodb.Client this package uses.
 type dynamoAPI interface {
-	Scan(ctx context.Context, params *dynamodb.ScanInput, optFns ...func(*dynamodb.Options)) (*dynamodb.ScanOutput, error)
 	Query(ctx context.Context, params *dynamodb.QueryInput, optFns ...func(*dynamodb.Options)) (*dynamodb.QueryOutput, error)
 	GetItem(ctx context.Context, params *dynamodb.GetItemInput, optFns ...func(*dynamodb.Options)) (*dynamodb.GetItemOutput, error)
 	PutItem(ctx context.Context, params *dynamodb.PutItemInput, optFns ...func(*dynamodb.Options)) (*dynamodb.PutItemOutput, error)

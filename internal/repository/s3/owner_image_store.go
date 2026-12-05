@@ -30,9 +30,7 @@ func NewOwnerImageStore(client *s3.Client, bucket string, cdn *cloudfront.Invali
 	return &OwnerImageStore{client: client, bucket: bucket, cdn: cdn}
 }
 
-// DeleteAll implements repository.OwnerImageStore. A list page holds at
-// most 1,000 keys, DeleteObjects' cap, so each page is one delete request.
-// Each prefix that had objects is then invalidated as a wildcard.
+// DeleteAll implements repository.OwnerImageStore.
 func (s *OwnerImageStore) DeleteAll(ctx context.Context) error {
 	ownerID, ok := apictx.UserID(ctx)
 	if !ok {

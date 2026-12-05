@@ -47,12 +47,12 @@ func (_m *MockBuildImageStore) EXPECT() *MockBuildImageStore_Expecter {
 	return &MockBuildImageStore_Expecter{mock: &_m.Mock}
 }
 
-// DeleteBuildImage provides a mock function for the type MockBuildImageStore
-func (_mock *MockBuildImageStore) DeleteBuildImage(ctx context.Context, key repository.BuildImageKey) error {
+// Delete provides a mock function for the type MockBuildImageStore
+func (_mock *MockBuildImageStore) Delete(ctx context.Context, key repository.BuildImageKey) error {
 	ret := _mock.Called(ctx, key)
 
 	if len(ret) == 0 {
-		panic("no return value specified for DeleteBuildImage")
+		panic("no return value specified for Delete")
 	}
 
 	var r0 error
@@ -64,19 +64,19 @@ func (_mock *MockBuildImageStore) DeleteBuildImage(ctx context.Context, key repo
 	return r0
 }
 
-// MockBuildImageStore_DeleteBuildImage_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteBuildImage'
-type MockBuildImageStore_DeleteBuildImage_Call struct {
+// MockBuildImageStore_Delete_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Delete'
+type MockBuildImageStore_Delete_Call struct {
 	*mock.Call
 }
 
-// DeleteBuildImage is a helper method to define mock.On call
+// Delete is a helper method to define mock.On call
 //   - ctx context.Context
 //   - key repository.BuildImageKey
-func (_e *MockBuildImageStore_Expecter) DeleteBuildImage(ctx any, key any) *MockBuildImageStore_DeleteBuildImage_Call {
-	return &MockBuildImageStore_DeleteBuildImage_Call{Call: _e.mock.On("DeleteBuildImage", ctx, key)}
+func (_e *MockBuildImageStore_Expecter) Delete(ctx any, key any) *MockBuildImageStore_Delete_Call {
+	return &MockBuildImageStore_Delete_Call{Call: _e.mock.On("Delete", ctx, key)}
 }
 
-func (_c *MockBuildImageStore_DeleteBuildImage_Call) Run(run func(ctx context.Context, key repository.BuildImageKey)) *MockBuildImageStore_DeleteBuildImage_Call {
+func (_c *MockBuildImageStore_Delete_Call) Run(run func(ctx context.Context, key repository.BuildImageKey)) *MockBuildImageStore_Delete_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -94,22 +94,22 @@ func (_c *MockBuildImageStore_DeleteBuildImage_Call) Run(run func(ctx context.Co
 	return _c
 }
 
-func (_c *MockBuildImageStore_DeleteBuildImage_Call) Return(err error) *MockBuildImageStore_DeleteBuildImage_Call {
+func (_c *MockBuildImageStore_Delete_Call) Return(err error) *MockBuildImageStore_Delete_Call {
 	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *MockBuildImageStore_DeleteBuildImage_Call) RunAndReturn(run func(ctx context.Context, key repository.BuildImageKey) error) *MockBuildImageStore_DeleteBuildImage_Call {
+func (_c *MockBuildImageStore_Delete_Call) RunAndReturn(run func(ctx context.Context, key repository.BuildImageKey) error) *MockBuildImageStore_Delete_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
-// PresignPutBuildImage provides a mock function for the type MockBuildImageStore
-func (_mock *MockBuildImageStore) PresignPutBuildImage(ctx context.Context, key repository.BuildImageKey, contentType string, size int64) (string, error) {
+// PresignPut provides a mock function for the type MockBuildImageStore
+func (_mock *MockBuildImageStore) PresignPut(ctx context.Context, key repository.BuildImageKey, contentType string, size int64) (string, error) {
 	ret := _mock.Called(ctx, key, contentType, size)
 
 	if len(ret) == 0 {
-		panic("no return value specified for PresignPutBuildImage")
+		panic("no return value specified for PresignPut")
 	}
 
 	var r0 string
@@ -130,21 +130,21 @@ func (_mock *MockBuildImageStore) PresignPutBuildImage(ctx context.Context, key 
 	return r0, r1
 }
 
-// MockBuildImageStore_PresignPutBuildImage_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'PresignPutBuildImage'
-type MockBuildImageStore_PresignPutBuildImage_Call struct {
+// MockBuildImageStore_PresignPut_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'PresignPut'
+type MockBuildImageStore_PresignPut_Call struct {
 	*mock.Call
 }
 
-// PresignPutBuildImage is a helper method to define mock.On call
+// PresignPut is a helper method to define mock.On call
 //   - ctx context.Context
 //   - key repository.BuildImageKey
 //   - contentType string
 //   - size int64
-func (_e *MockBuildImageStore_Expecter) PresignPutBuildImage(ctx any, key any, contentType any, size any) *MockBuildImageStore_PresignPutBuildImage_Call {
-	return &MockBuildImageStore_PresignPutBuildImage_Call{Call: _e.mock.On("PresignPutBuildImage", ctx, key, contentType, size)}
+func (_e *MockBuildImageStore_Expecter) PresignPut(ctx any, key any, contentType any, size any) *MockBuildImageStore_PresignPut_Call {
+	return &MockBuildImageStore_PresignPut_Call{Call: _e.mock.On("PresignPut", ctx, key, contentType, size)}
 }
 
-func (_c *MockBuildImageStore_PresignPutBuildImage_Call) Run(run func(ctx context.Context, key repository.BuildImageKey, contentType string, size int64)) *MockBuildImageStore_PresignPutBuildImage_Call {
+func (_c *MockBuildImageStore_PresignPut_Call) Run(run func(ctx context.Context, key repository.BuildImageKey, contentType string, size int64)) *MockBuildImageStore_PresignPut_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -172,22 +172,22 @@ func (_c *MockBuildImageStore_PresignPutBuildImage_Call) Run(run func(ctx contex
 	return _c
 }
 
-func (_c *MockBuildImageStore_PresignPutBuildImage_Call) Return(url string, err error) *MockBuildImageStore_PresignPutBuildImage_Call {
+func (_c *MockBuildImageStore_PresignPut_Call) Return(url string, err error) *MockBuildImageStore_PresignPut_Call {
 	_c.Call.Return(url, err)
 	return _c
 }
 
-func (_c *MockBuildImageStore_PresignPutBuildImage_Call) RunAndReturn(run func(ctx context.Context, key repository.BuildImageKey, contentType string, size int64) (string, error)) *MockBuildImageStore_PresignPutBuildImage_Call {
+func (_c *MockBuildImageStore_PresignPut_Call) RunAndReturn(run func(ctx context.Context, key repository.BuildImageKey, contentType string, size int64) (string, error)) *MockBuildImageStore_PresignPut_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
-// SignGetBuildImage provides a mock function for the type MockBuildImageStore
-func (_mock *MockBuildImageStore) SignGetBuildImage(ctx context.Context, key repository.BuildImageKey) (string, error) {
+// SignGet provides a mock function for the type MockBuildImageStore
+func (_mock *MockBuildImageStore) SignGet(ctx context.Context, key repository.BuildImageKey) (string, error) {
 	ret := _mock.Called(ctx, key)
 
 	if len(ret) == 0 {
-		panic("no return value specified for SignGetBuildImage")
+		panic("no return value specified for SignGet")
 	}
 
 	var r0 string
@@ -208,19 +208,19 @@ func (_mock *MockBuildImageStore) SignGetBuildImage(ctx context.Context, key rep
 	return r0, r1
 }
 
-// MockBuildImageStore_SignGetBuildImage_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SignGetBuildImage'
-type MockBuildImageStore_SignGetBuildImage_Call struct {
+// MockBuildImageStore_SignGet_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SignGet'
+type MockBuildImageStore_SignGet_Call struct {
 	*mock.Call
 }
 
-// SignGetBuildImage is a helper method to define mock.On call
+// SignGet is a helper method to define mock.On call
 //   - ctx context.Context
 //   - key repository.BuildImageKey
-func (_e *MockBuildImageStore_Expecter) SignGetBuildImage(ctx any, key any) *MockBuildImageStore_SignGetBuildImage_Call {
-	return &MockBuildImageStore_SignGetBuildImage_Call{Call: _e.mock.On("SignGetBuildImage", ctx, key)}
+func (_e *MockBuildImageStore_Expecter) SignGet(ctx any, key any) *MockBuildImageStore_SignGet_Call {
+	return &MockBuildImageStore_SignGet_Call{Call: _e.mock.On("SignGet", ctx, key)}
 }
 
-func (_c *MockBuildImageStore_SignGetBuildImage_Call) Run(run func(ctx context.Context, key repository.BuildImageKey)) *MockBuildImageStore_SignGetBuildImage_Call {
+func (_c *MockBuildImageStore_SignGet_Call) Run(run func(ctx context.Context, key repository.BuildImageKey)) *MockBuildImageStore_SignGet_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -238,12 +238,12 @@ func (_c *MockBuildImageStore_SignGetBuildImage_Call) Run(run func(ctx context.C
 	return _c
 }
 
-func (_c *MockBuildImageStore_SignGetBuildImage_Call) Return(url string, err error) *MockBuildImageStore_SignGetBuildImage_Call {
+func (_c *MockBuildImageStore_SignGet_Call) Return(url string, err error) *MockBuildImageStore_SignGet_Call {
 	_c.Call.Return(url, err)
 	return _c
 }
 
-func (_c *MockBuildImageStore_SignGetBuildImage_Call) RunAndReturn(run func(ctx context.Context, key repository.BuildImageKey) (string, error)) *MockBuildImageStore_SignGetBuildImage_Call {
+func (_c *MockBuildImageStore_SignGet_Call) RunAndReturn(run func(ctx context.Context, key repository.BuildImageKey) (string, error)) *MockBuildImageStore_SignGet_Call {
 	_c.Call.Return(run)
 	return _c
 }

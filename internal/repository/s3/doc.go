@@ -1,5 +1,3 @@
-// Package s3 holds the S3-backed implementation of
-// [github.com/roguekeyboards/mykeebs-api/internal/repository.KeycapKitImageStore],
-// mirroring [github.com/roguekeyboards/mykeebs-api/internal/repository/dynamo]'s
-// role for the DynamoDB-backed repositories.
+// Package s3 holds the S3-backed image stores declared in
+// [github.com/roguekeyboards/mykeebs-api/internal/repository].
 package s3

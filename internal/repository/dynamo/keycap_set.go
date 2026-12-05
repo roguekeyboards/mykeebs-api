@@ -17,11 +17,11 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// errEmptyKitID guards AddKit/UpdateKit against a caller-skipped KitID.
-var errEmptyKitID = errors.New("kit id must not be empty")
-
-// errDuplicateKitID guards AddKit against a KitID collision.
-var errDuplicateKitID = errors.New("kit id already exists in this set")
+var (
+	errEmptyKitID           = errors.New("kit id must not be empty")
+	errDuplicateKitID       = errors.New("kit id already exists in this set")
+	errKitMissingAfterWrite = errors.New("kit not found in set after write")
+)
 
 // KeycapSetRepository is the DynamoDB-backed repository.KeycapSetRepository.
 type KeycapSetRepository struct {
@@ -44,9 +44,7 @@ func (r *KeycapSetRepository) List(
 	limit int,
 	cursor string,
 ) ([]repository.KeycapSet, string, error) {
-	// No visibility tier is readable, so nothing can match - short-circuit
-	// rather than build a Query with an empty IN(...) filter (which the
-	// expression builder below would panic constructing).
+	// The expression builder panics on an empty IN(...).
 	if len(visibilities) == 0 {
 		return []repository.KeycapSet{}, "", nil
 	}
@@ -149,9 +147,7 @@ func (r *KeycapSetRepository) Create(ctx context.Context, ks repository.KeycapSe
 	return &ks, nil
 }
 
-// Update implements repository.KeycapSetRepository. Kits/PrimaryKitID
-// aren't named, so left untouched; id is the sort key, so a condition
-// failure only ever means ErrNotFound.
+// Update implements repository.KeycapSetRepository.
 func (r *KeycapSetRepository) Update(ctx context.Context, ks repository.KeycapSet) (*repository.KeycapSet, error) {
 	ownerID, ok := apictx.UserID(ctx)
 	if !ok {
@@ -199,7 +195,6 @@ func (r *KeycapSetRepository) Update(ctx context.Context, ks repository.KeycapSe
 	return &updated, nil
 }
 
-// keycapSetExists is a strongly consistent existence check.
 func (r *KeycapSetRepository) keycapSetExists(ctx context.Context, ownerID, id string) (bool, error) {
 	out, err := r.client.GetItem(ctx, &dynamodb.GetItemInput{
 		TableName:      &r.tableName,
@@ -212,8 +207,7 @@ func (r *KeycapSetRepository) keycapSetExists(ctx context.Context, ownerID, id s
 	return len(out.Item) > 0, nil
 }
 
-// Delete implements repository.KeycapSetRepository. Idempotent: a
-// nonexistent id is not an error.
+// Delete implements repository.KeycapSetRepository.
 func (r *KeycapSetRepository) Delete(ctx context.Context, id string) error {
 	ownerID, ok := apictx.UserID(ctx)
 	if !ok {
@@ -282,7 +276,8 @@ func (r *KeycapSetRepository) AddKit(ctx context.Context, setID string, kit repo
 	return &kit, nil
 }
 
-// classifyAddKitConflict: set gone -> ErrNotFound, else errDuplicateKitID.
+// classifyAddKitConflict returns ErrNotFound if the set is gone, else
+// errDuplicateKitID.
 func (r *KeycapSetRepository) classifyAddKitConflict(ctx context.Context, ownerID, setID, kitID string) error {
 	exists, err := r.keycapSetExists(ctx, ownerID, setID)
 	if err != nil {
@@ -357,9 +352,8 @@ func (r *KeycapSetRepository) UpdateKit(ctx context.Context, setID string, kit r
 	return &updatedKit, nil
 }
 
-// clearPrimaryIfMatches best-effort clears primary_kit_id if it names
-// kitID. Not atomic with the caller's write; failures are logged, not
-// returned - the read path already tolerates a dangling reference.
+// clearPrimaryIfMatches clears primary_kit_id if it names kitID, logging
+// rather than returning a failure.
 func (r *KeycapSetRepository) clearPrimaryIfMatches(ctx context.Context, ownerID, setID, kitID string) {
 	_, err := r.client.UpdateItem(ctx, &dynamodb.UpdateItemInput{
 		TableName:           &r.tableName,
@@ -377,8 +371,7 @@ func (r *KeycapSetRepository) clearPrimaryIfMatches(ctx context.Context, ownerID
 	}
 }
 
-// DeleteKit implements repository.KeycapSetRepository. Idempotent: a kitID
-// not present in the set is not an error.
+// DeleteKit implements repository.KeycapSetRepository.
 func (r *KeycapSetRepository) DeleteKit(ctx context.Context, setID, kitID string) error {
 	ownerID, ok := apictx.UserID(ctx)
 	if !ok {
@@ -417,7 +410,8 @@ func (r *KeycapSetRepository) DeleteKit(ctx context.Context, setID, kitID string
 	return nil
 }
 
-// classifyDeleteKitConflict: set gone -> ErrNotFound, else already absent (idempotent).
+// classifyDeleteKitConflict returns ErrNotFound if the set is gone, else nil:
+// the kit was already absent.
 func (r *KeycapSetRepository) classifyDeleteKitConflict(ctx context.Context, ownerID, setID string) error {
 	exists, err := r.keycapSetExists(ctx, ownerID, setID)
 	if err != nil {
@@ -469,8 +463,7 @@ func (r *KeycapSetRepository) SetKitImagePath(ctx context.Context, setID, kitID 
 	return nil
 }
 
-// ClearKitImagePath implements repository.KeycapSetRepository. ALL_OLD
-// reports the key that was cleared, or nil when nothing was set.
+// ClearKitImagePath implements repository.KeycapSetRepository.
 func (r *KeycapSetRepository) ClearKitImagePath(ctx context.Context, setID, kitID string) (*repository.KeycapKitImageKey, error) {
 	ownerID, ok := apictx.UserID(ctx)
 	if !ok {

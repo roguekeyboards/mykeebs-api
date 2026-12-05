@@ -20,20 +20,17 @@ type KeycapKitPurchase struct {
 }
 
 // KeycapKit is one purchase within a KeycapSet (e.g. "Base", "Extension").
-// KitID is server-generated and unique within its parent set, not globally.
-// Kept as a field too (not just the Kits map's key), so a single KeycapKit
-// value is still self-describing. Seq orders a set's kits, the same way
-// KeyboardImageEntry.Seq orders images; kits added before it existed have
-// 0 and sort by KitID among themselves.
+// KitID is unique within its set, not globally. Seq orders a set's kits;
+// kits added before it existed have 0 and sort by KitID.
 type KeycapKit struct {
 	KitID     string             `dynamodbav:"kit_id" json:"kit_id"`
 	Name      string             `dynamodbav:"name" json:"name"`
-	ImagePath *KeycapKitImageKey `dynamodbav:"image_path,omitempty" json:"image_path,omitempty"`
+	ImagePath *KeycapKitImageKey `dynamodbav:"image_path,omitempty" json:"-"`
 	Purchase  KeycapKitPurchase  `dynamodbav:"purchase" json:"purchase"`
 	Seq       int                `dynamodbav:"seq" json:"-"`
 
 	// ImageStatus is ImagePath's moderation status, empty on images stored
-	// before moderation (see ImageStatus.Effective).
+	// before moderation; read it through [ImageStatus.Effective].
 	// ImageRejectionReason is set only when rejected.
 	ImageStatus          ImageStatus `dynamodbav:"image_status,omitempty" json:"-"`
 	ImageRejectionReason *string     `dynamodbav:"image_rejection_reason,omitempty" json:"-"`
@@ -164,11 +161,7 @@ type KeycapSetRepository interface {
 	List(ctx context.Context, ownerID string, visibilities []Visibility, limit int, cursor string) (sets []KeycapSet, nextCursor string, err error)
 
 	// Get returns the keycap set owned by ownerID with the given id, or
-	// ErrNotFound if it doesn't exist. Get doesn't take a visibility
-	// argument: unlike List, it fetches by exact key regardless of
-	// visibility - the caller (a handler) checks the returned item's
-	// Visibility via
-	// [github.com/roguekeyboards/mykeebs-api/internal/authz.CanReadVisibility].
+	// ErrNotFound if it doesn't exist, whatever its visibility.
 	Get(ctx context.Context, ownerID, id string) (*KeycapSet, error)
 
 	// Create stores ks (UserID is set from ctx, ks.ID must already be set).
@@ -182,23 +175,21 @@ type KeycapSetRepository interface {
 	// with that ID exists for the owner.
 	Update(ctx context.Context, ks KeycapSet) (*KeycapSet, error)
 
-	// Delete removes the caller's keycap set with the given id. Callers
-	// clean up any kit images it had in a KeycapKitImageStore themselves,
-	// before calling Delete. Idempotent: a nonexistent id is not an error.
+	// Delete removes the caller's keycap set with the given id. Delete its
+	// kits' image objects first: their keys are on the item. Idempotent.
 	Delete(ctx context.Context, id string) error
 
-	// DeleteAll removes every keycap set the caller owns. Callers clean
-	// up images themselves, before calling DeleteAll. Idempotent.
+	// DeleteAll removes every keycap set the caller owns. Delete their image
+	// objects first. Idempotent.
 	DeleteAll(ctx context.Context) error
 
 	// AddKit adds kit to the set's Kits, keyed by kit.KitID (which must
 	// already be set), with a server-assigned Seq that sorts it after every
-	// existing kit (kit.Seq is ignored), and returns the stored kit, matching Create's shape
-	// for every other entity. primary controls the set's PrimaryKitID,
-	// applied atomically with the add: nil leaves it untouched, true makes
-	// the new kit primary. Returns ErrNotFound if the parent set doesn't
-	// exist, or an error wrapping a kit-id-collision sentinel if kit.KitID
-	// is already in use (practically unreachable given a fresh UUID).
+	// existing kit (kit.Seq is ignored), and returns the stored kit. primary
+	// sets the set's PrimaryKitID atomically with the add: nil leaves it
+	// untouched, true makes the new kit primary. Returns ErrNotFound if the
+	// set doesn't exist, or a wrapped duplicate-id error if kit.KitID is
+	// already in use.
 	AddKit(ctx context.Context, setID string, kit KeycapKit, primary *bool) (*KeycapKit, error)
 
 	// UpdateKit returns ErrNotFound if setID or the kit doesn't exist.
@@ -209,12 +200,11 @@ type KeycapSetRepository interface {
 	// a dangling reference as absent).
 	UpdateKit(ctx context.Context, setID string, kit KeycapKit, primary *bool) (*KeycapKit, error)
 
-	// DeleteKit removes the kit matching kitID from setID's Kits. Callers
-	// clean up any image it had in a KeycapKitImageStore themselves, before
-	// calling DeleteKit. If kitID was the set's PrimaryKitID, that's
-	// cleared too, same caveats as UpdateKit's primary=false. Idempotent: a
-	// kitID not present in the set is not an error. Returns ErrNotFound if
-	// setID doesn't exist for the owner.
+	// DeleteKit removes the kit matching kitID from setID's Kits. Delete its
+	// image object first: its key is on the kit. If kitID was the set's
+	// PrimaryKitID, that's cleared too, same caveats as UpdateKit's
+	// primary=false. Idempotent: a kitID not present in the set is not an
+	// error. Returns ErrNotFound if setID doesn't exist for the owner.
 	DeleteKit(ctx context.Context, setID, kitID string) error
 
 	// SetKitImagePath sets the kit matching kitID's ImagePath, with
@@ -254,21 +244,15 @@ func NewKeycapKitImageKey(ctx context.Context, setID, kitID, uploadID string) (K
 	return KeycapKitImageKey(fmt.Sprintf("keycap-sets/%s/%s/kits/%s/image/%s", ownerID, setID, kitID, uploadID)), nil
 }
 
-// KeycapKitImageStore stores a kit's image object in a private object store,
-// addressed by KeycapKitImageKey.
+// KeycapKitImageStore holds keycap kit image objects.
 type KeycapKitImageStore interface {
-	// SignGet returns a signed GET URL for key on the images
-	// distribution, and when it stops working.
+	// SignGet returns a signed GET URL for key on the images distribution.
 	SignGet(ctx context.Context, key KeycapKitImageKey) (url string, err error)
 
-	// PresignPut returns a short-lived presigned PUT URL for key, locked
-	// to contentType and size via the Content-Type and Content-Length the
-	// upload must match.
-	// Single-use: the upload must also send If-None-Match: *, so once an
-	// object exists at key the URL can't write it again.
+	// PresignPut returns a short-lived, single-use presigned PUT URL for
+	// key, locked to contentType and size.
 	PresignPut(ctx context.Context, key KeycapKitImageKey, contentType string, size int64) (url string, err error)
 
-	// Delete removes the object at key. Idempotent: a nonexistent key is
-	// not an error, matching S3's own DeleteObject semantics.
+	// Delete removes the object at key. Idempotent.
 	Delete(ctx context.Context, key KeycapKitImageKey) error
 }
