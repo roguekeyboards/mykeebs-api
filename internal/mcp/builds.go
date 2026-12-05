@@ -174,7 +174,7 @@ func handleGetBuild(
 			ECPartRepo:    ecPartRepo,
 			KeycapSetRepo: keycapSetRepo,
 			ArtisanRepo:   artisanRepo,
-		}.ToMCPResolved(ctx, *b, isOwner, ownerPrefs)
+		}.ToMCP(ctx, *b, isOwner, ownerPrefs)
 		if err != nil {
 			log.FromContext(ctx).Error("mapping build to MCP", log.Error, err, log.BuildID, in.BuildID)
 			return nil, schema.GetBuildOutput{}, errors.New("failed to get build")
@@ -239,7 +239,7 @@ func handleCreateBuild(
 			ECPartRepo:    ecPartRepo,
 			KeycapSetRepo: keycapSetRepo,
 			ArtisanRepo:   artisanRepo,
-		}.ToMCPResolved(ctx, *created, true, ownerPrefs)
+		}.ToMCP(ctx, *created, true, ownerPrefs)
 		if err != nil {
 			log.FromContext(ctx).Error("mapping build to MCP", log.Error, err, log.BuildID, b.ID)
 			return nil, schema.CreateBuildOutput{}, errors.New("failed to create build")
@@ -297,7 +297,7 @@ func handleUpdateBuild(
 			ECPartRepo:    ecPartRepo,
 			KeycapSetRepo: keycapSetRepo,
 			ArtisanRepo:   artisanRepo,
-		}.ToMCPResolved(ctx, *updated, true, ownerPrefs)
+		}.ToMCP(ctx, *updated, true, ownerPrefs)
 		if err != nil {
 			log.FromContext(ctx).Error("mapping build to MCP", log.Error, err, log.BuildID, b.ID)
 			return nil, schema.UpdateBuildOutput{}, errors.New("failed to update build")

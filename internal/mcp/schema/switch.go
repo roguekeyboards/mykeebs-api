@@ -53,8 +53,7 @@ type CreateSwitchOutput struct {
 	Switch Switch `json:"switch" jsonschema:"the created switch, including its server-generated id"`
 }
 
-// UpdateSwitchInput is the update_switch tool arguments. Every field is
-// replaced, so omitting an optional field clears it.
+// UpdateSwitchInput is the update_switch tool arguments.
 type UpdateSwitchInput struct {
 	SwitchID string `json:"switch_id" jsonschema:"the id of the switch to replace"`
 	SwitchInput
@@ -222,8 +221,7 @@ type SplitSwitchOutput struct {
 	Switch Switch `json:"switch" jsonschema:"the new switch"`
 }
 
-// SetSwitchImageInput is the set_switch_image tool's input. The bytes go
-// to [SetSwitchImageOutput.UploadURL], not here.
+// SetSwitchImageInput is the set_switch_image tool's input.
 type SetSwitchImageInput struct {
 	SwitchID    string `json:"switch_id" jsonschema:"the id of the switch to set the image on"`
 	ContentType string `json:"content_type" jsonschema:"the image's MIME type; must be image/webp, the only approved image_content_type lookup value"`

@@ -155,8 +155,7 @@ type BuildSummaryKeyboard struct {
 	Name  string `json:"name" jsonschema:"the referenced keyboard's name"`
 }
 
-// AddBuildImageInput is the add_build_image tool's input. The bytes go to
-// [AddBuildImageOutput.UploadURL], not here.
+// AddBuildImageInput is the add_build_image tool's input.
 type AddBuildImageInput struct {
 	BuildID     string `json:"build_id" jsonschema:"the id of the build to add an image to"`
 	ContentType string `json:"content_type" jsonschema:"the image's MIME type; must be image/webp, the only approved image_content_type lookup value"`

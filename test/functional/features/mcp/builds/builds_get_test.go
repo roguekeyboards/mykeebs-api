@@ -88,8 +88,6 @@ var _ = Describe("Getting a build over MCP", func() {
 					Expect(out.Build.Stabs).NotTo(BeNil())
 					Expect(out.Build.Stabs.Price).NotTo(BeNil())
 					Expect(*out.Build.Stabs.Price).To(Equal(12.5))
-
-					By("summing the keyboard and stabs into total_cost")
 					Expect(out.Build.TotalCost).NotTo(BeNil())
 					Expect(*out.Build.TotalCost).To(BeNumerically("~", 329.99+12.5, 0.001))
 					Expect(out.Build.Currency).NotTo(BeNil())

@@ -200,8 +200,7 @@ type DeleteKeycapKitOutput struct {
 	DeletedBuildIDs []string `json:"deleted_build_ids,omitempty" jsonschema:"ids of builds also deleted, when on_delete was cascade"`
 }
 
-// SetKeycapKitImageInput is the set_keycap_kit_image tool input. The bytes
-// go to [SetKeycapKitImageOutput.UploadURL], not here.
+// SetKeycapKitImageInput is the set_keycap_kit_image tool input.
 type SetKeycapKitImageInput struct {
 	KeycapSetID string `json:"keycap_set_id" jsonschema:"the id of the keycap set the kit belongs to"`
 	KitID       string `json:"kit_id" jsonschema:"the id of the kit to set the image on"`

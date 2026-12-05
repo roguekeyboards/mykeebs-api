@@ -17,10 +17,7 @@ type Build struct {
 	ArtisanRepo   repository.ArtisanRepository
 }
 
-// ToMCP leaves TotalCost unset; [Build.ToMCPResolved] sets it. Stabs.Price
-// is shown to the owner, and to anyone else only if
-// ownerPrefs.ShowPriceToOthers.
-func (b Build) ToMCP(build repository.Build, isOwner bool, ownerPrefs repository.ProfilePreferences) schema.Build {
+func (b Build) toMCP(build repository.Build, isOwner bool, ownerPrefs repository.ProfilePreferences) schema.Build {
 	return schema.Build{
 		ID:            build.ID,
 		Keyboard:      build.Keyboard,
@@ -57,9 +54,8 @@ func (b Build) ImagesToMCP(build repository.Build, isOwner bool) []schema.BuildI
 	return out
 }
 
-// ToMCPResolved is [Build.ToMCP] plus TotalCost, shown under the same rule
-// as Stabs.Price, and minus a plate or PCB the keyboard no longer has.
-func (b Build) ToMCPResolved(
+// ToMCP leaves out a plate or PCB the keyboard no longer has.
+func (b Build) ToMCP(
 	ctx context.Context, build repository.Build, isOwner bool, ownerPrefs repository.ProfilePreferences,
 ) (schema.Build, error) {
 	kb, err := b.KeyboardRepo.Get(ctx, build.UserID, build.Keyboard)
@@ -73,7 +69,7 @@ func (b Build) ToMCPResolved(
 		build.PCB = nil
 	}
 
-	out := b.ToMCP(build, isOwner, ownerPrefs)
+	out := b.toMCP(build, isOwner, ownerPrefs)
 	if ownerPrefs.ShowPriceSingle(isOwner) {
 		out.TotalCost, err = b.totalCost(ctx, build, kb)
 		if err != nil {
@@ -107,9 +103,7 @@ func (b Build) FromMCP(in schema.BuildInput) repository.Build {
 	}
 }
 
-// ToMCPSummary shows TotalCost under
-// [repository.ProfilePreferences.ShowPriceSummary], reading the parts only
-// when it does.
+// ToMCPSummary maps a build to its summary shape.
 func (b Build) ToMCPSummary(
 	ctx context.Context, build repository.Build, isOwner bool, ownerPrefs repository.ProfilePreferences,
 ) (schema.BuildSummary, error) {

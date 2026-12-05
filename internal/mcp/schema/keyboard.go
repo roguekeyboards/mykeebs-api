@@ -218,8 +218,7 @@ type KeyboardImage struct {
 	RejectionReason *string `json:"rejection_reason,omitempty" jsonschema:"why a rejected image was rejected: the moderation label; not_webp when the file isn't a WebP; too_large when its longest side is over 2560px; or unprocessable when the file couldn't be checked; only ever present for the keyboard's owner"`
 }
 
-// AddKeyboardImageInput is the add_keyboard_image tool's input. The bytes
-// go to [AddKeyboardImageOutput.UploadURL], not here.
+// AddKeyboardImageInput is the add_keyboard_image tool's input.
 type AddKeyboardImageInput struct {
 	KeyboardID  string `json:"keyboard_id" jsonschema:"the id of the keyboard to add an image to"`
 	ContentType string `json:"content_type" jsonschema:"the image's MIME type; must be image/webp, the only approved image_content_type lookup value"`
