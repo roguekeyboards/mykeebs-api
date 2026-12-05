@@ -33,12 +33,12 @@ var errNoCaller = errors.New("no caller identity on context")
 
 var createBuildTool = &mcp.Tool{
 	Name:        "create_build",
-	Description: "Adds a build to your own collection, recording an actual keyboard you've assembled from a keyboard, switches or EC parts, keycap kit(s), and stabilizer/mount/foam details. build_type is an approved build_type lookup value (MX when omitted): an EC build lists ec_parts and no switches, any other lists switches and no ec_parts. keyboard must be the id of a Keyboard resource you own, switches[].switch must each be the id of a Switch resource you own, ec_parts[].ec_part must each be the id of an EC part you own, and keycap_kits[].keycap_set/kit must each name a KeycapSet you own and one of its kits, artisans[] must each be the id of an Artisan you own, and plate and pcb, if set, must be the id of one of that keyboard's plates and pcbs (call get_keyboard to see them) - all are verified to exist and belong to you. stabs.name, stabs.mount_type, case_mount_type.type, and case_mount_type.durometer must be approved lookup values - call list_lookups and get_lookup to see them. Images aren't set here - call add_build_image afterward.",
+	Description: "Adds a build to your own collection. keyboard, switches, ec_parts, keycap_kits and artisans must name items you own, and plate and pcb ones that keyboard has (see get_keyboard). Lookup-valued fields take approved values; see get_lookup. Add images afterward with add_build_image.",
 }
 
 var getBuildTool = &mcp.Tool{
 	Name:        "get_build",
-	Description: "Returns the full details of one build. Images are reported via has_images rather than URLs - call list_build_images for their ids. Omit user_id to read from your own collection.",
+	Description: "Returns one build. has_images says whether it has any; list_build_images returns their ids.",
 }
 
 var listBuildsTool = &mcp.Tool{
@@ -48,7 +48,7 @@ var listBuildsTool = &mcp.Tool{
 
 var updateBuildTool = &mcp.Tool{
 	Name:        "update_build",
-	Description: "Replaces every field of one of your own builds - fields omitted from the call are cleared, not left unchanged; send build_type again for an EC build, since an omitted build_type means MX. An EC build lists ec_parts and no switches, any other lists switches and no ec_parts. keyboard must be the id of a Keyboard resource you own, switches[].switch must each be the id of a Switch resource you own, ec_parts[].ec_part must each be the id of an EC part you own, and keycap_kits[].keycap_set/kit must each name a KeycapSet you own and one of its kits, artisans[] must each be the id of an Artisan you own, and plate and pcb, if set, must be the id of one of that keyboard's plates and pcbs (call get_keyboard to see them) - all are verified to exist and belong to you. stabs.name, stabs.mount_type, case_mount_type.type, and case_mount_type.durometer must be approved lookup values - call list_lookups and get_lookup to see them. Images are managed separately and are unaffected by this call.",
+	Description: "Replaces one of your own builds: omitted fields are cleared, so send the whole build, including build_type for an EC build. keyboard, switches, ec_parts, keycap_kits and artisans must name items you own, and plate and pcb ones that keyboard has (see get_keyboard). Lookup-valued fields take approved values; see get_lookup. Images are unaffected.",
 }
 
 var deleteBuildTool = &mcp.Tool{
@@ -68,7 +68,7 @@ var deleteBuildImageTool = &mcp.Tool{
 
 var listBuildImagesTool = &mcp.Tool{
 	Name:        "list_build_images",
-	Description: "Lists the ids of a build's images. get_build/list_builds only report whether any exist via has_images - call this to get their ids, e.g. before deleting one. Its owner gets every image with its moderation status; anyone else gets approved images only.",
+	Description: "Lists the ids of a build's images. The owner gets every image with its moderation status; anyone else only approved images.",
 }
 
 func handleListBuilds(

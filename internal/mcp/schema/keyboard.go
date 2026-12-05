@@ -90,10 +90,7 @@ type KeyboardInput struct {
 	Visibility string                 `json:"visibility" jsonschema:"who can read this keyboard; one of \"public\", \"authenticated\", \"private\""`
 }
 
-// Keyboard reports HasImages rather than the image list itself - call
-// list_keyboard_images for the id of each image on file. Optional fields
-// are pointers so a recorded zero stays distinguishable from an unset
-// field, which is omitted entirely.
+// Keyboard is a keyboard as the MCP tools return it.
 type Keyboard struct {
 	ID         string            `json:"id" jsonschema:"the keyboard's unique id"`
 	Brand      string            `json:"brand" jsonschema:"the keyboard's brand"`
@@ -214,8 +211,7 @@ type ListKeyboardImagesOutput struct {
 	Images []KeyboardImage `json:"images" jsonschema:"the keyboard's images"`
 }
 
-// KeyboardImage is one image on file for a keyboard. There's no URL - call
-// add_keyboard_image/delete_keyboard_image to manage images by id.
+// KeyboardImage is one image on file for a keyboard.
 type KeyboardImage struct {
 	ImageID         string  `json:"image_id" jsonschema:"the image's id"`
 	Status          *string `json:"status,omitempty" jsonschema:"the image's moderation status: pending until it's checked, then approved or rejected; only ever present for the keyboard's owner, since anyone else is only shown approved images"`
@@ -230,9 +226,7 @@ type AddKeyboardImageInput struct {
 	SizeBytes   int64  `json:"size_bytes" jsonschema:"the image's exact size in bytes, at most 1572864 (1.5 MB). The upload must send exactly this many bytes"`
 }
 
-// AddKeyboardImageOutput is the add_keyboard_image tool's output. UploadURL
-// is a presigned S3 PUT URL - the caller uploads the image bytes directly
-// to it; the tool call itself never carries image bytes.
+// AddKeyboardImageOutput is the add_keyboard_image tool's output.
 type AddKeyboardImageOutput struct {
 	ImageID   string `json:"image_id" jsonschema:"the newly-created image's id"`
 	UploadURL string `json:"upload_url" jsonschema:"a freshly-minted, short-lived presigned URL to PUT the image bytes to directly, using the requested content_type as the Content-Type header, an If-None-Match: * header, and a body of exactly size_bytes; single-use, so do not cache or persist it, and it expires within minutes"`

@@ -86,8 +86,7 @@ type ProfileSummary struct {
 	HasAvatar       bool    `json:"has_avatar" jsonschema:"whether this profile has an avatar you can see (its owner sees it whatever its moderation status, anyone else only once approved)"`
 }
 
-// SetProfileImageInput is the set_profile_image tool's input. It takes no
-// user id - a write always targets the caller's own profile. The bytes go
+// SetProfileImageInput is the set_profile_image tool's input. The bytes go
 // to [SetProfileImageOutput.UploadURL], not here.
 type SetProfileImageInput struct {
 	ContentType string `json:"content_type" jsonschema:"the image's MIME type; must be image/webp, the only approved image_content_type lookup value"`

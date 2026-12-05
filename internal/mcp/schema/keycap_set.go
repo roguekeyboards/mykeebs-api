@@ -61,9 +61,7 @@ type KeycapSet struct {
 	Currency     *string     `json:"currency,omitempty" jsonschema:"the owner's display currency (an ISO 4217 code) for total_cost; present exactly when total_cost is"`
 }
 
-// KeycapKit is one purchase within a keycap set. HasImage reports whether an
-// image is on file; manage a kit's image with
-// set_keycap_kit_image/delete_keycap_kit_image.
+// KeycapKit is one purchase within a keycap set.
 type KeycapKit struct {
 	KitID    string             `json:"kit_id" jsonschema:"the kit's unique id, scoped to its parent keycap set"`
 	Name     string             `json:"name" jsonschema:"the kit's name, e.g. Base or Novelties"`
@@ -212,8 +210,6 @@ type SetKeycapKitImageInput struct {
 }
 
 // SetKeycapKitImageOutput is the set_keycap_kit_image tool output.
-// UploadURL is a presigned S3 PUT URL - the caller uploads the image bytes
-// directly to it; the tool call itself never carries image bytes.
 type SetKeycapKitImageOutput struct {
 	UploadURL string `json:"upload_url" jsonschema:"a freshly-minted, short-lived presigned URL to PUT the image bytes to directly, using the requested content_type as the Content-Type header, an If-None-Match: * header, and a body of exactly size_bytes; single-use, so do not cache or persist it, and it expires within minutes"`
 }

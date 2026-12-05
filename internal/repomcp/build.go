@@ -17,11 +17,9 @@ type Build struct {
 	ArtisanRepo   repository.ArtisanRepository
 }
 
-// ToMCP never signs an image URL, unlike
-// [github.com/roguekeyboards/mykeebs-api/internal/repoapi.Build.ToAPI] - it reports
-// only HasImages, so this can't fail on a signing error. It leaves TotalCost
-// unset, since that needs the referenced parts. The owner always sees their
-// own Stabs.Price; a non-owner sees it only if ownerPrefs.ShowPriceToOthers.
+// ToMCP leaves TotalCost unset; [Build.ToMCPResolved] sets it. Stabs.Price
+// is shown to the owner, and to anyone else only if
+// ownerPrefs.ShowPriceToOthers.
 func (b Build) ToMCP(build repository.Build, isOwner bool, ownerPrefs repository.ProfilePreferences) schema.Build {
 	return schema.Build{
 		ID:            build.ID,
@@ -59,11 +57,8 @@ func (b Build) ImagesToMCP(build repository.Build, isOwner bool) []schema.BuildI
 	return out
 }
 
-// ToMCPResolved is [Build.ToMCP] with the referenced parts looked up: a
-// plate or PCB its keyboard no longer has is left out, as
-// [github.com/roguekeyboards/mykeebs-api/internal/repoapi.Build.ToAPI] does, so the
-// result can be sent back to update_build as is, and TotalCost is set under
-// the same rule as Stabs.Price.
+// ToMCPResolved is [Build.ToMCP] plus TotalCost, shown under the same rule
+// as Stabs.Price, and minus a plate or PCB the keyboard no longer has.
 func (b Build) ToMCPResolved(
 	ctx context.Context, build repository.Build, isOwner bool, ownerPrefs repository.ProfilePreferences,
 ) (schema.Build, error) {
@@ -112,10 +107,9 @@ func (b Build) FromMCP(in schema.BuildInput) repository.Build {
 	}
 }
 
-// ToMCPSummary denormalizes the keyboard via KeyboardRepo.Get and reports
-// HasImages rather than a signed URL. Unlike [Build.ToMCP], the owner
-// isn't unconditionally shown price here. Parts are only fetched when
-// TotalCost will be shown, since cost is all this uses them for.
+// ToMCPSummary shows TotalCost under
+// [repository.ProfilePreferences.ShowPriceSummary], reading the parts only
+// when it does.
 func (b Build) ToMCPSummary(
 	ctx context.Context, build repository.Build, isOwner bool, ownerPrefs repository.ProfilePreferences,
 ) (schema.BuildSummary, error) {
@@ -148,9 +142,6 @@ func (b Build) ToMCPSummary(
 	return summary, nil
 }
 
-// totalCost mirrors
-// [github.com/roguekeyboards/mykeebs-api/internal/repoapi.Build.ToAPI]'s
-// TotalCost, given the build's keyboard.
 func (b Build) totalCost(ctx context.Context, build repository.Build, kb *repository.Keyboard) (*float64, error) {
 	switchesCost, err := b.switchesCost(ctx, build.UserID, build.Switches)
 	if err != nil {

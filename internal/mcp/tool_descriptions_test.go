@@ -92,7 +92,7 @@ func (s *ToolDescriptionsSuite) TestOrderStatusExamples_AreApprovedValues() {
 
 func (s *ToolDescriptionsSuite) TestBuildWrites_NameEveryVerifiedReferenceAndTheImageTool() {
 	for _, tool := range []*sdkmcp.Tool{createBuildTool, updateBuildTool} {
-		for _, ref := range []string{"keyboard", "switches[]", "ec_parts[]", "keycap_kits[]", "artisans[]", "plate and pcb"} {
+		for _, ref := range []string{"keyboard", "switches", "ec_parts", "keycap_kits", "artisans", "plate and pcb"} {
 			s.Contains(tool.Description, ref, tool.Name)
 		}
 	}

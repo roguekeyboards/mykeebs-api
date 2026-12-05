@@ -54,8 +54,7 @@ type CreateSwitchOutput struct {
 }
 
 // UpdateSwitchInput is the update_switch tool arguments. Every field is
-// replaced, so omitting an optional field clears it rather than leaving the
-// stored value in place.
+// replaced, so omitting an optional field clears it.
 type UpdateSwitchInput struct {
 	SwitchID string `json:"switch_id" jsonschema:"the id of the switch to replace"`
 	SwitchInput
@@ -101,10 +100,7 @@ type SwitchInput struct {
 	Visibility   string                `json:"visibility" jsonschema:"who can read this switch; one of \"public\", \"authenticated\", \"private\""`
 }
 
-// Switch reports HasImage rather than the image bytes themselves; manage a
-// switch's image with set_switch_image/delete_switch_image. Optional fields
-// are pointers so a recorded zero (a free purchase, a 0g force) stays
-// distinguishable from an unset field, which is omitted entirely.
+// Switch is a switch as the MCP tools return it.
 type Switch struct {
 	ID                string           `json:"id" jsonschema:"the switch's unique id"`
 	Brand             string           `json:"brand" jsonschema:"the switch's brand"`
@@ -234,9 +230,7 @@ type SetSwitchImageInput struct {
 	SizeBytes   int64  `json:"size_bytes" jsonschema:"the image's exact size in bytes, at most 1572864 (1.5 MB). The upload must send exactly this many bytes"`
 }
 
-// SetSwitchImageOutput is the set_switch_image tool's output. UploadURL is
-// a presigned S3 PUT URL - the caller uploads the image bytes directly to
-// it; the tool call itself never carries image bytes.
+// SetSwitchImageOutput is the set_switch_image tool's output.
 type SetSwitchImageOutput struct {
 	UploadURL string `json:"upload_url" jsonschema:"a freshly-minted, short-lived presigned URL to PUT the image bytes to directly, using the requested content_type as the Content-Type header, an If-None-Match: * header, and a body of exactly size_bytes; single-use, so do not cache or persist it, and it expires within minutes"`
 }
