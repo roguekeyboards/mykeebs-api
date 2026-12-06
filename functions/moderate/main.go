@@ -1,5 +1,5 @@
 // Command moderate is the moderation function: S3 invokes it for each
-// image uploaded to the images bucket. See internal/moderation.
+// image uploaded to the images or uploads bucket. See internal/moderation.
 package main
 
 import (
@@ -41,7 +41,8 @@ func main() {
 		KeycapSets: dynamo.NewKeycapSetRepository(dynamoClient, cfg.KeycapSetTableName),
 		Profiles:   dynamo.NewProfileRepository(dynamoClient, cfg.ProfileTableName, cfg.ProfileUsernameTableName),
 	}
-	m := moderation.New(s3.NewFromConfig(awsCfg), rekognition.NewFromConfig(awsCfg), images, cfg.Calibration)
+	buckets := moderation.Buckets{Images: cfg.ImagesBucketName, Uploads: cfg.UploadsBucketName}
+	m := moderation.New(s3.NewFromConfig(awsCfg), rekognition.NewFromConfig(awsCfg), images, buckets, cfg.Calibration)
 
 	lambda.Start(m.Handle)
 }

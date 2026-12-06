@@ -746,6 +746,9 @@ Resources:
           PROFILE_TABLE_NAME: !Ref ProfileTable
           PROFILE_USERNAME_TABLE_NAME: !Ref ProfileUsernameTable
           MODERATION_CALIBRATION: !Ref ModerationCalibration
+          # By name, like the policy below.
+          IMAGES_BUCKET_NAME: !Sub mykeebs-images-${AWS::AccountId}-${AWS::StackName}
+          UPLOADS_BUCKET_NAME: !Sub mykeebs-uploads-${AWS::AccountId}-${AWS::StackName}
       # The buckets are named by string, not !GetAtt: both already depend on
       # this function through their notifications.
       Policies:
