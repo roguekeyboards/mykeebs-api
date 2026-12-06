@@ -42,8 +42,6 @@ var _ = Describe("Deleting a profile", func() {
 		})
 
 		AfterEach(func(ctx SpecContext) {
-			// The delete cases remove the profile; clean up best-effort in
-			// case an assertion failed before the delete landed.
 			Expect(db.DeleteProfile(ctx, ownerID, username)).To(Succeed())
 		})
 

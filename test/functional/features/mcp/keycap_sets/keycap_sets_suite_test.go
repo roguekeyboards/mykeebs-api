@@ -16,10 +16,6 @@ func TestKeycapSets(t *testing.T) {
 	RunSpecs(t, "MCP Keycap Sets Suite")
 }
 
-// approvedProfile/approvedMaterial/approvedLegendMethod/approvedImageContentType/
-// approvedVendor/approvedOrderStatus are real values from internal/lookup/data/, matching
-// what the REST keycap-sets suite and the MCP keyboards suite already use
-// for the same lookup categories.
 const (
 	approvedProfile          = "Cherry/CYL"
 	approvedMaterial         = "PBT"

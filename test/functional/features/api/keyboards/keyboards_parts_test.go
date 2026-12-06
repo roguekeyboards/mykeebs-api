@@ -21,7 +21,6 @@ var _ = Describe("Managing a keyboard's plates and PCBs", func() {
 		keyboardID string
 	)
 
-	// readKeyboard GETs the keyboard as its owner and decodes its parts.
 	readKeyboard := func(ctx SpecContext) keyboardWithParts {
 		getResp, err := client.Get(ctx, ownerID, keyboardID, ownerToken)
 		Expect(err).NotTo(HaveOccurred())

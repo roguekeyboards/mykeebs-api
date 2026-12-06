@@ -38,9 +38,8 @@ type listProfilesOutput struct {
 		UserID          string  `json:"user_id"`
 		DiscordUsername *string `json:"discord_username"`
 		HasAvatar       bool    `json:"has_avatar"`
-		// Deliberately not in the summary shape - specs assert absent.
-		Bio   *string `json:"bio"`
-		Links []any   `json:"links"`
+		Bio             *string `json:"bio"`
+		Links           []any   `json:"links"`
 	} `json:"profiles"`
 	NextCursor string `json:"next_cursor"`
 }
@@ -53,8 +52,6 @@ func listProfileUsernames(out listProfilesOutput) []string {
 	return names
 }
 
-// approvedImageContentType is a value seeded in the image_content_type
-// lookup category.
 const approvedImageContentType = "image/webp"
 
 type setProfileImageOutput struct {

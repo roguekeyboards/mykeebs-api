@@ -51,7 +51,6 @@ var _ = Describe("Creating a profile", func() {
 
 	Context("given the caller has no profile", func() {
 		AfterEach(func(ctx SpecContext) {
-			// Best-effort: only the "valid input" case actually creates one.
 			Expect(db.DeleteProfile(ctx, ownerID, username)).To(Succeed())
 		})
 

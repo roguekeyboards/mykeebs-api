@@ -123,8 +123,6 @@ var _ = Describe("Creating a keycap kit", func() {
 
 			Context("given the set has a kit stored before kits had an order", func() {
 				BeforeEach(func(ctx SpecContext) {
-					// A kit id that sorts after any UUID, so ordering by id
-					// would list the new kit first.
 					Expect(db.SeedKeycapSetWithKit(ctx, ownerID, keycapSetID, "zzz-legacy-kit", "private")).To(Succeed())
 				})
 

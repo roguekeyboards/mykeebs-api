@@ -77,9 +77,6 @@ var _ = Describe("Deleting a switch over MCP", func() {
 			})
 		})
 
-		// Writes read the owner from the token, never an argument, so this
-		// targets the caller's own (nonexistent) switch rather than the
-		// other user's.
 		Context("given another user owns the switch", func() {
 			var otherID, otherToken string
 

@@ -89,7 +89,6 @@ var _ = Describe("Creating a keyboard over MCP", func() {
 			})
 		})
 
-		// Both values are individually approved; only the pairing is wrong.
 		Context("given a size that is approved but not valid for the layout", func() {
 			When("the create_keyboard tool is called", func() {
 				BeforeEach(func(ctx SpecContext) {
@@ -110,9 +109,6 @@ var _ = Describe("Creating a keyboard over MCP", func() {
 			})
 		})
 
-		// REST rejects this at the door via openapi.yaml's `format: date`;
-		// MCP has no such validator, and a stored bad date makes every later
-		// REST read of the row fail its date parse.
 		Context("given a malformed purchase date", func() {
 			When("the create_keyboard tool is called", func() {
 				BeforeEach(func(ctx SpecContext) {

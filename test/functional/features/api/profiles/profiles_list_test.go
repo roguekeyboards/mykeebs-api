@@ -13,8 +13,6 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support/db"
 )
 
-// listRow is one /v1/profiles item. UserID is expected (the list -> detail
-// chain, and to address the {userId} collection routes).
 type listRow struct {
 	Username        string  `json:"username"`
 	UserID          string  `json:"user_id"`
@@ -65,9 +63,6 @@ var _ = Describe("Listing profiles", func() {
 	}
 
 	Context("given a discoverable and a non-discoverable profile exist", func() {
-		// The directory GSIs use a constant PK, so all test users' rows
-		// share one index - specs filter by a unique prefix and assert
-		// membership, not counts.
 		var discoverableName, hiddenName string
 
 		BeforeEach(func(ctx SpecContext) {
@@ -204,9 +199,6 @@ var _ = Describe("Listing profiles", func() {
 			_, secondID, err := api.NewAuthIdentity(ctx)
 			Expect(err).NotTo(HaveOccurred())
 
-			// One profile per user and only two real identities, so the
-			// third is a synthetic owner id - fine, this spec only reads
-			// the directory anonymously.
 			owners := []string{ownerID, secondID, "user-page-" + uuid.NewString()}
 			for i, name := range names {
 				Expect(db.SeedProfile(ctx, owners[i], db.SeedProfileOptions{

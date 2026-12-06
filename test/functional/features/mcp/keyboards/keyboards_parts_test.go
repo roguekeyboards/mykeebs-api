@@ -20,7 +20,6 @@ var _ = Describe("Managing a keyboard's plates and PCBs over MCP", func() {
 		keyboardID string
 	)
 
-	// readKeyboard calls get_keyboard and decodes it.
 	readKeyboard := func(ctx SpecContext) getOutput {
 		got, getErr := client.CallTool(ctx, "get_keyboard", map[string]any{"keyboard_id": keyboardID})
 		Expect(getErr).NotTo(HaveOccurred())

@@ -83,9 +83,6 @@ var _ = Describe("Updating a switch over MCP", func() {
 			})
 		})
 
-		// The switch exists, but belongs to someone else. Writes read the
-		// owner from the token, never from an argument, so this must not
-		// touch the other user's item.
 		Context("given another user owns the switch", func() {
 			var otherID, otherToken string
 

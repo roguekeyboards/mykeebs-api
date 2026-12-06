@@ -36,11 +36,6 @@ var _ = Describe("Creating a keyboard", func() {
 		}
 	})
 
-	// captureCreatedID is called from BeforeEach, right after a successful
-	// Create response is decoded - not from inside an It block after that
-	// spec's own assertions. An assertion failing partway through an It
-	// must not skip capturing this and leak the created keyboard into every
-	// later spec that lists this owner's keyboards.
 	captureCreatedID := func(r *http.Response) {
 		var got struct {
 			ID string `json:"id"`
@@ -253,8 +248,6 @@ var _ = Describe("Creating a keyboard", func() {
 			})
 		})
 
-		// Auth middleware runs before OpenAPI body validation, so a bad
-		// token must win over a bad body.
 		Context("given a body missing required fields", func() {
 			When("creating a keyboard", func() {
 				BeforeEach(func(ctx SpecContext) {

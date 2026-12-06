@@ -29,8 +29,6 @@ var _ = Describe("Listing profiles over MCP", func() {
 	})
 
 	Context("given a discoverable and a non-discoverable profile exist", func() {
-		// Constant-PK directory GSIs: filter by a unique prefix, assert
-		// membership not counts.
 		var discoverableName, hiddenName string
 
 		BeforeEach(func(ctx SpecContext) {

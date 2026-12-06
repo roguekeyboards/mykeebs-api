@@ -14,11 +14,6 @@ func TestKeyboards(t *testing.T) {
 	RunSpecs(t, "MCP Keyboards Suite")
 }
 
-// approvedSize/approvedLayout/approvedCaseMaterial/approvedVendor are real
-// values from internal/lookup/data/. approvedLayout is valid only for
-// approvedSize, so approvedOtherSize lets a spec send a size that passes
-// the plain keyboard_size check but is wrong for the layout, isolating the
-// cross-field rule from the plain membership check.
 const (
 	approvedSize             = "60%"
 	approvedOtherSize        = "40%"

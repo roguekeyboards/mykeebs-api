@@ -26,9 +26,6 @@ var _ = Describe("Creating a switch over MCP", func() {
 		createdID = ""
 	})
 
-	// Captured from BeforeEach rather than inside an It, so an assertion
-	// failing partway through a spec still cleans up the created switch
-	// instead of leaking it into later list specs.
 	captureCreatedID := func(r *sdkmcp.CallToolResult) {
 		if r == nil || r.IsError {
 			return

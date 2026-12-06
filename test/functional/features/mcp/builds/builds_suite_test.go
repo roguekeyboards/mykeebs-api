@@ -14,9 +14,6 @@ func TestBuilds(t *testing.T) {
 	RunSpecs(t, "MCP Builds Suite")
 }
 
-// approvedStabilizer/approvedStabilizerMountType/approvedCaseMountType/
-// approvedDurometer are real values from internal/lookup/data/, matching
-// what the REST builds suite uses for the same lookup categories.
 const (
 	approvedStabilizer      = "Durock v3"
 	approvedStabilizerMount = "Screw-in"

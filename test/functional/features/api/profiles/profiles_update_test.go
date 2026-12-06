@@ -46,8 +46,6 @@ var _ = Describe("Updating a profile", func() {
 		})
 
 		AfterEach(func(ctx SpecContext) {
-			// The rename cases leave the claim under a different username;
-			// clean both up best-effort.
 			Expect(db.DeleteProfile(ctx, ownerID, username)).To(Succeed())
 		})
 

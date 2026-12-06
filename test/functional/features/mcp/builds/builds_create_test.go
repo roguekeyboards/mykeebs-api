@@ -48,9 +48,6 @@ var _ = Describe("Creating a build over MCP", func() {
 		BeforeEach(func(ctx SpecContext) {
 			client, ownerID = api.NewAuthenticatedMCPClient(ctx)
 
-			// A build references a keyboard, so seed one directly rather
-			// than through the API - keeps this spec focused on the
-			// create_build tool itself.
 			keyboardID = "build-fixture-keyboard-" + uuid.NewString()
 			Expect(db.SeedKeyboard(ctx, ownerID, keyboardID, "private")).To(Succeed())
 		})
