@@ -182,6 +182,9 @@ func (m *Moderator) ingest(ctx context.Context, log *slog.Logger, ref imagekey.R
 		return fmt.Errorf("writing the status of %q: %w", key, err)
 	}
 	if to != repository.ImageStatusApproved {
+		if !ok {
+			log.Info("dropping the decision: the image changed while it was moderated")
+		}
 		return nil
 	}
 	if !ok {

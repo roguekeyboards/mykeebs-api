@@ -759,6 +759,7 @@ Resources:
                 - s3:GetObject
                 - s3:PutObject
                 - s3:PutObjectTagging
+                - s3:DeleteObject
               Resource: !Sub "arn:aws:s3:::mykeebs-images-${AWS::AccountId}-${AWS::StackName}/*"
             - Effect: Allow
               Action:
