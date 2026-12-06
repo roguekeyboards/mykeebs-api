@@ -8,8 +8,7 @@ import (
 	"strconv"
 )
 
-// BuildsClient calls the /v1/users/{userId}/builds routes. Built on Client
-// so specs don't hand-build requests/auth headers per route.
+// BuildsClient calls the /v1/users/{userId}/builds routes.
 type BuildsClient struct {
 	client *Client
 }
@@ -45,8 +44,8 @@ func (c *BuildsClient) List(ctx context.Context, ownerID, token string, limit in
 	return c.ListFiltered(ctx, ownerID, token, "", limit)
 }
 
-// ListFiltered is List plus an optional keywordID filter (keyboard_id query
-// param); an empty keyboardID omits it.
+// ListFiltered is List plus an optional keyboard_id filter; an empty
+// keyboardID omits it.
 func (c *BuildsClient) ListFiltered(ctx context.Context, ownerID, token, keyboardID string, limit int) (*http.Response, error) {
 	return c.ListPage(ctx, ownerID, token, keyboardID, limit, "")
 }

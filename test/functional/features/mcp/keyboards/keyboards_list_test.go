@@ -51,11 +51,11 @@ var _ = Describe("Listing keyboards over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeListOutput(result)
-					Expect(idsOf(out)).To(ContainElement(keyboardID))
+					out := api.DecodeStructured[listOutput](result)
+					Expect(api.IDsOf(out.Keyboards)).To(ContainElement(keyboardID))
 
 					By("carrying order_status, which the summary lifts out of purchase")
-					seeded := seededBy(out, keyboardID)
+					seeded := api.FindByID(out.Keyboards, keyboardID)
 					Expect(seeded).NotTo(BeNil())
 					Expect(seeded.OrderStatus).NotTo(BeNil())
 					Expect(*seeded.OrderStatus).To(Equal("Delivered"))
@@ -116,8 +116,8 @@ var _ = Describe("Listing keyboards over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeListOutput(result)
-					seeded := seededBy(out, keyboardID)
+					out := api.DecodeStructured[listOutput](result)
+					seeded := api.FindByID(out.Keyboards, keyboardID)
 					Expect(seeded).NotTo(BeNil())
 					Expect(seeded.TotalCost).To(BeNil())
 				})
@@ -149,7 +149,7 @@ var _ = Describe("Listing keyboards over MCP", func() {
 				It("omits the other user's private keyboard", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
-					Expect(idsOf(decodeListOutput(result))).NotTo(ContainElement(otherKeyboardID))
+					Expect(api.IDsOf(api.DecodeStructured[listOutput](result).Keyboards)).NotTo(ContainElement(otherKeyboardID))
 				})
 			})
 		})
@@ -180,11 +180,11 @@ var _ = Describe("Listing keyboards over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeListOutput(result)
-					Expect(idsOf(out)).To(ContainElement(otherKeyboardID))
+					out := api.DecodeStructured[listOutput](result)
+					Expect(api.IDsOf(out.Keyboards)).To(ContainElement(otherKeyboardID))
 
 					By("omitting the total cost, since the caller doesn't own this keyboard")
-					seeded := seededBy(out, otherKeyboardID)
+					seeded := api.FindByID(out.Keyboards, otherKeyboardID)
 					Expect(seeded).NotTo(BeNil())
 					Expect(seeded.TotalCost).To(BeNil())
 
@@ -229,8 +229,8 @@ var _ = Describe("Listing keyboards over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeListOutput(result)
-					seeded := seededBy(out, otherKeyboardID)
+					out := api.DecodeStructured[listOutput](result)
+					seeded := api.FindByID(out.Keyboards, otherKeyboardID)
 					Expect(seeded).NotTo(BeNil())
 					Expect(seeded.TotalCost).NotTo(BeNil())
 					Expect(*seeded.TotalCost).To(BeNumerically("==", 369.99))

@@ -1,8 +1,6 @@
 package lookups_test
 
 import (
-	"encoding/json"
-
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -40,13 +38,9 @@ var _ = Describe("Listing lookup categories", func() {
 				Expect(err).NotTo(HaveOccurred())
 				Expect(result.IsError).To(BeFalse())
 
-				raw, err := json.Marshal(result.StructuredContent)
-				Expect(err).NotTo(HaveOccurred())
-
-				var out struct {
+				out := api.DecodeStructured[struct {
 					Categories []string `json:"categories"`
-				}
-				Expect(json.Unmarshal(raw, &out)).To(Succeed())
+				}](result)
 				Expect(out.Categories).To(ConsistOf(
 					"artisan_material",
 					"build_case_mount_type",

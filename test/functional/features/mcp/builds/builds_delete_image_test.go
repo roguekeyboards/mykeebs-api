@@ -56,7 +56,7 @@ var _ = Describe("Deleting an image from a build over MCP", func() {
 				})
 				Expect(addErr).NotTo(HaveOccurred())
 				Expect(addResult.IsError).To(BeFalse())
-				out := decodeAddImageOutput(addResult)
+				out := api.DecodeStructured[addImageOutput](addResult)
 				imageID = out.ImageID
 
 				putResp, putErr := api.DoBlob(ctx, http.MethodPut, out.UploadURL, approvedImageContentType, bytes.NewReader(api.TestImageBytes))
@@ -83,7 +83,7 @@ var _ = Describe("Deleting an image from a build over MCP", func() {
 					check, checkErr := client.CallTool(ctx, "get_build", map[string]any{"build_id": buildID})
 					Expect(checkErr).NotTo(HaveOccurred())
 					Expect(check.IsError).To(BeFalse())
-					Expect(decodeBuildOutput(check).Build.HasImages).To(BeFalse())
+					Expect(api.DecodeStructured[createOutput](check).Build.HasImages).To(BeFalse())
 				})
 			})
 		})

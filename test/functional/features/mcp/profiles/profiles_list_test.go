@@ -68,7 +68,7 @@ var _ = Describe("Listing profiles over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeListProfilesOutput(result)
+					out := api.DecodeStructured[listProfilesOutput](result)
 					names := listProfileUsernames(out)
 					Expect(names).To(ContainElement(discoverableName))
 					Expect(names).NotTo(ContainElement(hiddenName))
@@ -94,7 +94,7 @@ var _ = Describe("Listing profiles over MCP", func() {
 					It("returns only the matching discoverable profile", func() {
 						Expect(err).NotTo(HaveOccurred())
 						Expect(result.IsError).To(BeFalse())
-						Expect(listProfileUsernames(decodeListProfilesOutput(result))).To(ConsistOf(discoverableName))
+						Expect(listProfileUsernames(api.DecodeStructured[listProfilesOutput](result))).To(ConsistOf(discoverableName))
 					})
 				})
 			})
@@ -110,7 +110,7 @@ var _ = Describe("Listing profiles over MCP", func() {
 					It("still matches the all-lowercase stored username", func() {
 						Expect(err).NotTo(HaveOccurred())
 						Expect(result.IsError).To(BeFalse())
-						Expect(listProfileUsernames(decodeListProfilesOutput(result))).To(ConsistOf(discoverableName))
+						Expect(listProfileUsernames(api.DecodeStructured[listProfilesOutput](result))).To(ConsistOf(discoverableName))
 					})
 				})
 			})
@@ -125,7 +125,7 @@ var _ = Describe("Listing profiles over MCP", func() {
 				It("matches via the discord index", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
-					Expect(listProfileUsernames(decodeListProfilesOutput(result))).To(ContainElement(discoverableName))
+					Expect(listProfileUsernames(api.DecodeStructured[listProfilesOutput](result))).To(ContainElement(discoverableName))
 				})
 			})
 		})
@@ -175,7 +175,7 @@ var _ = Describe("Listing profiles over MCP", func() {
 				Expect(firstErr).NotTo(HaveOccurred())
 				Expect(first.IsError).To(BeFalse())
 
-				page1 := decodeListProfilesOutput(first)
+				page1 := api.DecodeStructured[listProfilesOutput](first)
 				Expect(page1.Profiles).To(HaveLen(2))
 				Expect(page1.NextCursor).NotTo(BeEmpty())
 
@@ -185,7 +185,7 @@ var _ = Describe("Listing profiles over MCP", func() {
 				Expect(secondErr).NotTo(HaveOccurred())
 				Expect(second.IsError).To(BeFalse())
 
-				page2 := decodeListProfilesOutput(second)
+				page2 := api.DecodeStructured[listProfilesOutput](second)
 				all := append(listProfileUsernames(page1), listProfileUsernames(page2)...)
 				Expect(all).To(ConsistOf(names))
 			})
@@ -198,7 +198,7 @@ var _ = Describe("Listing profiles over MCP", func() {
 				first, err := client.CallTool(ctx, "list_profiles", map[string]any{"username": prefix, "limit": 2})
 				Expect(err).NotTo(HaveOccurred())
 				Expect(first.IsError).To(BeFalse())
-				page1 := decodeListProfilesOutput(first)
+				page1 := api.DecodeStructured[listProfilesOutput](first)
 				Expect(page1.NextCursor).NotTo(BeEmpty())
 				cursor = page1.NextCursor
 			})

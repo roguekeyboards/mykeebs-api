@@ -5,8 +5,7 @@ import (
 	"net/http"
 )
 
-// LookupsClient calls the /v1/lookups routes. Built on Client so specs
-// don't hand-build requests/auth headers per route.
+// LookupsClient calls the /v1/lookups routes.
 type LookupsClient struct {
 	client *Client
 }
@@ -16,13 +15,12 @@ func NewLookupsClient() *LookupsClient {
 	return &LookupsClient{client: NewClient()}
 }
 
-// ListCategories calls GET /v1/lookups. The caller owns closing resp.Body.
+// ListCategories calls GET /v1/lookups.
 func (c *LookupsClient) ListCategories(ctx context.Context) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodGet, "/v1/lookups", "", nil)
 }
 
-// GetCategory calls GET /v1/lookups/{category}. The caller owns closing
-// resp.Body.
+// GetCategory calls GET /v1/lookups/{category}.
 func (c *LookupsClient) GetCategory(ctx context.Context, category string) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodGet, "/v1/lookups/"+category, "", nil)
 }

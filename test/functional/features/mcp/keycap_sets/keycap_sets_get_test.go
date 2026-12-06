@@ -50,7 +50,7 @@ var _ = Describe("Getting a keycap set over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeKeycapSetOutput(result)
+					out := api.DecodeStructured[getOutput](result)
 					Expect(out.KeycapSet.ID).To(Equal(keycapSetID))
 					Expect(out.KeycapSet.Brand).To(Equal("GMK"))
 					Expect(out.KeycapSet.Visibility).To(Equal("private"))
@@ -79,7 +79,7 @@ var _ = Describe("Getting a keycap set over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeKeycapSetOutput(result)
+					out := api.DecodeStructured[getOutput](result)
 					Expect(out.KeycapSet.Kits).To(HaveLen(1))
 					Expect(out.KeycapSet.Kits[0].Purchase).NotTo(BeNil())
 					Expect(out.KeycapSet.Kits[0].Purchase.Price).NotTo(BeNil())
@@ -124,7 +124,7 @@ var _ = Describe("Getting a keycap set over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeKeycapSetOutput(result)
+					out := api.DecodeStructured[getOutput](result)
 					Expect(out.KeycapSet.Kits).To(HaveLen(1))
 					Expect(out.KeycapSet.Kits[0].Purchase).NotTo(BeNil())
 					Expect(out.KeycapSet.Kits[0].Purchase.Price).NotTo(BeNil())
@@ -154,7 +154,7 @@ var _ = Describe("Getting a keycap set over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeKeycapSetOutput(result)
+					out := api.DecodeStructured[getOutput](result)
 					Expect(out.KeycapSet.PrimaryKitID).NotTo(BeNil())
 					Expect(*out.KeycapSet.PrimaryKitID).To(Equal(kitID))
 				})
@@ -179,7 +179,7 @@ var _ = Describe("Getting a keycap set over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeKeycapSetOutput(result)
+					out := api.DecodeStructured[getOutput](result)
 					Expect(out.KeycapSet.PrimaryKitID).To(BeNil())
 				})
 			})
@@ -250,7 +250,7 @@ var _ = Describe("Getting a keycap set over MCP", func() {
 				It("returns the keycap set", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
-					Expect(decodeKeycapSetOutput(result).KeycapSet.ID).To(Equal(keycapSetID))
+					Expect(api.DecodeStructured[getOutput](result).KeycapSet.ID).To(Equal(keycapSetID))
 				})
 			})
 		})
@@ -284,7 +284,7 @@ var _ = Describe("Getting a keycap set over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeKeycapSetOutput(result)
+					out := api.DecodeStructured[getOutput](result)
 					Expect(out.KeycapSet.Kits).To(HaveLen(1))
 
 					By("still including non-price purchase fields")
@@ -335,7 +335,7 @@ var _ = Describe("Getting a keycap set over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeKeycapSetOutput(result)
+					out := api.DecodeStructured[getOutput](result)
 					Expect(out.KeycapSet.Kits).To(HaveLen(1))
 					Expect(out.KeycapSet.Kits[0].Purchase).NotTo(BeNil())
 					Expect(out.KeycapSet.Kits[0].Purchase.Price).NotTo(BeNil())

@@ -1,8 +1,6 @@
 package ec_parts_test
 
 import (
-	"encoding/json"
-
 	"github.com/google/uuid"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -66,14 +64,11 @@ var _ = Describe("Deleting an EC part over MCP", func() {
 			})
 			Expect(createErr).NotTo(HaveOccurred())
 			Expect(created.IsError).To(BeFalse())
-			raw, marshalErr := json.Marshal(created.StructuredContent)
-			Expect(marshalErr).NotTo(HaveOccurred())
-			var out struct {
+			out := api.DecodeStructured[struct {
 				Build struct {
 					ID string `json:"id"`
 				} `json:"build"`
-			}
-			Expect(json.Unmarshal(raw, &out)).To(Succeed())
+			}](created)
 			buildID = out.Build.ID
 			DeferCleanup(func(ctx SpecContext) {
 				del, delErr := client.CallTool(ctx, "delete_build", map[string]any{"build_id": buildID})
@@ -90,12 +85,9 @@ var _ = Describe("Deleting an EC part over MCP", func() {
 			It("deletes the part and reports the deleted build", func(ctx SpecContext) {
 				Expect(err).NotTo(HaveOccurred())
 				Expect(result.IsError).To(BeFalse())
-				raw, marshalErr := json.Marshal(result.StructuredContent)
-				Expect(marshalErr).NotTo(HaveOccurred())
-				var out struct {
+				out := api.DecodeStructured[struct {
 					DeletedBuildIDs []string `json:"deleted_build_ids"`
-				}
-				Expect(json.Unmarshal(raw, &out)).To(Succeed())
+				}](result)
 				Expect(out.DeletedBuildIDs).To(ConsistOf(buildID))
 
 				got, getErr := client.CallTool(ctx, "get_ec_part", map[string]any{"ec_part_id": partID})

@@ -166,10 +166,9 @@ var _ = Describe("Managing deskmats over MCP", func() {
 				Expect(err).NotTo(HaveOccurred())
 				Expect(result.IsError).To(BeFalse())
 
-				var out struct {
+				out := api.DecodeStructured[struct {
 					Deskmats []deskmat `json:"deskmats"`
-				}
-				structured(result, &out)
+				}](result)
 				Expect(out.Deskmats).To(HaveLen(1))
 				Expect(out.Deskmats[0].ID).To(Equal(deskmatID))
 				Expect(out.Deskmats[0].HasImages).To(BeTrue())
@@ -185,12 +184,11 @@ var _ = Describe("Managing deskmats over MCP", func() {
 				Expect(err).NotTo(HaveOccurred())
 				Expect(result.IsError).To(BeFalse())
 
-				var out struct {
+				out := api.DecodeStructured[struct {
 					Images []struct {
 						ImageID string `json:"image_id"`
 					} `json:"images"`
-				}
-				structured(result, &out)
+				}](result)
 				Expect(out.Images).To(HaveLen(1))
 				Expect(out.Images[0].ImageID).To(Equal("front"))
 			})

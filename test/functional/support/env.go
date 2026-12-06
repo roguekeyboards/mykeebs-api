@@ -6,90 +6,75 @@ import (
 	"runtime"
 )
 
-// BaseURL returns the API's base URL under test, e.g. "http://127.0.0.1:3000"
-// for a local sam local start-api instance or the real deployed mykeebs-api-dev API
-// Gateway URL. Configurable via MYKEEBS_API_BASE_URL.
+// BaseURL returns the base URL of the API under test.
 func BaseURL() string {
-	if v := os.Getenv("MYKEEBS_API_BASE_URL"); v != "" {
-		return v
-	}
-	return "http://127.0.0.1:3000"
+	return os.Getenv("MYKEEBS_API_BASE_URL")
 }
 
-// OidcIssuer is the iss claim every minted test token must carry, matching the
-// deployed authorizer's configured issuer.
+// OidcIssuer returns the iss claim every test token carries.
 func OidcIssuer() string {
 	return os.Getenv("MYKEEBS_OIDC_ISSUER")
 }
 
-// OidcAudience is the aud claim every minted test token must carry.
+// OidcAudience returns the aud claim every test token carries.
 func OidcAudience() string {
 	return os.Getenv("MYKEEBS_OIDC_AUDIENCE")
 }
 
-// OidcSigningKeyPath is the PEM oidc-testkit-gen wrote pre-deploy; the suite
-// loads it once and signs every token against it.
+// OidcSigningKeyPath returns the path of the PEM key test tokens are signed
+// with.
 func OidcSigningKeyPath() string {
 	return os.Getenv("MYKEEBS_OIDC_SIGNING_KEY_PATH")
 }
 
-// SwitchTableName returns the DynamoDB table name backing
-// GET /users/{userId}/switches, so specs can seed fixture rows directly.
+// SwitchTableName returns the switch table's name.
 func SwitchTableName() string {
 	return os.Getenv("MYKEEBS_SWITCH_TABLE_NAME")
 }
 
-// ECPartTableName returns the DynamoDB table name backing
-// GET /users/{userId}/ec-parts, so specs can seed fixture rows directly.
+// ECPartTableName returns the EC part table's name.
 func ECPartTableName() string {
 	return os.Getenv("MYKEEBS_EC_PART_TABLE_NAME")
 }
 
-// DeskmatTableName returns the DynamoDB table name backing
-// GET /users/{userId}/deskmats, so specs can seed fixture rows directly.
+// DeskmatTableName returns the deskmat table's name.
 func DeskmatTableName() string {
 	return os.Getenv("MYKEEBS_DESKMAT_TABLE_NAME")
 }
 
-// ArtisanTableName returns the DynamoDB table name backing
-// GET /users/{userId}/artisans, so specs can seed fixture rows directly.
+// ArtisanTableName returns the artisan table's name.
 func ArtisanTableName() string {
 	return os.Getenv("MYKEEBS_ARTISAN_TABLE_NAME")
 }
 
-// KeyboardTableName returns the DynamoDB table name backing
-// GET /users/{userId}/keyboards, so specs can seed fixture rows directly.
+// KeyboardTableName returns the keyboard table's name.
 func KeyboardTableName() string {
 	return os.Getenv("MYKEEBS_KEYBOARD_TABLE_NAME")
 }
 
-// KeycapSetTableName returns the DynamoDB table name backing
-// GET /users/{userId}/keycap-sets, so specs can seed fixture rows directly.
+// KeycapSetTableName returns the keycap set table's name.
 func KeycapSetTableName() string {
 	return os.Getenv("MYKEEBS_KEYCAP_SET_TABLE_NAME")
 }
 
-// BuildTableName returns the DynamoDB table name backing
-// POST /users/{userId}/builds, so specs can clean up fixture rows directly.
+// BuildTableName returns the build table's name.
 func BuildTableName() string {
 	return os.Getenv("MYKEEBS_BUILD_TABLE_NAME")
 }
 
-// ProfileTableName returns the DynamoDB table name backing
-// GET /v1/profile/{identifier}, so specs can seed fixture rows directly.
+// ProfileTableName returns the profile table's name.
 func ProfileTableName() string {
 	return os.Getenv("MYKEEBS_PROFILE_TABLE_NAME")
 }
 
 // ProfileUsernameTableName returns the DynamoDB table name holding
-// { username -> user_id } claim items, so specs can seed the claim needed
-// to resolve a profile by username.
+// username claims.
 func ProfileUsernameTableName() string {
 	return os.Getenv("MYKEEBS_PROFILE_USERNAME_TABLE_NAME")
 }
 
 // UploadCounterTableName returns the DynamoDB table name holding the
-// per-day image upload counts, so specs can put a day at its limit.
+// per-day image upload counts.
 func UploadCounterTableName() string {
 	return os.Getenv("MYKEEBS_UPLOAD_COUNTER_TABLE_NAME")
 }
@@ -105,26 +90,25 @@ func AlarmTopicArn() string {
 	return os.Getenv("MYKEEBS_ALARM_TOPIC_ARN")
 }
 
-// StackName returns the deployed stack's name, which prefixes any AWS
-// resource a spec creates so the CI role may manage it.
+// StackName returns the deployed stack's name.
 func StackName() string {
 	return os.Getenv("MYKEEBS_STACK_NAME")
 }
 
-// AWSEndpointURL returns the endpoint for the other AWS services specs
-// call directly (SNS, SQS). Empty uses default AWS endpoint resolution.
+// AWSEndpointURL returns the SNS and SQS endpoint. Empty uses default AWS
+// endpoint resolution.
 func AWSEndpointURL() string {
 	return os.Getenv("MYKEEBS_AWS_ENDPOINT_URL")
 }
 
-// S3EndpointURL returns the S3 endpoint specs should talk to. Empty uses
-// default AWS endpoint resolution.
+// S3EndpointURL returns the S3 endpoint. Empty uses default AWS endpoint
+// resolution.
 func S3EndpointURL() string {
 	return os.Getenv("MYKEEBS_S3_ENDPOINT_URL")
 }
 
-// DynamoDBEndpointURL returns the DynamoDB endpoint specs should talk to.
-// Empty uses default AWS endpoint resolution.
+// DynamoDBEndpointURL returns the DynamoDB endpoint. Empty uses default AWS
+// endpoint resolution.
 func DynamoDBEndpointURL() string {
 	return os.Getenv("MYKEEBS_DYNAMODB_ENDPOINT_URL")
 }
@@ -142,8 +126,7 @@ func ImagesDomain() string {
 	return os.Getenv("MYKEEBS_IMAGES_DOMAIN")
 }
 
-// IsCI reports whether specs are running in CI, which targets real AWS
-// rather than the local emulator.
+// IsCI reports whether the suite runs in CI, against real AWS.
 func IsCI() bool {
 	return os.Getenv("CI") == "true"
 }

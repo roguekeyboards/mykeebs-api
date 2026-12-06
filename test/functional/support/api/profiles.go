@@ -29,14 +29,12 @@ func NewProfilesClient() *ProfilesClient {
 	return &ProfilesClient{client: NewClient()}
 }
 
-// Get calls GET /v1/profile/{identifier} (token empty for anonymous). The
-// caller owns closing resp.Body.
+// Get calls GET /v1/profile/{identifier}.
 func (c *ProfilesClient) Get(ctx context.Context, identifier, token string) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodGet, "/v1/profile/"+identifier, token, nil)
 }
 
-// List calls GET /v1/profiles with the given bearer token (empty for an
-// anonymous request). The caller owns closing resp.Body.
+// List calls GET /v1/profiles.
 func (c *ProfilesClient) List(ctx context.Context, token string, q ListProfilesQuery) (*http.Response, error) {
 	query := url.Values{}
 	if q.Limit >= 0 {
@@ -60,30 +58,28 @@ func (c *ProfilesClient) List(ctx context.Context, token string, q ListProfilesQ
 	return c.client.Do(ctx, http.MethodGet, path, token, nil)
 }
 
-// Create calls POST /v1/profile/{userId}. The caller owns closing resp.Body.
+// Create calls POST /v1/profile/{userId}.
 func (c *ProfilesClient) Create(ctx context.Context, userID, token, body string) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodPost, "/v1/profile/"+userID, token, bytes.NewBufferString(body))
 }
 
-// Update calls PUT /v1/profile/{userId}. The caller owns closing resp.Body.
+// Update calls PUT /v1/profile/{userId}.
 func (c *ProfilesClient) Update(ctx context.Context, userID, token, body string) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodPut, "/v1/profile/"+userID, token, bytes.NewBufferString(body))
 }
 
-// Delete calls DELETE /v1/profile/{userId}. The caller owns closing
-// resp.Body.
+// Delete calls DELETE /v1/profile/{userId}.
 func (c *ProfilesClient) Delete(ctx context.Context, userID, token string) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodDelete, "/v1/profile/"+userID, token, nil)
 }
 
 // SetImage calls POST /v1/profile/{identifier}/image with body as the raw
-// JSON request body. The caller owns closing resp.Body.
+// JSON request body.
 func (c *ProfilesClient) SetImage(ctx context.Context, identifier, token, body string) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodPost, "/v1/profile/"+identifier+"/image", token, bytes.NewBufferString(body))
 }
 
-// DeleteImage calls DELETE /v1/profile/{identifier}/image. The caller owns
-// closing resp.Body.
+// DeleteImage calls DELETE /v1/profile/{identifier}/image.
 func (c *ProfilesClient) DeleteImage(ctx context.Context, identifier, token string) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodDelete, "/v1/profile/"+identifier+"/image", token, nil)
 }

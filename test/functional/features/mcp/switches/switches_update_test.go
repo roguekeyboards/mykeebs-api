@@ -56,7 +56,7 @@ var _ = Describe("Updating a switch over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeGetOutput(result)
+					out := api.DecodeStructured[getOutput](result)
 					Expect(out.Switch.ID).To(Equal(switchID))
 					Expect(out.Switch.Brand).To(Equal("Cherry"))
 					Expect(out.Switch.Visibility).To(Equal("public"))
@@ -123,7 +123,7 @@ var _ = Describe("Updating a switch over MCP", func() {
 					})
 					Expect(checkErr).NotTo(HaveOccurred())
 					Expect(check.IsError).To(BeFalse())
-					Expect(decodeGetOutput(check).Switch.Brand).To(Equal("Gateron"))
+					Expect(api.DecodeStructured[getOutput](check).Switch.Brand).To(Equal("Gateron"))
 				})
 			})
 		})

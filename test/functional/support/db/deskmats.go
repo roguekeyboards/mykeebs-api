@@ -7,8 +7,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support"
 )
 
-// SeedDeskmat PutItems a deskmat directly into DynamoDB, bypassing the API,
-// for specs that need fixture data in place first. A non-empty keycapSetID
+// SeedDeskmat writes a deskmat directly into DynamoDB. A non-empty keycapSetID
 // is stored as its keycap set reference, whether or not that set exists.
 // images is seeded as an empty map, matching what Create writes.
 func SeedDeskmat(ctx context.Context, ownerID, id, keycapSetID, visibility string) error {
@@ -53,7 +52,7 @@ func deskmatItem(ownerID, id, visibility string) map[string]any {
 	}
 }
 
-// DeleteDeskmat removes a deskmat directly from DynamoDB.
+// DeleteDeskmat deletes a deskmat.
 func DeleteDeskmat(ctx context.Context, ownerID, id string) error {
 	table := NewDynamoTable(ctx, support.DeskmatTableName())
 	return table.DeleteItem(ctx, map[string]string{"user_id": ownerID, "id": id})

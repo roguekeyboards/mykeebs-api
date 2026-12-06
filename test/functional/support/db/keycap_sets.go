@@ -7,9 +7,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support"
 )
 
-// SeedKeycapSet PutItems a keycap set directly into DynamoDB, bypassing the
-// API - for specs that need keycap set fixture data in place before
-// exercising a different route.
+// SeedKeycapSet writes a keycap set with no kits directly into DynamoDB.
 func SeedKeycapSet(ctx context.Context, ownerID, id, visibility string) error {
 	table := NewDynamoTable(ctx, support.KeycapSetTableName())
 	return table.PutItem(ctx, map[string]any{
@@ -22,22 +20,18 @@ func SeedKeycapSet(ctx context.Context, ownerID, id, visibility string) error {
 	})
 }
 
-// DeleteKeycapSet removes a keycap set seeded by SeedKeycapSet, or one
-// created via the API during a spec.
+// DeleteKeycapSet deletes a keycap set.
 func DeleteKeycapSet(ctx context.Context, ownerID, id string) error {
 	table := NewDynamoTable(ctx, support.KeycapSetTableName())
 	return table.DeleteItem(ctx, map[string]string{"user_id": ownerID, "id": id})
 }
 
-// SeedKeycapSetWithKit is SeedKeycapSet, but includes a single kit with the
-// given kitID in its Kits, so DeleteKit specs have something to delete.
+// SeedKeycapSetWithKit is SeedKeycapSet with one kit, kitID.
 func SeedKeycapSetWithKit(ctx context.Context, ownerID, id, kitID, visibility string) error {
 	return SeedKeycapSetWithKits(ctx, ownerID, id, []string{kitID}, visibility)
 }
 
-// SeedKeycapSetWithKits is SeedKeycapSet, but includes one kit per given
-// kitID in its Kits, so whole-set DeleteKeycapSet specs can exercise
-// multiple kits referenced by different builds.
+// SeedKeycapSetWithKits is SeedKeycapSet with one kit per kitID.
 func SeedKeycapSetWithKits(ctx context.Context, ownerID, id string, kitIDs []string, visibility string) error {
 	kits := make(map[string]any, len(kitIDs))
 	for _, kitID := range kitIDs {
@@ -58,9 +52,8 @@ func SeedKeycapSetWithKits(ctx context.Context, ownerID, id string, kitIDs []str
 	})
 }
 
-// SeedKeycapSetWithKitOrderStatuses is SeedKeycapSet, but includes one kit
-// per given order status, so specs can exercise the derived
-// order_status bubble-up rule across multiple kits.
+// SeedKeycapSetWithKitOrderStatuses is SeedKeycapSet with one kit per
+// order status.
 func SeedKeycapSetWithKitOrderStatuses(ctx context.Context, ownerID, id string, orderStatuses []string, visibility string) error {
 	kits := make(map[string]any, len(orderStatuses))
 	for i, status := range orderStatuses {
@@ -81,9 +74,8 @@ func SeedKeycapSetWithKitOrderStatuses(ctx context.Context, ownerID, id string, 
 	})
 }
 
-// SeedKeycapSetWithPrimaryKit is SeedKeycapSetWithKit, but also sets
-// primary_kit_id to kitID directly, skipping the create/update-kit round
-// trip a spec would otherwise need to designate a primary.
+// SeedKeycapSetWithPrimaryKit is SeedKeycapSetWithKit with kitID as its
+// primary kit.
 func SeedKeycapSetWithPrimaryKit(ctx context.Context, ownerID, id, kitID, visibility string) error {
 	table := NewDynamoTable(ctx, support.KeycapSetTableName())
 	return table.PutItem(ctx, map[string]any{
@@ -102,9 +94,8 @@ func SeedKeycapSetWithPrimaryKit(ctx context.Context, ownerID, id, kitID, visibi
 	})
 }
 
-// SeedKeycapSetWithDanglingPrimaryKit is SeedKeycapSet, but sets
-// primary_kit_id to a kit id absent from Kits - simulates the primary kit
-// having been deleted after being designated.
+// SeedKeycapSetWithDanglingPrimaryKit is SeedKeycapSet with a primary kit
+// id that names no kit.
 func SeedKeycapSetWithDanglingPrimaryKit(ctx context.Context, ownerID, id, visibility string) error {
 	table := NewDynamoTable(ctx, support.KeycapSetTableName())
 	return table.PutItem(ctx, map[string]any{

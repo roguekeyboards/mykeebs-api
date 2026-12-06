@@ -2,7 +2,6 @@ package keycapsets_test
 
 import (
 	"bytes"
-	"encoding/json"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -76,7 +75,7 @@ var _ = Describe("Deleting a keycap set over MCP", func() {
 					})
 					Expect(kitErr).NotTo(HaveOccurred())
 					Expect(kitResult.IsError).To(BeFalse())
-					kitID := decodeKeycapKitOutput(kitResult).KeycapKit.KitID
+					kitID := api.DecodeStructured[kitOutput](kitResult).KeycapKit.KitID
 
 					setImgResult, setImgErr := client.CallTool(ctx, "set_keycap_kit_image", map[string]any{
 						"keycap_set_id": keycapSetID,
@@ -87,12 +86,9 @@ var _ = Describe("Deleting a keycap set over MCP", func() {
 					Expect(setImgErr).NotTo(HaveOccurred())
 					Expect(setImgResult.IsError).To(BeFalse())
 
-					var upload struct {
+					upload := api.DecodeStructured[struct {
 						UploadURL string `json:"upload_url"`
-					}
-					raw, marshalErr := json.Marshal(setImgResult.StructuredContent)
-					Expect(marshalErr).NotTo(HaveOccurred())
-					Expect(json.Unmarshal(raw, &upload)).To(Succeed())
+					}](setImgResult)
 
 					putResp, putErr := api.DoBlob(ctx, http.MethodPut, upload.UploadURL, approvedImageContentType, bytes.NewReader(api.TestImageBytes))
 					Expect(putErr).NotTo(HaveOccurred())

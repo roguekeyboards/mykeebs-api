@@ -19,10 +19,9 @@ type SeedProfileOptions struct {
 	Preferences     map[string]any
 }
 
-// SeedProfile writes a profile item and its { username -> user_id } claim
-// directly into DynamoDB, bypassing the API. Discoverable also sets the
-// sparse-GSI discriminators the way the app would; version is 0, as Create
-// sets it.
+// SeedProfile writes a profile item and its username claim directly into
+// DynamoDB. Discoverable also sets the sparse-GSI discriminators the way
+// the app would.
 func SeedProfile(ctx context.Context, ownerID string, opts SeedProfileOptions) error {
 	profileTable := NewDynamoTable(ctx, support.ProfileTableName())
 
@@ -30,7 +29,6 @@ func SeedProfile(ctx context.Context, ownerID string, opts SeedProfileOptions) e
 		"user_id":      ownerID,
 		"username":     opts.Username,
 		"discoverable": opts.Discoverable,
-		"version":      0,
 	}
 	if opts.DiscordUsername != "" {
 		item["discord_username"] = opts.DiscordUsername

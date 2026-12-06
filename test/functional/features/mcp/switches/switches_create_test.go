@@ -33,7 +33,7 @@ var _ = Describe("Creating a switch over MCP", func() {
 		if r == nil || r.IsError {
 			return
 		}
-		createdID = decodeGetOutput(r).Switch.ID
+		createdID = api.DecodeStructured[getOutput](r).Switch.ID
 	}
 
 	AfterEach(func(ctx SpecContext) {
@@ -63,7 +63,7 @@ var _ = Describe("Creating a switch over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeGetOutput(result)
+					out := api.DecodeStructured[getOutput](result)
 					Expect(out.Switch.ID).NotTo(BeEmpty(), "the server assigns the id")
 					Expect(out.Switch.Brand).To(Equal("Gateron"))
 					Expect(out.Switch.Visibility).To(Equal("private"))
@@ -88,7 +88,7 @@ var _ = Describe("Creating a switch over MCP", func() {
 					By("returning the spring length from create_switch")
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
-					out := decodeGetOutput(result)
+					out := api.DecodeStructured[getOutput](result)
 					Expect(out.Switch.Spring).NotTo(BeNil())
 					Expect(out.Switch.Spring.Length).To(HaveValue(BeNumerically("==", 18)))
 
@@ -96,7 +96,7 @@ var _ = Describe("Creating a switch over MCP", func() {
 					got, err := client.CallTool(ctx, "get_switch", map[string]any{"switch_id": createdID})
 					Expect(err).NotTo(HaveOccurred())
 					Expect(got.IsError).To(BeFalse())
-					gotOut := decodeGetOutput(got)
+					gotOut := api.DecodeStructured[getOutput](got)
 					Expect(gotOut.Switch.Spring).NotTo(BeNil())
 					Expect(gotOut.Switch.Spring.Length).To(HaveValue(BeNumerically("==", 18)))
 				})
@@ -126,13 +126,13 @@ var _ = Describe("Creating a switch over MCP", func() {
 					By("returning the mods from create_switch")
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
-					Expect(decodeGetOutput(result).Switch.Mods).To(Equal(mods))
+					Expect(api.DecodeStructured[getOutput](result).Switch.Mods).To(Equal(mods))
 
 					By("returning the mods from a later get_switch")
 					got, err := client.CallTool(ctx, "get_switch", map[string]any{"switch_id": createdID})
 					Expect(err).NotTo(HaveOccurred())
 					Expect(got.IsError).To(BeFalse())
-					Expect(decodeGetOutput(got).Switch.Mods).To(Equal(mods))
+					Expect(api.DecodeStructured[getOutput](got).Switch.Mods).To(Equal(mods))
 				})
 			})
 		})

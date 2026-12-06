@@ -58,7 +58,7 @@ var _ = Describe("Adding an image to a keyboard over MCP", func() {
 						By("returning an image_id and upload_url")
 						Expect(err).NotTo(HaveOccurred())
 						Expect(result.IsError).To(BeFalse())
-						out := decodeAddImageOutput(result)
+						out := api.DecodeStructured[addImageOutput](result)
 						Expect(out.ImageID).NotTo(BeEmpty())
 						Expect(out.UploadURL).NotTo(BeEmpty())
 
@@ -72,7 +72,7 @@ var _ = Describe("Adding an image to a keyboard over MCP", func() {
 						check, checkErr := client.CallTool(ctx, "get_keyboard", map[string]any{"keyboard_id": keyboardID})
 						Expect(checkErr).NotTo(HaveOccurred())
 						Expect(check.IsError).To(BeFalse())
-						Expect(decodeGetOutput(check).Keyboard.HasImages).To(BeTrue())
+						Expect(api.DecodeStructured[getOutput](check).Keyboard.HasImages).To(BeTrue())
 
 						By("list_keyboard_images reporting the new image_id")
 						listResult, listErr := client.CallTool(ctx, "list_keyboard_images", map[string]any{
@@ -80,7 +80,7 @@ var _ = Describe("Adding an image to a keyboard over MCP", func() {
 						})
 						Expect(listErr).NotTo(HaveOccurred())
 						Expect(listResult.IsError).To(BeFalse())
-						Expect(imageIDsOf(decodeListImagesOutput(listResult))).To(ConsistOf(out.ImageID))
+						Expect(imageIDsOf(api.DecodeStructured[listImagesOutput](listResult))).To(ConsistOf(out.ImageID))
 					})
 				})
 			})
@@ -96,7 +96,7 @@ var _ = Describe("Adding an image to a keyboard over MCP", func() {
 					It("succeeds with an empty images list", func() {
 						Expect(err).NotTo(HaveOccurred())
 						Expect(result.IsError).To(BeFalse())
-						Expect(decodeListImagesOutput(result).Images).To(BeEmpty())
+						Expect(api.DecodeStructured[listImagesOutput](result).Images).To(BeEmpty())
 					})
 				})
 			})

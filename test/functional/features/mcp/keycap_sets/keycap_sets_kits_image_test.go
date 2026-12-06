@@ -46,7 +46,7 @@ var _ = Describe("Managing a keycap kit's image over MCP", func() {
 				})
 				Expect(createErr).NotTo(HaveOccurred())
 				Expect(createResult.IsError).To(BeFalse())
-				kitID = decodeKeycapKitOutput(createResult).KeycapKit.KitID
+				kitID = api.DecodeStructured[kitOutput](createResult).KeycapKit.KitID
 			})
 
 			AfterEach(func(ctx SpecContext) {
@@ -80,7 +80,7 @@ var _ = Describe("Managing a keycap kit's image over MCP", func() {
 						By("has_image reflecting it on a follow-up get_keycap_set")
 						check, checkErr := client.CallTool(ctx, "get_keycap_set", map[string]any{"keycap_set_id": keycapSetID})
 						Expect(checkErr).NotTo(HaveOccurred())
-						kits := decodeKeycapSetOutput(check).KeycapSet.Kits
+						kits := api.DecodeStructured[getOutput](check).KeycapSet.Kits
 						Expect(kits).To(HaveLen(1))
 						Expect(kits[0].HasImage).To(BeTrue())
 					})
@@ -171,7 +171,7 @@ var _ = Describe("Managing a keycap kit's image over MCP", func() {
 						check, checkErr := client.CallTool(ctx, "get_keycap_set", map[string]any{"keycap_set_id": keycapSetID})
 						Expect(checkErr).NotTo(HaveOccurred())
 						Expect(check.IsError).To(BeFalse())
-						kits := decodeKeycapSetOutput(check).KeycapSet.Kits
+						kits := api.DecodeStructured[getOutput](check).KeycapSet.Kits
 						Expect(kits).To(HaveLen(1))
 						Expect(kits[0].HasImage).To(BeFalse())
 					})
@@ -196,7 +196,7 @@ var _ = Describe("Managing a keycap kit's image over MCP", func() {
 				})
 				Expect(createErr).NotTo(HaveOccurred())
 				Expect(createResult.IsError).To(BeFalse())
-				kitID = decodeKeycapKitOutput(createResult).KeycapKit.KitID
+				kitID = api.DecodeStructured[kitOutput](createResult).KeycapKit.KitID
 			})
 
 			AfterEach(func(ctx SpecContext) {

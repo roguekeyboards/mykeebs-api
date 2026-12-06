@@ -1,13 +1,14 @@
 package ec_parts_test
 
 import (
-	"encoding/json"
 	"testing"
 
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
+	"github.com/roguekeyboards/mykeebs-api/test/functional/support/api"
 )
 
 func TestECParts(t *testing.T) {
@@ -39,26 +40,18 @@ type ecPart struct {
 func decodePart(result *sdkmcp.CallToolResult) ecPart {
 	GinkgoHelper()
 
-	raw, err := json.Marshal(result.StructuredContent)
-	Expect(err).NotTo(HaveOccurred())
-
-	var out struct {
+	out := api.DecodeStructured[struct {
 		ECPart ecPart `json:"ec_part"`
-	}
-	Expect(json.Unmarshal(raw, &out)).To(Succeed())
+	}](result)
 	return out.ECPart
 }
 
 func decodePartIDs(result *sdkmcp.CallToolResult) []string {
 	GinkgoHelper()
 
-	raw, err := json.Marshal(result.StructuredContent)
-	Expect(err).NotTo(HaveOccurred())
-
-	var out struct {
+	out := api.DecodeStructured[struct {
 		ECParts []ecPart `json:"ec_parts"`
-	}
-	Expect(json.Unmarshal(raw, &out)).To(Succeed())
+	}](result)
 	ids := make([]string, len(out.ECParts))
 	for i, p := range out.ECParts {
 		ids[i] = p.ID

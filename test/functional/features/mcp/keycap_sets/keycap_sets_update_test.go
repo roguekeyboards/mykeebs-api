@@ -55,14 +55,14 @@ var _ = Describe("Updating a keycap set over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeKeycapSetOutput(result)
+					out := api.DecodeStructured[getOutput](result)
 					Expect(out.KeycapSet.ID).To(Equal(keycapSetID))
 					Expect(out.KeycapSet.Name).To(Equal("Laser V2"))
 
 					By("actually persisting the new name, not a no-op")
 					check, checkErr := client.CallTool(ctx, "get_keycap_set", map[string]any{"keycap_set_id": keycapSetID})
 					Expect(checkErr).NotTo(HaveOccurred())
-					Expect(decodeKeycapSetOutput(check).KeycapSet.Name).To(Equal("Laser V2"))
+					Expect(api.DecodeStructured[getOutput](check).KeycapSet.Name).To(Equal("Laser V2"))
 				})
 			})
 
@@ -91,7 +91,7 @@ var _ = Describe("Updating a keycap set over MCP", func() {
 						})
 						Expect(checkErr).NotTo(HaveOccurred())
 						Expect(check.IsError).To(BeFalse())
-						Expect(decodeKeycapSetOutput(check).KeycapSet.ID).To(Equal(keycapSetID))
+						Expect(api.DecodeStructured[getOutput](check).KeycapSet.ID).To(Equal(keycapSetID))
 					})
 				})
 			})
@@ -144,7 +144,7 @@ var _ = Describe("Updating a keycap set over MCP", func() {
 				})
 				Expect(createErr).NotTo(HaveOccurred())
 				Expect(createResult.IsError).To(BeFalse())
-				keycapSetID = decodeKeycapSetOutput(createResult).KeycapSet.ID
+				keycapSetID = api.DecodeStructured[getOutput](createResult).KeycapSet.ID
 			})
 
 			AfterEach(func(ctx SpecContext) {
@@ -164,7 +164,7 @@ var _ = Describe("Updating a keycap set over MCP", func() {
 				It("clears the omitted field, since every field is replaced", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
-					Expect(decodeKeycapSetOutput(result).KeycapSet.Notes).To(BeNil())
+					Expect(api.DecodeStructured[getOutput](result).KeycapSet.Notes).To(BeNil())
 				})
 			})
 		})
@@ -178,7 +178,7 @@ var _ = Describe("Updating a keycap set over MCP", func() {
 				})
 				Expect(createErr).NotTo(HaveOccurred())
 				Expect(createResult.IsError).To(BeFalse())
-				keycapSetID = decodeKeycapSetOutput(createResult).KeycapSet.ID
+				keycapSetID = api.DecodeStructured[getOutput](createResult).KeycapSet.ID
 
 				kitResult, kitErr := client.CallTool(ctx, "create_keycap_kit", map[string]any{
 					"keycap_set_id": keycapSetID,
@@ -209,7 +209,7 @@ var _ = Describe("Updating a keycap set over MCP", func() {
 					check, checkErr := client.CallTool(ctx, "get_keycap_set", map[string]any{"keycap_set_id": keycapSetID})
 					Expect(checkErr).NotTo(HaveOccurred())
 
-					kits := decodeKeycapSetOutput(check).KeycapSet.Kits
+					kits := api.DecodeStructured[getOutput](check).KeycapSet.Kits
 					Expect(kits).To(HaveLen(1))
 					Expect(kits[0].Name).To(Equal("Base"))
 				})
@@ -267,7 +267,7 @@ var _ = Describe("Updating a keycap set over MCP", func() {
 					check, checkErr := otherClient.CallTool(ctx, "get_keycap_set", map[string]any{"keycap_set_id": keycapSetID})
 					Expect(checkErr).NotTo(HaveOccurred())
 					Expect(check.IsError).To(BeFalse())
-					Expect(decodeKeycapSetOutput(check).KeycapSet.Brand).To(Equal("GMK"))
+					Expect(api.DecodeStructured[getOutput](check).KeycapSet.Brand).To(Equal("GMK"))
 				})
 			})
 		})

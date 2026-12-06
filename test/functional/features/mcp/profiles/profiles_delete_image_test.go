@@ -55,7 +55,7 @@ var _ = Describe("Deleting a profile's avatar over MCP", func() {
 					})
 					Expect(setErr).NotTo(HaveOccurred())
 					Expect(setResult.IsError).To(BeFalse())
-					out := decodeSetProfileImageOutput(setResult)
+					out := api.DecodeStructured[setProfileImageOutput](setResult)
 
 					putResp, putErr := api.DoBlob(ctx, http.MethodPut, out.UploadURL, approvedImageContentType, bytes.NewReader(api.TestImageBytes))
 					Expect(putErr).NotTo(HaveOccurred())
@@ -74,7 +74,7 @@ var _ = Describe("Deleting a profile's avatar over MCP", func() {
 						check, checkErr := client.CallTool(ctx, "get_profile", map[string]any{"identifier": ownerID})
 						Expect(checkErr).NotTo(HaveOccurred())
 						Expect(check.IsError).To(BeFalse())
-						Expect(decodeGetProfileOutput(check).Profile.HasAvatar).To(BeFalse())
+						Expect(api.DecodeStructured[getProfileOutput](check).Profile.HasAvatar).To(BeFalse())
 					})
 				})
 			})

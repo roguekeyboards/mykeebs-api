@@ -32,7 +32,7 @@ var _ = Describe("Creating a build over MCP", func() {
 		if r == nil || r.IsError {
 			return
 		}
-		createdID = decodeBuildOutput(r).Build.ID
+		createdID = api.DecodeStructured[createOutput](r).Build.ID
 	}
 
 	AfterEach(func(ctx SpecContext) {
@@ -69,7 +69,7 @@ var _ = Describe("Creating a build over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeBuildOutput(result)
+					out := api.DecodeStructured[createOutput](result)
 					Expect(out.Build.ID).NotTo(BeEmpty(), "the server assigns the id")
 					Expect(out.Build.Keyboard).To(Equal(keyboardID))
 					Expect(out.Build.Visibility).To(Equal("private"))
@@ -99,7 +99,7 @@ var _ = Describe("Creating a build over MCP", func() {
 				It("creates the build", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
-					Expect(decodeBuildOutput(result).Build.ID).NotTo(BeEmpty())
+					Expect(api.DecodeStructured[createOutput](result).Build.ID).NotTo(BeEmpty())
 				})
 			})
 		})

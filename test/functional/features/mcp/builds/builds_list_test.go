@@ -66,8 +66,8 @@ var _ = Describe("Listing builds over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeListBuildsOutput(result)
-					Expect(buildIDsOf(out)).To(ContainElements(publicID, authenticatedID, privateID))
+					out := api.DecodeStructured[listBuildsOutput](result)
+					Expect(api.IDsOf(out.Builds)).To(ContainElements(publicID, authenticatedID, privateID))
 
 					for _, b := range out.Builds {
 						Expect(b.KeyboardID).To(Equal(keyboardID))
@@ -120,7 +120,7 @@ var _ = Describe("Listing builds over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					ids := buildIDsOf(decodeListBuildsOutput(result))
+					ids := api.IDsOf(api.DecodeStructured[listBuildsOutput](result).Builds)
 					Expect(ids).To(ContainElement(matchingBuildID))
 					Expect(ids).NotTo(ContainElement(otherBuildID))
 				})
@@ -166,7 +166,7 @@ var _ = Describe("Listing builds over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					ids := buildIDsOf(decodeListBuildsOutput(result))
+					ids := api.IDsOf(api.DecodeStructured[listBuildsOutput](result).Builds)
 					Expect(ids).To(ContainElements(publicID, authenticatedID))
 					Expect(ids).NotTo(ContainElement(privateID))
 				})

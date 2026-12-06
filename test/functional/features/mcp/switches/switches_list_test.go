@@ -1,8 +1,6 @@
 package switches_test
 
 import (
-	"encoding/json"
-
 	"github.com/google/uuid"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -15,7 +13,7 @@ import (
 )
 
 type listSwitch struct {
-	ID          string   `json:"id"`
+	api.Item
 	Brand       string   `json:"brand"`
 	Name        string   `json:"name"`
 	Type        string   `json:"type"`
@@ -26,37 +24,6 @@ type listSwitch struct {
 type listOutput struct {
 	Switches   []listSwitch `json:"switches"`
 	NextCursor string       `json:"next_cursor"`
-}
-
-func decodeListOutput(result *sdkmcp.CallToolResult) listOutput {
-	GinkgoHelper()
-
-	raw, err := json.Marshal(result.StructuredContent)
-	Expect(err).NotTo(HaveOccurred())
-
-	var out listOutput
-	Expect(json.Unmarshal(raw, &out)).To(Succeed())
-
-	return out
-}
-
-func idsOf(out listOutput) []string {
-	ids := make([]string, 0, len(out.Switches))
-	for _, sw := range out.Switches {
-		ids = append(ids, sw.ID)
-	}
-
-	return ids
-}
-
-func seededBy(out listOutput, id string) *listSwitch {
-	for i := range out.Switches {
-		if out.Switches[i].ID == id {
-			return &out.Switches[i]
-		}
-	}
-
-	return nil
 }
 
 var _ = Describe("Listing switches over MCP", func() {
@@ -98,11 +65,11 @@ var _ = Describe("Listing switches over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeListOutput(result)
-					Expect(idsOf(out)).To(ContainElement(switchID))
+					out := api.DecodeStructured[listOutput](result)
+					Expect(api.IDsOf(out.Switches)).To(ContainElement(switchID))
 
 					By("carrying order_status, which the summary lifts out of purchases")
-					seeded := seededBy(out, switchID)
+					seeded := api.FindByID(out.Switches, switchID)
 					Expect(seeded).NotTo(BeNil())
 					Expect(seeded.OrderStatus).NotTo(BeNil())
 					Expect(*seeded.OrderStatus).To(Equal("Delivered"))
@@ -159,8 +126,8 @@ var _ = Describe("Listing switches over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeListOutput(result)
-					seeded := seededBy(out, switchID)
+					out := api.DecodeStructured[listOutput](result)
+					seeded := api.FindByID(out.Switches, switchID)
 					Expect(seeded).NotTo(BeNil())
 					Expect(seeded.Price).To(BeNil())
 				})
@@ -192,7 +159,7 @@ var _ = Describe("Listing switches over MCP", func() {
 				It("omits the other user's private switch", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
-					Expect(idsOf(decodeListOutput(result))).NotTo(ContainElement(otherSwitchID))
+					Expect(api.IDsOf(api.DecodeStructured[listOutput](result).Switches)).NotTo(ContainElement(otherSwitchID))
 				})
 			})
 		})
@@ -223,11 +190,11 @@ var _ = Describe("Listing switches over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeListOutput(result)
-					Expect(idsOf(out)).To(ContainElement(otherSwitchID))
+					out := api.DecodeStructured[listOutput](result)
+					Expect(api.IDsOf(out.Switches)).To(ContainElement(otherSwitchID))
 
 					By("omitting the price, since the caller doesn't own this switch")
-					seeded := seededBy(out, otherSwitchID)
+					seeded := api.FindByID(out.Switches, otherSwitchID)
 					Expect(seeded).NotTo(BeNil())
 					Expect(seeded.Price).To(BeNil())
 				})
@@ -269,8 +236,8 @@ var _ = Describe("Listing switches over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeListOutput(result)
-					seeded := seededBy(out, otherSwitchID)
+					out := api.DecodeStructured[listOutput](result)
+					seeded := api.FindByID(out.Switches, otherSwitchID)
 					Expect(seeded).NotTo(BeNil())
 					Expect(seeded.Price).NotTo(BeNil())
 					Expect(*seeded.Price).To(BeNumerically("==", 0.35))

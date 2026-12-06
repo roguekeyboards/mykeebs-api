@@ -262,13 +262,7 @@ var _ = Describe("Creating a build", func() {
 					Expect(resp.StatusCode).To(Equal(http.StatusBadRequest))
 					Expect(resp.Header.Get("Content-Type")).To(Equal("application/problem+json"))
 
-					var got struct {
-						InvalidParams []struct {
-							Name string `json:"name"`
-						} `json:"invalid_params"`
-					}
-					Expect(json.NewDecoder(resp.Body).Decode(&got)).To(Succeed())
-					Expect(got.InvalidParams).To(ConsistOf(HaveField("Name", "plate")))
+					Expect(api.InvalidParamNames(resp)).To(ConsistOf("plate"))
 				})
 			})
 		})
@@ -287,13 +281,7 @@ var _ = Describe("Creating a build", func() {
 					Expect(resp.StatusCode).To(Equal(http.StatusBadRequest))
 					Expect(resp.Header.Get("Content-Type")).To(Equal("application/problem+json"))
 
-					var got struct {
-						InvalidParams []struct {
-							Name string `json:"name"`
-						} `json:"invalid_params"`
-					}
-					Expect(json.NewDecoder(resp.Body).Decode(&got)).To(Succeed())
-					Expect(got.InvalidParams).To(ConsistOf(HaveField("Name", "case_mount_type.durometer")))
+					Expect(api.InvalidParamNames(resp)).To(ConsistOf("case_mount_type.durometer"))
 				})
 			})
 		})

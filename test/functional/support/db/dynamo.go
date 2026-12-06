@@ -13,25 +13,20 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support"
 )
 
-// DynamoTable seeds and deletes items directly in one DynamoDB table,
-// bypassing the API - used by specs to set up/tear down fixture state for
-// routes other than the one under test, so those specs don't depend on the
-// API's own create/delete routes working correctly first.
+// DynamoTable reads and writes items directly in one DynamoDB table.
 type DynamoTable struct {
 	client    *dynamodb.Client
 	tableName string
 }
 
-// NewDynamoTable returns a DynamoTable for tableName, using
-// support.DynamoDBEndpointURL() (floci locally, real AWS endpoint
-// resolution against a real deployed stack in CI - see that function's doc
-// comment).
+// NewDynamoTable returns a DynamoTable for tableName at
+// support.DynamoDBEndpointURL().
 func NewDynamoTable(ctx context.Context, tableName string) *DynamoTable {
 	endpoint := support.DynamoDBEndpointURL()
 
 	awsCfg, err := awsconfig.LoadDefaultConfig(ctx)
 	if err != nil {
-		panic(err) // config loading failing is an environment problem, not a per-spec one
+		panic(err)
 	}
 
 	if endpoint != "" {
@@ -47,9 +42,8 @@ func NewDynamoTable(ctx context.Context, tableName string) *DynamoTable {
 	return &DynamoTable{client: client, tableName: tableName}
 }
 
-// PutItem marshals item (a plain struct or map, per
-// github.com/aws/aws-sdk-go-v2/feature/dynamodb/attributevalue's rules) and
-// writes it to the table, overwriting any existing item at the same key.
+// PutItem marshals item with attributevalue and writes it to the table,
+// overwriting any existing item at the same key.
 func (t *DynamoTable) PutItem(ctx context.Context, item any) error {
 	av, err := attributevalue.MarshalMap(item)
 	if err != nil {
@@ -63,11 +57,8 @@ func (t *DynamoTable) PutItem(ctx context.Context, item any) error {
 	return err
 }
 
-// DeleteItem deletes the item at key (attribute name -> plain string value
-// - every table this package seeds has an all-string key). Idempotent: a
-// key that doesn't exist is not an error, matching real DynamoDB DeleteItem
-// semantics - so cleanup can call this unconditionally without tracking
-// whether the item was actually created.
+// DeleteItem deletes the item at key, a map of string key attributes. A
+// missing item is not an error.
 func (t *DynamoTable) DeleteItem(ctx context.Context, key map[string]string) error {
 	avKey := make(map[string]types.AttributeValue, len(key))
 	for k, v := range key {
@@ -81,8 +72,8 @@ func (t *DynamoTable) DeleteItem(ctx context.Context, key map[string]string) err
 	return err
 }
 
-// GetItem reads the item at key into out (see DeleteItem for key's shape).
-// found is false when there's no such item.
+// GetItem reads the item at key into out. found is false when there's no
+// such item.
 func (t *DynamoTable) GetItem(ctx context.Context, key map[string]string, out any) (found bool, err error) {
 	avKey := make(map[string]types.AttributeValue, len(key))
 	for k, v := range key {

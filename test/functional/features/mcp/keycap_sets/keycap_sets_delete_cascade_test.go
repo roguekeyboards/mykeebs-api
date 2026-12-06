@@ -1,8 +1,6 @@
 package keycapsets_test
 
 import (
-	"encoding/json"
-
 	"github.com/google/uuid"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -87,13 +85,9 @@ var _ = Describe("Deleting a keycap set with a kit that is still referenced by a
 				buildGone = true
 
 				By("the tool output listing the deleted build id")
-				raw, marshalErr := json.Marshal(result.StructuredContent)
-				Expect(marshalErr).NotTo(HaveOccurred())
-
-				var out struct {
+				out := api.DecodeStructured[struct {
 					DeletedBuildIDs []string `json:"deleted_build_ids"`
-				}
-				Expect(json.Unmarshal(raw, &out)).To(Succeed())
+				}](result)
 				Expect(out.DeletedBuildIDs).To(ContainElement(buildID))
 
 				By("the set no longer existing")
@@ -185,13 +179,9 @@ var _ = Describe("Deleting a keycap set a build uses several kits of, over MCP",
 			It("lists the deleted build once", func() {
 				Expect(result.IsError).To(BeFalse())
 
-				raw, err := json.Marshal(result.StructuredContent)
-				Expect(err).NotTo(HaveOccurred())
-
-				var out struct {
+				out := api.DecodeStructured[struct {
 					DeletedBuildIDs []string `json:"deleted_build_ids"`
-				}
-				Expect(json.Unmarshal(raw, &out)).To(Succeed())
+				}](result)
 				Expect(out.DeletedBuildIDs).To(Equal([]string{buildID}))
 			})
 		})

@@ -1,8 +1,6 @@
 package keycapsets_test
 
 import (
-	"encoding/json"
-
 	"github.com/google/uuid"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -88,13 +86,9 @@ var _ = Describe("Deleting a keycap kit that is still referenced by a build, ove
 				buildGone = true
 
 				By("the tool output listing the deleted build id")
-				raw, marshalErr := json.Marshal(result.StructuredContent)
-				Expect(marshalErr).NotTo(HaveOccurred())
-
-				var out struct {
+				out := api.DecodeStructured[struct {
 					DeletedBuildIDs []string `json:"deleted_build_ids"`
-				}
-				Expect(json.Unmarshal(raw, &out)).To(Succeed())
+				}](result)
 				Expect(out.DeletedBuildIDs).To(ContainElement(buildID))
 
 				By("the build no longer existing")

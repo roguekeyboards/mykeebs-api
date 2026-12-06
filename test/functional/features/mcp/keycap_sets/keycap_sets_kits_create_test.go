@@ -53,7 +53,7 @@ var _ = Describe("Creating a keycap kit over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeKeycapKitOutput(result)
+					out := api.DecodeStructured[kitOutput](result)
 					Expect(out.KeycapKit.KitID).NotTo(BeEmpty())
 					Expect(out.KeycapKit.Name).To(Equal("Base"))
 					Expect(out.KeycapKit.HasImage).To(BeFalse())
@@ -62,7 +62,7 @@ var _ = Describe("Creating a keycap kit over MCP", func() {
 					check, checkErr := client.CallTool(ctx, "get_keycap_set", map[string]any{"keycap_set_id": keycapSetID})
 					Expect(checkErr).NotTo(HaveOccurred())
 
-					kits := decodeKeycapSetOutput(check).KeycapSet.Kits
+					kits := api.DecodeStructured[getOutput](check).KeycapSet.Kits
 					Expect(kits).To(HaveLen(1))
 					Expect(kits[0].KitID).To(Equal(out.KeycapKit.KitID))
 					Expect(kits[0].Name).To(Equal("Base"))
@@ -138,11 +138,11 @@ var _ = Describe("Creating a keycap kit over MCP", func() {
 						Expect(err).NotTo(HaveOccurred())
 						Expect(result.IsError).To(BeFalse())
 
-						kitID := decodeKeycapKitOutput(result).KeycapKit.KitID
+						kitID := api.DecodeStructured[kitOutput](result).KeycapKit.KitID
 
 						check, checkErr := client.CallTool(ctx, "get_keycap_set", map[string]any{"keycap_set_id": keycapSetID})
 						Expect(checkErr).NotTo(HaveOccurred())
-						primaryKitID := decodeKeycapSetOutput(check).KeycapSet.PrimaryKitID
+						primaryKitID := api.DecodeStructured[getOutput](check).KeycapSet.PrimaryKitID
 						Expect(primaryKitID).NotTo(BeNil())
 						Expect(*primaryKitID).To(Equal(kitID))
 					})
@@ -160,7 +160,7 @@ var _ = Describe("Creating a keycap kit over MCP", func() {
 					})
 					Expect(createErr).NotTo(HaveOccurred())
 					Expect(createResult.IsError).To(BeFalse())
-					existingPrimaryKitID = decodeKeycapKitOutput(createResult).KeycapKit.KitID
+					existingPrimaryKitID = api.DecodeStructured[kitOutput](createResult).KeycapKit.KitID
 				})
 
 				When("the create_keycap_kit tool is called for a second kit with primary true", func() {
@@ -176,12 +176,12 @@ var _ = Describe("Creating a keycap kit over MCP", func() {
 						Expect(err).NotTo(HaveOccurred())
 						Expect(result.IsError).To(BeFalse())
 
-						newKitID := decodeKeycapKitOutput(result).KeycapKit.KitID
+						newKitID := api.DecodeStructured[kitOutput](result).KeycapKit.KitID
 						Expect(newKitID).NotTo(Equal(existingPrimaryKitID))
 
 						check, checkErr := client.CallTool(ctx, "get_keycap_set", map[string]any{"keycap_set_id": keycapSetID})
 						Expect(checkErr).NotTo(HaveOccurred())
-						primaryKitID := decodeKeycapSetOutput(check).KeycapSet.PrimaryKitID
+						primaryKitID := api.DecodeStructured[getOutput](check).KeycapSet.PrimaryKitID
 						Expect(primaryKitID).NotTo(BeNil())
 						Expect(*primaryKitID).To(Equal(newKitID))
 					})
@@ -213,7 +213,7 @@ var _ = Describe("Creating a keycap kit over MCP", func() {
 						check, checkErr := client.CallTool(ctx, "get_keycap_set", map[string]any{"keycap_set_id": keycapSetID})
 						Expect(checkErr).NotTo(HaveOccurred())
 
-						kits := decodeKeycapSetOutput(check).KeycapSet.Kits
+						kits := api.DecodeStructured[getOutput](check).KeycapSet.Kits
 						Expect(kits).To(HaveLen(2))
 
 						names := make([]string, len(kits))
@@ -257,7 +257,7 @@ var _ = Describe("Creating a keycap kit over MCP", func() {
 
 					check, checkErr := otherClient.CallTool(ctx, "get_keycap_set", map[string]any{"keycap_set_id": keycapSetID})
 					Expect(checkErr).NotTo(HaveOccurred())
-					Expect(decodeKeycapSetOutput(check).KeycapSet.Kits).To(BeEmpty())
+					Expect(api.DecodeStructured[getOutput](check).KeycapSet.Kits).To(BeEmpty())
 				})
 			})
 		})

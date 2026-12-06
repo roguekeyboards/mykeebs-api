@@ -1,10 +1,7 @@
 package profiles_test
 
 import (
-	"encoding/json"
 	"testing"
-
-	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -35,18 +32,6 @@ type getProfileOutput struct {
 	} `json:"profile"`
 }
 
-func decodeGetProfileOutput(result *sdkmcp.CallToolResult) getProfileOutput {
-	GinkgoHelper()
-
-	raw, err := json.Marshal(result.StructuredContent)
-	Expect(err).NotTo(HaveOccurred())
-
-	var out getProfileOutput
-	Expect(json.Unmarshal(raw, &out)).To(Succeed())
-
-	return out
-}
-
 type listProfilesOutput struct {
 	Profiles []struct {
 		Username        string  `json:"username"`
@@ -58,18 +43,6 @@ type listProfilesOutput struct {
 		Links []any   `json:"links"`
 	} `json:"profiles"`
 	NextCursor string `json:"next_cursor"`
-}
-
-func decodeListProfilesOutput(result *sdkmcp.CallToolResult) listProfilesOutput {
-	GinkgoHelper()
-
-	raw, err := json.Marshal(result.StructuredContent)
-	Expect(err).NotTo(HaveOccurred())
-
-	var out listProfilesOutput
-	Expect(json.Unmarshal(raw, &out)).To(Succeed())
-
-	return out
 }
 
 func listProfileUsernames(out listProfilesOutput) []string {
@@ -86,16 +59,4 @@ const approvedImageContentType = "image/webp"
 
 type setProfileImageOutput struct {
 	UploadURL string `json:"upload_url"`
-}
-
-func decodeSetProfileImageOutput(result *sdkmcp.CallToolResult) setProfileImageOutput {
-	GinkgoHelper()
-
-	raw, err := json.Marshal(result.StructuredContent)
-	Expect(err).NotTo(HaveOccurred())
-
-	var out setProfileImageOutput
-	Expect(json.Unmarshal(raw, &out)).To(Succeed())
-
-	return out
 }

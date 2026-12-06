@@ -14,8 +14,6 @@ const (
 	SeededPCBID   = "seeded-pcb"
 )
 
-// Plates and PCBs are maps keyed by part id, each entry carrying a seq
-// ordering key (see repository.KeyboardPlate).
 var (
 	seededPlates = map[string]any{SeededPlateID: map[string]any{
 		"id":       SeededPlateID,
@@ -32,17 +30,9 @@ var (
 	}}
 )
 
-// SeedKeyboard PutItems a keyboard directly into DynamoDB, bypassing the
-// API - for specs that need keyboard fixture data in place before
-// exercising a different route. images is seeded as an empty map, matching
-// what Create writes - AddImage/DeleteImage address images.<id> in place,
-// and DynamoDB rejects a nested-path write when the parent map is absent.
-//
-// The nested design/plates/pcbs/purchase groups are populated so reads exercise
-// their real DynamoDB round trip. Seeding only the top-level fields would
-// leave a dynamodbav tag mismatch on a nested group invisible to every
-// spec, since the mappers' own tests construct Go structs directly and
-// never touch DynamoDB.
+// SeedKeyboard writes a keyboard, with a design, plate, PCB and purchase,
+// directly into DynamoDB. Its images map is empty, as Create writes it, so
+// images can be added to it.
 func SeedKeyboard(ctx context.Context, ownerID, id, visibility string) error {
 	table := NewDynamoTable(ctx, support.KeyboardTableName())
 	return table.PutItem(ctx, map[string]any{
@@ -66,10 +56,8 @@ func SeedKeyboard(ctx context.Context, ownerID, id, visibility string) error {
 	})
 }
 
-// SeedKeyboardWithImage is [SeedKeyboard] plus a single Images entry with
-// no S3 object behind it, so the keyboard gets an image URL that can't be
-// fetched. Images is a map keyed by image id, each entry carrying a seq
-// ordering key (see repository.KeyboardImageEntry).
+// SeedKeyboardWithImage is [SeedKeyboard] plus one image with no S3 object
+// behind it.
 func SeedKeyboardWithImage(ctx context.Context, ownerID, id, imageID, visibility string) error {
 	table := NewDynamoTable(ctx, support.KeyboardTableName())
 	return table.PutItem(ctx, map[string]any{
@@ -98,8 +86,7 @@ func SeedKeyboardWithImage(ctx context.Context, ownerID, id, imageID, visibility
 	})
 }
 
-// DeleteKeyboard removes a keyboard seeded by SeedKeyboard, or one created
-// via the API during a spec.
+// DeleteKeyboard deletes a keyboard.
 func DeleteKeyboard(ctx context.Context, ownerID, id string) error {
 	table := NewDynamoTable(ctx, support.KeyboardTableName())
 	return table.DeleteItem(ctx, map[string]string{"user_id": ownerID, "id": id})

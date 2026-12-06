@@ -52,7 +52,7 @@ var _ = Describe("Splitting a switch over MCP", func() {
 					"mods":      map[string]any{"spring": map[string]any{"name": "TX 62g", "lube": "Krytox GPL 105"}},
 				})
 				if err == nil && !result.IsError {
-					createdID = decodeGetOutput(result).Switch.ID
+					createdID = api.DecodeStructured[getOutput](result).Switch.ID
 				}
 			})
 
@@ -60,7 +60,7 @@ var _ = Describe("Splitting a switch over MCP", func() {
 				By("returning the new switch with its mods and 20 of the purchase")
 				Expect(err).NotTo(HaveOccurred())
 				Expect(result.IsError).To(BeFalse())
-				out := decodeGetOutput(result)
+				out := api.DecodeStructured[getOutput](result)
 				Expect(out.Switch.ID).NotTo(Equal(switchID))
 				Expect(out.Switch.Mods).To(Equal(map[string]any{"spring": map[string]any{"name": "TX 62g", "lube": "Krytox GPL 105"}}))
 				Expect(out.Switch.TotalQuantity).To(HaveValue(Equal(20)))
@@ -69,7 +69,7 @@ var _ = Describe("Splitting a switch over MCP", func() {
 				got, err := client.CallTool(ctx, "get_switch", map[string]any{"switch_id": switchID})
 				Expect(err).NotTo(HaveOccurred())
 				Expect(got.IsError).To(BeFalse())
-				Expect(decodeGetOutput(got).Switch.TotalQuantity).To(HaveValue(Equal(50)))
+				Expect(api.DecodeStructured[getOutput](got).Switch.TotalQuantity).To(HaveValue(Equal(50)))
 			})
 		})
 	})

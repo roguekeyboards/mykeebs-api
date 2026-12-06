@@ -60,7 +60,7 @@ var _ = Describe("Setting a profile's avatar over MCP", func() {
 						By("returning an upload_url")
 						Expect(err).NotTo(HaveOccurred())
 						Expect(result.IsError).To(BeFalse())
-						out := decodeSetProfileImageOutput(result)
+						out := api.DecodeStructured[setProfileImageOutput](result)
 						Expect(out.UploadURL).NotTo(BeEmpty())
 
 						By("uploading a PNG to the presigned PUT URL")
@@ -73,7 +73,7 @@ var _ = Describe("Setting a profile's avatar over MCP", func() {
 						check, checkErr := client.CallTool(ctx, "get_profile", map[string]any{"identifier": ownerID})
 						Expect(checkErr).NotTo(HaveOccurred())
 						Expect(check.IsError).To(BeFalse())
-						Expect(decodeGetProfileOutput(check).Profile.HasAvatar).To(BeTrue())
+						Expect(api.DecodeStructured[getProfileOutput](check).Profile.HasAvatar).To(BeTrue())
 					})
 				})
 			})

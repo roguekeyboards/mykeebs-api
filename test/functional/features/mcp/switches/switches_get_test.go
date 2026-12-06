@@ -50,7 +50,7 @@ var _ = Describe("Getting a switch over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeGetOutput(result)
+					out := api.DecodeStructured[getOutput](result)
 					Expect(out.Switch.ID).To(Equal(switchID))
 					Expect(out.Switch.Brand).To(Equal("Gateron"))
 					Expect(out.Switch.Visibility).To(Equal("private"))
@@ -91,7 +91,7 @@ var _ = Describe("Getting a switch over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeGetOutput(result)
+					out := api.DecodeStructured[getOutput](result)
 					Expect(out.Switch.Purchases).To(HaveLen(1))
 					Expect(out.Switch.Purchases[0].Price).NotTo(BeNil())
 					Expect(*out.Switch.Purchases[0].Price).To(Equal(0.35))
@@ -165,7 +165,7 @@ var _ = Describe("Getting a switch over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeGetOutput(result)
+					out := api.DecodeStructured[getOutput](result)
 					Expect(out.Switch.ID).To(Equal(switchID))
 
 					By("still including non-price purchase fields")
@@ -214,7 +214,7 @@ var _ = Describe("Getting a switch over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeGetOutput(result)
+					out := api.DecodeStructured[getOutput](result)
 					Expect(out.Switch.Purchases).To(HaveLen(1))
 					Expect(out.Switch.Purchases[0].Price).NotTo(BeNil())
 					Expect(*out.Switch.Purchases[0].Price).To(Equal(0.35))

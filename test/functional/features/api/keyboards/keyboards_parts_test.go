@@ -115,13 +115,7 @@ var _ = Describe("Managing a keyboard's plates and PCBs", func() {
 				It("returns 400 naming material, and adds nothing", func(ctx SpecContext) {
 					Expect(resp.StatusCode).To(Equal(http.StatusBadRequest))
 
-					var problem struct {
-						InvalidParams []struct {
-							Name string `json:"name"`
-						} `json:"invalid_params"`
-					}
-					Expect(json.NewDecoder(resp.Body).Decode(&problem)).To(Succeed())
-					Expect(problem.InvalidParams).To(ConsistOf(HaveField("Name", "material")))
+					Expect(api.InvalidParamNames(resp)).To(ConsistOf("material"))
 
 					Expect(readKeyboard(ctx).Plates).To(HaveLen(1))
 				})

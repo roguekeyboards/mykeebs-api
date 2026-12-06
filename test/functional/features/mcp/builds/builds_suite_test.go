@@ -1,13 +1,12 @@
 package builds_test
 
 import (
-	"encoding/json"
 	"testing"
-
-	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
+	"github.com/roguekeyboards/mykeebs-api/test/functional/support/api"
 )
 
 func TestBuilds(t *testing.T) {
@@ -45,25 +44,13 @@ type createOutput struct {
 	Build build `json:"build"`
 }
 
-func decodeBuildOutput(result *sdkmcp.CallToolResult) createOutput {
-	GinkgoHelper()
-
-	raw, err := json.Marshal(result.StructuredContent)
-	Expect(err).NotTo(HaveOccurred())
-
-	var out createOutput
-	Expect(json.Unmarshal(raw, &out)).To(Succeed())
-
-	return out
-}
-
 type listedBuildKeyboard struct {
 	Brand string `json:"brand"`
 	Name  string `json:"name"`
 }
 
 type listedBuild struct {
-	ID         string               `json:"id"`
+	api.Item
 	KeyboardID string               `json:"keyboard_id"`
 	Keyboard   *listedBuildKeyboard `json:"keyboard"`
 }
@@ -73,60 +60,15 @@ type listBuildsOutput struct {
 	NextCursor string        `json:"next_cursor"`
 }
 
-func decodeListBuildsOutput(result *sdkmcp.CallToolResult) listBuildsOutput {
-	GinkgoHelper()
-
-	raw, err := json.Marshal(result.StructuredContent)
-	Expect(err).NotTo(HaveOccurred())
-
-	var out listBuildsOutput
-	Expect(json.Unmarshal(raw, &out)).To(Succeed())
-
-	return out
-}
-
 type addImageOutput struct {
 	ImageID   string `json:"image_id"`
 	UploadURL string `json:"upload_url"`
-}
-
-func decodeAddImageOutput(result *sdkmcp.CallToolResult) addImageOutput {
-	GinkgoHelper()
-
-	raw, err := json.Marshal(result.StructuredContent)
-	Expect(err).NotTo(HaveOccurred())
-
-	var out addImageOutput
-	Expect(json.Unmarshal(raw, &out)).To(Succeed())
-
-	return out
-}
-
-func buildIDsOf(out listBuildsOutput) []string {
-	ids := make([]string, 0, len(out.Builds))
-	for _, b := range out.Builds {
-		ids = append(ids, b.ID)
-	}
-
-	return ids
 }
 
 type listImagesOutput struct {
 	Images []struct {
 		ImageID string `json:"image_id"`
 	} `json:"images"`
-}
-
-func decodeListImagesOutput(result *sdkmcp.CallToolResult) listImagesOutput {
-	GinkgoHelper()
-
-	raw, err := json.Marshal(result.StructuredContent)
-	Expect(err).NotTo(HaveOccurred())
-
-	var out listImagesOutput
-	Expect(json.Unmarshal(raw, &out)).To(Succeed())
-
-	return out
 }
 
 func imageIDsOf(out listImagesOutput) []string {

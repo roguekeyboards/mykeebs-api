@@ -95,7 +95,7 @@ var _ = Describe("Creating an artisan", func() {
 
 				It("returns 400 naming keycap_set_id", func() {
 					Expect(resp.StatusCode).To(Equal(http.StatusBadRequest))
-					Expect(invalidParamNames(resp)).To(ConsistOf("keycap_set_id"))
+					Expect(api.InvalidParamNames(resp)).To(ConsistOf("keycap_set_id"))
 				})
 			})
 		})
@@ -108,7 +108,7 @@ var _ = Describe("Creating an artisan", func() {
 
 				It("returns 400 naming material", func() {
 					Expect(resp.StatusCode).To(Equal(http.StatusBadRequest))
-					Expect(invalidParamNames(resp)).To(ConsistOf("material"))
+					Expect(api.InvalidParamNames(resp)).To(ConsistOf("material"))
 				})
 			})
 		})
@@ -121,7 +121,7 @@ var _ = Describe("Creating an artisan", func() {
 
 				It("returns 400 naming size", func() {
 					Expect(resp.StatusCode).To(Equal(http.StatusBadRequest))
-					Expect(invalidParamNames(resp)).To(ConsistOf("size"))
+					Expect(api.InvalidParamNames(resp)).To(ConsistOf("size"))
 				})
 			})
 		})

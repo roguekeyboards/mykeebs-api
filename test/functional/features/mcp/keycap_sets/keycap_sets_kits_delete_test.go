@@ -2,7 +2,6 @@ package keycapsets_test
 
 import (
 	"bytes"
-	"encoding/json"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -47,7 +46,7 @@ var _ = Describe("Deleting a keycap kit over MCP", func() {
 				})
 				Expect(createErr).NotTo(HaveOccurred())
 				Expect(createResult.IsError).To(BeFalse())
-				kitID = decodeKeycapKitOutput(createResult).KeycapKit.KitID
+				kitID = api.DecodeStructured[kitOutput](createResult).KeycapKit.KitID
 			})
 
 			AfterEach(func(ctx SpecContext) {
@@ -68,7 +67,7 @@ var _ = Describe("Deleting a keycap kit over MCP", func() {
 
 					check, checkErr := client.CallTool(ctx, "get_keycap_set", map[string]any{"keycap_set_id": keycapSetID})
 					Expect(checkErr).NotTo(HaveOccurred())
-					Expect(decodeKeycapSetOutput(check).KeycapSet.Kits).To(BeEmpty())
+					Expect(api.DecodeStructured[getOutput](check).KeycapSet.Kits).To(BeEmpty())
 				})
 			})
 
@@ -82,7 +81,7 @@ var _ = Describe("Deleting a keycap kit over MCP", func() {
 					})
 					Expect(createErr).NotTo(HaveOccurred())
 					Expect(createResult.IsError).To(BeFalse())
-					siblingKitID = decodeKeycapKitOutput(createResult).KeycapKit.KitID
+					siblingKitID = api.DecodeStructured[kitOutput](createResult).KeycapKit.KitID
 				})
 
 				When("the delete_keycap_kit tool is called for the first kit", func() {
@@ -100,7 +99,7 @@ var _ = Describe("Deleting a keycap kit over MCP", func() {
 						check, checkErr := client.CallTool(ctx, "get_keycap_set", map[string]any{"keycap_set_id": keycapSetID})
 						Expect(checkErr).NotTo(HaveOccurred())
 
-						kits := decodeKeycapSetOutput(check).KeycapSet.Kits
+						kits := api.DecodeStructured[getOutput](check).KeycapSet.Kits
 						Expect(kits).To(HaveLen(1))
 						Expect(kits[0].KitID).To(Equal(siblingKitID))
 					})
@@ -118,12 +117,9 @@ var _ = Describe("Deleting a keycap kit over MCP", func() {
 					Expect(setImgErr).NotTo(HaveOccurred())
 					Expect(setImgResult.IsError).To(BeFalse())
 
-					var upload struct {
+					upload := api.DecodeStructured[struct {
 						UploadURL string `json:"upload_url"`
-					}
-					raw, marshalErr := json.Marshal(setImgResult.StructuredContent)
-					Expect(marshalErr).NotTo(HaveOccurred())
-					Expect(json.Unmarshal(raw, &upload)).To(Succeed())
+					}](setImgResult)
 
 					putResp, putErr := api.DoBlob(ctx, http.MethodPut, upload.UploadURL, approvedImageContentType, bytes.NewReader(api.TestImageBytes))
 					Expect(putErr).NotTo(HaveOccurred())
@@ -146,7 +142,7 @@ var _ = Describe("Deleting a keycap kit over MCP", func() {
 						Expect(checkErr).NotTo(HaveOccurred())
 						Expect(check.IsError).To(BeFalse())
 
-						kits := decodeKeycapSetOutput(check).KeycapSet.Kits
+						kits := api.DecodeStructured[getOutput](check).KeycapSet.Kits
 						for _, kit := range kits {
 							Expect(kit.KitID).NotTo(Equal(kitID))
 						}
@@ -196,7 +192,7 @@ var _ = Describe("Deleting a keycap kit over MCP", func() {
 
 					check, checkErr := client.CallTool(ctx, "get_keycap_set", map[string]any{"keycap_set_id": keycapSetID})
 					Expect(checkErr).NotTo(HaveOccurred())
-					Expect(decodeKeycapSetOutput(check).KeycapSet.PrimaryKitID).To(BeNil())
+					Expect(api.DecodeStructured[getOutput](check).KeycapSet.PrimaryKitID).To(BeNil())
 				})
 			})
 		})
@@ -218,7 +214,7 @@ var _ = Describe("Deleting a keycap kit over MCP", func() {
 				})
 				Expect(createErr).NotTo(HaveOccurred())
 				Expect(createResult.IsError).To(BeFalse())
-				kitID = decodeKeycapKitOutput(createResult).KeycapKit.KitID
+				kitID = api.DecodeStructured[kitOutput](createResult).KeycapKit.KitID
 			})
 
 			AfterEach(func(ctx SpecContext) {
@@ -241,7 +237,7 @@ var _ = Describe("Deleting a keycap kit over MCP", func() {
 
 					check, checkErr := otherClient.CallTool(ctx, "get_keycap_set", map[string]any{"keycap_set_id": keycapSetID})
 					Expect(checkErr).NotTo(HaveOccurred())
-					Expect(decodeKeycapSetOutput(check).KeycapSet.Kits).To(HaveLen(1))
+					Expect(api.DecodeStructured[getOutput](check).KeycapSet.Kits).To(HaveLen(1))
 				})
 			})
 		})

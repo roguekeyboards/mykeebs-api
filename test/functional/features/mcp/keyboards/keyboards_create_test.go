@@ -30,7 +30,7 @@ var _ = Describe("Creating a keyboard over MCP", func() {
 		if r == nil || r.IsError {
 			return
 		}
-		createdID = decodeGetOutput(r).Keyboard.ID
+		createdID = api.DecodeStructured[getOutput](r).Keyboard.ID
 	}
 
 	AfterEach(func(ctx SpecContext) {
@@ -61,7 +61,7 @@ var _ = Describe("Creating a keyboard over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeGetOutput(result)
+					out := api.DecodeStructured[getOutput](result)
 					Expect(out.Keyboard.ID).NotTo(BeEmpty(), "the server assigns the id")
 					Expect(out.Keyboard.Brand).To(Equal("Mode"))
 					Expect(out.Keyboard.Visibility).NotTo(BeNil())

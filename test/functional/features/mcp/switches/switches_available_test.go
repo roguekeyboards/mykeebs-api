@@ -82,15 +82,12 @@ var _ = Describe("Listing switches by available quantity over MCP", func() {
 				Expect(err).NotTo(HaveOccurred())
 				Expect(result.IsError).To(BeFalse())
 
-				raw, err := json.Marshal(result.StructuredContent)
-				Expect(err).NotTo(HaveOccurred())
-				var out struct {
+				out := api.DecodeStructured[struct {
 					Switches []struct {
 						ID                string `json:"id"`
 						AvailableQuantity int    `json:"available_quantity"`
 					} `json:"switches"`
-				}
-				Expect(json.Unmarshal(raw, &out)).To(Succeed())
+				}](result)
 				Expect(out.Switches).To(HaveLen(1))
 				Expect(out.Switches[0].ID).To(Equal(freeID))
 				Expect(out.Switches[0].AvailableQuantity).To(Equal(90))

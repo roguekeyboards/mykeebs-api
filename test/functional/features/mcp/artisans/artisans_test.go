@@ -166,10 +166,9 @@ var _ = Describe("Managing artisans over MCP", func() {
 				Expect(err).NotTo(HaveOccurred())
 				Expect(result.IsError).To(BeFalse())
 
-				var out struct {
+				out := api.DecodeStructured[struct {
 					Artisans []artisan `json:"artisans"`
-				}
-				structured(result, &out)
+				}](result)
 				Expect(out.Artisans).To(HaveLen(1))
 				Expect(out.Artisans[0].ID).To(Equal(artisanID))
 				Expect(out.Artisans[0].HasImage).To(BeTrue())
@@ -267,10 +266,9 @@ var _ = Describe("Listing a keycap set's artisans over MCP", func() {
 				Expect(err).NotTo(HaveOccurred())
 				Expect(result.IsError).To(BeFalse())
 
-				var out struct {
+				out := api.DecodeStructured[struct {
 					Artisans []artisan `json:"artisans"`
-				}
-				structured(result, &out)
+				}](result)
 				Expect(out.Artisans).To(HaveLen(1))
 				Expect(out.Artisans[0].ID).To(Equal(withSetID))
 			})
@@ -316,12 +314,11 @@ var _ = Describe("An artisan on a build over MCP", func() {
 			})
 			Expect(createErr).NotTo(HaveOccurred())
 			Expect(created.IsError).To(BeFalse())
-			var out struct {
+			out := api.DecodeStructured[struct {
 				Build struct {
 					ID string `json:"id"`
 				} `json:"build"`
-			}
-			structured(created, &out)
+			}](created)
 			buildID = out.Build.ID
 			DeferCleanup(func(ctx SpecContext) {
 				if buildGone {
@@ -342,12 +339,11 @@ var _ = Describe("An artisan on a build over MCP", func() {
 				Expect(err).NotTo(HaveOccurred())
 				Expect(result.IsError).To(BeFalse())
 
-				var out struct {
+				out := api.DecodeStructured[struct {
 					Build struct {
 						Artisans []string `json:"artisans"`
 					} `json:"build"`
-				}
-				structured(result, &out)
+				}](result)
 				Expect(out.Build.Artisans).To(ConsistOf(artisanID))
 			})
 		})
@@ -361,10 +357,9 @@ var _ = Describe("An artisan on a build over MCP", func() {
 				Expect(err).NotTo(HaveOccurred())
 				Expect(result.IsError).To(BeFalse())
 
-				var out struct {
+				out := api.DecodeStructured[struct {
 					Artisans []artisan `json:"artisans"`
-				}
-				structured(result, &out)
+				}](result)
 				Expect(out.Artisans).To(BeEmpty())
 			})
 		})
@@ -398,10 +393,9 @@ var _ = Describe("An artisan on a build over MCP", func() {
 					Expect(result.IsError).To(BeFalse())
 					buildGone = true
 
-					var out struct {
+					out := api.DecodeStructured[struct {
 						DeletedBuildIDs []string `json:"deleted_build_ids"`
-					}
-					structured(result, &out)
+					}](result)
 					Expect(out.DeletedBuildIDs).To(ConsistOf(buildID))
 
 					got, getErr := client.CallTool(ctx, "get_build", map[string]any{"build_id": buildID})
@@ -422,10 +416,9 @@ var _ = Describe("An artisan on a build over MCP", func() {
 				Expect(err).NotTo(HaveOccurred())
 				Expect(result.IsError).To(BeFalse())
 
-				var out struct {
+				out := api.DecodeStructured[struct {
 					Artisans []artisan `json:"artisans"`
-				}
-				structured(result, &out)
+				}](result)
 				Expect(out.Artisans).To(HaveLen(1))
 				Expect(out.Artisans[0].ID).To(Equal(artisanID))
 				Expect(out.Artisans[0].Available).To(BeTrue())

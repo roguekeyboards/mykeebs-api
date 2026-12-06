@@ -219,7 +219,7 @@ var _ = Describe("Updating a profile", func() {
 
 				It("returns 400 naming discord_username", func() {
 					Expect(resp.StatusCode).To(Equal(http.StatusBadRequest))
-					Expect(invalidParamNames(decodeProblem(resp))).To(ContainElement("discord_username"))
+					Expect(api.InvalidParamNames(resp)).To(ContainElement("discord_username"))
 				})
 			})
 		})

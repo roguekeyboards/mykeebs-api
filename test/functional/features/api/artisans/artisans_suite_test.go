@@ -62,18 +62,3 @@ func decodeArtisanIDs(r *http.Response) []string {
 	return ids
 }
 
-func invalidParamNames(r *http.Response) []string {
-	GinkgoHelper()
-
-	var got struct {
-		InvalidParams []struct {
-			Name string `json:"name"`
-		} `json:"invalid_params"`
-	}
-	Expect(json.NewDecoder(r.Body).Decode(&got)).To(Succeed())
-	names := make([]string, len(got.InvalidParams))
-	for i, p := range got.InvalidParams {
-		names[i] = p.Name
-	}
-	return names
-}
