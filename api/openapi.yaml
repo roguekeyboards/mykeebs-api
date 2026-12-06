@@ -3637,10 +3637,9 @@ components:
           type: string
           format: uri
           description: >
-            A signed URL for the referenced keyboard's first image the
-            caller may see (any but a rejected one for the owner, approved
-            only for anyone else), if it has one. It's valid for 12 to 24
-            hours and unchanged for up to 12. Don't persist it; fetch the
+            A signed URL for the referenced keyboard's first approved image,
+            if it has one. It's valid for 12 to 24 hours and unchanged for
+            up to 12. Don't persist it; fetch the
             item again for a new one once it expires.
 
     BuildPlateRef:
@@ -3705,9 +3704,9 @@ components:
           type: string
           format: uri
           description: >
-            A signed URL for the referenced switch's image, if it has one
-            the caller may see (see BuildKeyboardRef.image_url). It's valid
-            for 12 to 24 hours and unchanged for up to 12. Don't persist it;
+            A signed URL for the referenced switch's image, if it has an
+            approved one. It's valid for 12 to 24 hours and unchanged for up
+            to 12. Don't persist it;
             fetch the item again for a new one once it expires.
 
     BuildSwitchEntryResolved:
@@ -3737,9 +3736,9 @@ components:
           type: string
           format: uri
           description: >
-            A signed URL for the referenced part's image, if it has one the
-            caller may see (see BuildKeyboardRef.image_url). It's valid for
-            12 to 24 hours and unchanged for up to 12. Don't persist it;
+            A signed URL for the referenced part's image, if it has an
+            approved one. It's valid for 12 to 24 hours and unchanged for up
+            to 12. Don't persist it;
             fetch the item again for a new one once it expires.
 
     BuildArtisanRef:
@@ -3759,9 +3758,9 @@ components:
           type: string
           format: uri
           description: >
-            A signed URL for the referenced artisan's image, if it has one
-            the caller may see (see BuildKeyboardRef.image_url). It's valid
-            for 12 to 24 hours and unchanged for up to 12. Don't persist it;
+            A signed URL for the referenced artisan's image, if it has an
+            approved one. It's valid for 12 to 24 hours and unchanged for up
+            to 12. Don't persist it;
             fetch the item again for a new one once it expires.
 
     BuildECPartEntryResolved:
@@ -3817,9 +3816,9 @@ components:
           type: string
           format: uri
           description: >
-            A signed URL for the referenced kit's image, if it has one the
-            caller may see (see BuildKeyboardRef.image_url). It's valid for
-            12 to 24 hours and unchanged for up to 12. Don't persist it;
+            A signed URL for the referenced kit's image, if it has an
+            approved one. It's valid for 12 to 24 hours and unchanged for up
+            to 12. Don't persist it;
             fetch the item again for a new one once it expires.
 
     BuildStabsInput:

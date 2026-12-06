@@ -1070,6 +1070,21 @@ func (s *BuildToAPISuite) TestArtisans_ResolvedSignedAndPriced() {
 	s.InDelta(345, *out.TotalCost, 0.0001)
 }
 
+func (s *BuildToAPISuite) TestOwner_PendingRefImage_NoURL() {
+	b := repository.Build{UserID: "alice", ID: "b1", Keyboard: "kb1", Artisans: []string{"a1"}}
+	img := repository.ArtisanImageKey("artisans/alice/a1/image/u1")
+
+	d := newBuildToAPIDeps(s.T())
+	d.keyboardRepo.EXPECT().Get(mock.Anything, "alice", "kb1").Return(&repository.Keyboard{UserID: "alice", ID: "kb1"}, nil)
+	d.artisanRepo.EXPECT().Get(mock.Anything, "alice", "a1").
+		Return(&repository.Artisan{ID: "a1", Maker: "Rama Works", Name: "R2", ImagePath: &img, ImageStatus: repository.ImageStatusPending}, nil)
+
+	out, err := d.callWithPrefs(context.Background(), b, true, repository.ProfilePreferences{})
+	s.Require().NoError(err)
+
+	s.Equal(&[]api.BuildArtisanRef{{Id: "a1", Maker: "Rama Works", Name: "R2"}}, out.Artisans)
+}
+
 func (s *BuildToAPISuite) TestArtisanNotFound_ReturnsError() {
 	d := newBuildToAPIDeps(s.T())
 	d.keyboardRepo.EXPECT().Get(mock.Anything, "alice", "kb1").Return(&repository.Keyboard{UserID: "alice", ID: "kb1"}, nil)
