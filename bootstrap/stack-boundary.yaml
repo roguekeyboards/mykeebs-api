@@ -39,14 +39,23 @@ Resources:
               - s3:DeleteObject
               - s3:PutObjectTagging
             Resource: !Sub arn:aws:s3:::mykeebs-images-${AWS::AccountId}-*/*
+          - Sid: Uploads
+            Effect: Allow
+            Action:
+              - s3:GetObject
+              - s3:PutObject
+              - s3:DeleteObject
+            Resource: !Sub arn:aws:s3:::mykeebs-uploads-${AWS::AccountId}-*/*
           - Sid: AccountDeleteNotices
             Effect: Allow
             Action: sns:Publish
             Resource: !Sub arn:aws:sns:${AWS::Region}:${AWS::AccountId}:mykeebs-api-*
-          - Sid: ImagesList
+          - Sid: BucketsList
             Effect: Allow
             Action: s3:ListBucket
-            Resource: !Sub arn:aws:s3:::mykeebs-images-${AWS::AccountId}-*
+            Resource:
+              - !Sub arn:aws:s3:::mykeebs-images-${AWS::AccountId}-*
+              - !Sub arn:aws:s3:::mykeebs-uploads-${AWS::AccountId}-*
           - Sid: Moderation
             Effect: Allow
             Action: rekognition:DetectModerationLabels

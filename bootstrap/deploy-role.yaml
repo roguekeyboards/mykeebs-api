@@ -293,7 +293,7 @@ Resources:
               - !Sub
                 - arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${Items}/index/*
                 - Items: !FindInMap [Env, !Ref Environment, Items]
-          - Sid: ImagesBucket
+          - Sid: Buckets
             Effect: Allow
             Action:
               - s3:CreateBucket
@@ -322,9 +322,13 @@ Resources:
               - s3:GetBucketPolicy
               - s3:PutBucketPolicy
               - s3:DeleteBucketPolicy
-            Resource: !Sub
-              - arn:aws:s3:::mykeebs-images-${AWS::AccountId}-${Stack}
-              - Stack: !FindInMap [Env, !Ref Environment, Stack]
+            Resource:
+              - !Sub
+                - arn:aws:s3:::mykeebs-images-${AWS::AccountId}-${Stack}
+                - Stack: !FindInMap [Env, !Ref Environment, Stack]
+              - !Sub
+                - arn:aws:s3:::mykeebs-uploads-${AWS::AccountId}-${Stack}
+                - Stack: !FindInMap [Env, !Ref Environment, Stack]
           - Sid: LogGroups
             Effect: Allow
             Action:
@@ -431,6 +435,7 @@ Resources:
                 - !Sub arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/mykeebs-api-pr-*/*
                 - !Sub arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/mykeebs-api-pr-*
                 - !Sub arn:aws:s3:::mykeebs-images-${AWS::AccountId}-mykeebs-api-pr-*
+                - !Sub arn:aws:s3:::mykeebs-uploads-${AWS::AccountId}-mykeebs-api-pr-*
                 - !Sub arn:aws:ecr:${AWS::Region}:${AWS::AccountId}:repository/mykeebs-api
             - !Ref AWS::NoValue
           - !If
@@ -457,6 +462,7 @@ Resources:
               Resource:
                 - !Sub arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/mykeebs-api-pr-*
                 - !Sub arn:aws:s3:::mykeebs-images-${AWS::AccountId}-mykeebs-api-pr-*/*
+                - !Sub arn:aws:s3:::mykeebs-uploads-${AWS::AccountId}-mykeebs-api-pr-*/*
                 - !Sub arn:aws:sqs:${AWS::Region}:${AWS::AccountId}:mykeebs-api-pr-*
                 - !Sub arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/mykeebs-api-pr-*-moderate:*
                 - !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/*
