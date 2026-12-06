@@ -42,7 +42,7 @@ var _ = Describe("Deleting a profile over MCP", func() {
 		})
 
 		AfterEach(func(ctx SpecContext) {
-			_ = db.DeleteProfile(ctx, ownerID, username)
+			Expect(db.DeleteProfile(ctx, ownerID, username)).To(Succeed())
 		})
 
 		When("delete_profile is called", func() {
@@ -98,7 +98,7 @@ var _ = Describe("Deleting a profile over MCP", func() {
 		})
 
 		AfterEach(func(ctx SpecContext) {
-			_ = db.DeleteProfile(ctx, ownerID, username)
+			Expect(db.DeleteProfile(ctx, ownerID, username)).To(Succeed())
 			items.CleanUp(ctx, ownerID)
 		})
 

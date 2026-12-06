@@ -2,7 +2,6 @@ package ec_parts_test
 
 import (
 	"bytes"
-	"encoding/json"
 	"net/http"
 	"time"
 
@@ -32,12 +31,9 @@ var _ = Describe("An EC part's image over MCP", func() {
 		})
 		Expect(callErr).NotTo(HaveOccurred())
 		Expect(r.IsError).To(BeFalse())
-		raw, marshalErr := json.Marshal(r.StructuredContent)
-		Expect(marshalErr).NotTo(HaveOccurred())
-		var out struct {
+		out := api.DecodeStructured[struct {
 			UploadURL string `json:"upload_url"`
-		}
-		Expect(json.Unmarshal(raw, &out)).To(Succeed())
+		}](r)
 		return out.UploadURL
 	}
 

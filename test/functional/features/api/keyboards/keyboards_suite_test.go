@@ -7,7 +7,6 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-// keyboardWithParts decodes the parts of a keyboard response.
 type keyboardWithParts struct {
 	Plates []struct {
 		ID        string   `json:"id"`
@@ -27,11 +26,6 @@ type keyboardWithParts struct {
 	TotalCost *float64 `json:"total_cost"`
 }
 
-// approvedSize/approvedLayout/approvedCaseMaterial/approvedVendor are real
-// values from internal/lookup/data/. approvedLayout is only valid for
-// approvedSize, not approvedOtherSize - approvedOtherSize lets a spec send
-// a size that passes the plain keyboard_size check but is wrong for
-// approvedLayout, isolating the layout/size cross-check.
 const (
 	approvedSize             = "60%"
 	approvedOtherSize        = "40%"

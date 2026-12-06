@@ -14,9 +14,6 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support/api"
 )
 
-// list_lookups is the vehicle here only because it needs no fixtures - the
-// property under test is the transport's auth, which is shared by every
-// tool.
 var _ = Describe("Calling an MCP tool with a bad token", func() {
 	var (
 		client *api.MCPClient
@@ -48,13 +45,6 @@ var _ = Describe("Calling an MCP tool with a bad token", func() {
 	})
 })
 
-// Uses the raw HTTP client, not api.MCPClient - the MCP SDK's transport
-// collapses a non-2xx response into an opaque error string, which can't
-// assert on the actual status code or WWW-Authenticate header. Per the MCP
-// spec, this header is how an unauthenticated client is supposed to
-// discover the RFC 9728 metadata URL from the 401 itself; API Gateway's
-// native authorizer can't add it (it rejects before Lambda runs), which is
-// why /mcp verifies auth in-process instead (see middleware.RequireAuth).
 var _ = Describe("Calling /mcp directly over HTTP with no valid auth", func() {
 	var (
 		client *api.Client
@@ -107,10 +97,6 @@ var _ = Describe("Calling /mcp directly over HTTP with no valid auth", func() {
 	})
 })
 
-// The RFC 9728 Protected Resource Metadata document must itself be
-// reachable with no auth - it exists so an unauthenticated client can
-// discover where to authenticate. Gating it behind auth (a real bug this
-// suite would have caught) is self-defeating.
 var _ = Describe("Fetching MCP's OAuth Protected Resource Metadata", func() {
 	var (
 		client *api.Client
@@ -136,23 +122,27 @@ var _ = Describe("Fetching MCP's OAuth Protected Resource Metadata", func() {
 	}
 
 	Context("given no Authorization header", func() {
-		When("the root well-known path is fetched", func() {
-			BeforeEach(func(ctx SpecContext) {
-				resp, err = client.Do(ctx, http.MethodGet, "/.well-known/oauth-protected-resource", "", nil)
-			})
+		Context("given the root well-known path", func() {
+			When("fetching it", func() {
+				BeforeEach(func(ctx SpecContext) {
+					resp, err = client.Do(ctx, http.MethodGet, "/.well-known/oauth-protected-resource", "", nil)
+				})
 
-			It("returns the metadata document, not a 401", func() {
-				fetchesSuccessfully()
+				It("returns the metadata document, not a 401", func() {
+					fetchesSuccessfully()
+				})
 			})
 		})
 
-		When("the /mcp-scoped well-known path is fetched", func() {
-			BeforeEach(func(ctx SpecContext) {
-				resp, err = client.Do(ctx, http.MethodGet, "/.well-known/oauth-protected-resource/mcp", "", nil)
-			})
+		Context("given the /mcp-scoped well-known path", func() {
+			When("fetching it", func() {
+				BeforeEach(func(ctx SpecContext) {
+					resp, err = client.Do(ctx, http.MethodGet, "/.well-known/oauth-protected-resource/mcp", "", nil)
+				})
 
-			It("returns the metadata document, not a 401", func() {
-				fetchesSuccessfully()
+				It("returns the metadata document, not a 401", func() {
+					fetchesSuccessfully()
+				})
 			})
 		})
 	})

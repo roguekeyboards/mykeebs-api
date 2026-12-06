@@ -131,16 +131,7 @@ var _ = Describe("Updating a keyboard", func() {
 						Expect(resp.StatusCode).To(Equal(http.StatusBadRequest))
 						Expect(resp.Header.Get("Content-Type")).To(Equal("application/problem+json"))
 
-						var got struct {
-							InvalidParams []struct {
-								Name string `json:"name"`
-							} `json:"invalid_params"`
-						}
-						Expect(json.NewDecoder(resp.Body).Decode(&got)).To(Succeed())
-						names := make([]string, len(got.InvalidParams))
-						for i, p := range got.InvalidParams {
-							names[i] = p.Name
-						}
+						names := api.InvalidParamNames(resp)
 						Expect(names).To(ConsistOf("layout"))
 					})
 				})

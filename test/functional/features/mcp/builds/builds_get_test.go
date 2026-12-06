@@ -58,7 +58,7 @@ var _ = Describe("Getting a build over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeBuildOutput(result)
+					out := api.DecodeStructured[createOutput](result)
 					Expect(out.Build.ID).To(Equal(buildID))
 					Expect(out.Build.Keyboard).To(Equal(keyboardID))
 					Expect(out.Build.Visibility).To(Equal("private"))
@@ -84,7 +84,7 @@ var _ = Describe("Getting a build over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeBuildOutput(result)
+					out := api.DecodeStructured[createOutput](result)
 					Expect(out.Build.Stabs).NotTo(BeNil())
 					Expect(out.Build.Stabs.Price).NotTo(BeNil())
 					Expect(*out.Build.Stabs.Price).To(Equal(12.5))
@@ -123,7 +123,7 @@ var _ = Describe("Getting a build over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeBuildOutput(result)
+					out := api.DecodeStructured[createOutput](result)
 					Expect(out.Build.Stabs).NotTo(BeNil())
 					Expect(out.Build.Stabs.Price).NotTo(BeNil())
 					Expect(*out.Build.Stabs.Price).To(Equal(12.5))
@@ -205,7 +205,7 @@ var _ = Describe("Getting a build over MCP", func() {
 				It("returns the build", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
-					Expect(decodeBuildOutput(result).Build.ID).To(Equal(buildID))
+					Expect(api.DecodeStructured[createOutput](result).Build.ID).To(Equal(buildID))
 				})
 			})
 		})
@@ -238,7 +238,7 @@ var _ = Describe("Getting a build over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeBuildOutput(result)
+					out := api.DecodeStructured[createOutput](result)
 					Expect(out.Build.Stabs).NotTo(BeNil())
 
 					By("still including non-price stabs fields")
@@ -289,7 +289,7 @@ var _ = Describe("Getting a build over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeBuildOutput(result)
+					out := api.DecodeStructured[createOutput](result)
 					Expect(out.Build.Stabs).NotTo(BeNil())
 					Expect(out.Build.Stabs.Price).NotTo(BeNil())
 					Expect(*out.Build.Stabs.Price).To(Equal(12.5))

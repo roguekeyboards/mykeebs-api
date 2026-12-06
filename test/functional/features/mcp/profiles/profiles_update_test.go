@@ -42,7 +42,7 @@ var _ = Describe("Updating a profile over MCP", func() {
 		})
 
 		AfterEach(func(ctx SpecContext) {
-			_ = db.DeleteProfile(ctx, ownerID, username)
+			Expect(db.DeleteProfile(ctx, ownerID, username)).To(Succeed())
 		})
 
 		Context("given a full replace that changes the bio and omits links", func() {
@@ -59,14 +59,14 @@ var _ = Describe("Updating a profile over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeGetProfileOutput(result)
+					out := api.DecodeStructured[getProfileOutput](result)
 					Expect(out.Profile.Bio).NotTo(BeNil())
 					Expect(*out.Profile.Bio).To(Equal("brand new bio"))
 					Expect(out.Profile.Links).To(BeEmpty())
 
 					read, readErr := client.CallTool(ctx, "get_profile", map[string]any{"identifier": ownerID})
 					Expect(readErr).NotTo(HaveOccurred())
-					Expect(decodeGetProfileOutput(read).Profile.Links).To(BeEmpty())
+					Expect(api.DecodeStructured[getProfileOutput](read).Profile.Links).To(BeEmpty())
 				})
 			})
 		})
@@ -79,7 +79,7 @@ var _ = Describe("Updating a profile over MCP", func() {
 			})
 
 			AfterEach(func(ctx SpecContext) {
-				_ = db.DeleteProfile(ctx, ownerID, newUsername)
+				Expect(db.DeleteProfile(ctx, ownerID, newUsername)).To(Succeed())
 			})
 
 			When("update_profile is called", func() {
@@ -138,7 +138,7 @@ var _ = Describe("Updating a profile over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					prefs := decodeGetProfileOutput(result).Profile.Preferences
+					prefs := api.DecodeStructured[getProfileOutput](result).Profile.Preferences
 					Expect(prefs.Currency).To(Equal("GBP"))
 					Expect(prefs.ShowPriceToMe).To(BeFalse())
 					Expect(prefs.ShowPriceToOthers).To(BeTrue())
@@ -159,7 +159,7 @@ var _ = Describe("Updating a profile over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					prefs := decodeGetProfileOutput(result).Profile.Preferences
+					prefs := api.DecodeStructured[getProfileOutput](result).Profile.Preferences
 					Expect(prefs.Currency).To(Equal("USD"))
 					Expect(prefs.ShowPriceToMe).To(BeTrue())
 					Expect(prefs.ShowPriceToOthers).To(BeFalse())
@@ -180,7 +180,7 @@ var _ = Describe("Updating a profile over MCP", func() {
 				It("clears discord_username instead of leaving it empty", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
-					Expect(decodeGetProfileOutput(result).Profile.DiscordUsername).To(BeNil())
+					Expect(api.DecodeStructured[getProfileOutput](result).Profile.DiscordUsername).To(BeNil())
 				})
 			})
 		})

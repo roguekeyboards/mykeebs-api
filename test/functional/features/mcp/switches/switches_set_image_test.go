@@ -58,7 +58,7 @@ var _ = Describe("Setting a switch's image over MCP", func() {
 						By("returning an upload_url")
 						Expect(err).NotTo(HaveOccurred())
 						Expect(result.IsError).To(BeFalse())
-						out := decodeSetImageOutput(result)
+						out := api.DecodeStructured[setImageOutput](result)
 						Expect(out.UploadURL).NotTo(BeEmpty())
 
 						By("uploading a PNG to the presigned PUT URL")
@@ -71,7 +71,7 @@ var _ = Describe("Setting a switch's image over MCP", func() {
 						check, checkErr := client.CallTool(ctx, "get_switch", map[string]any{"switch_id": switchID})
 						Expect(checkErr).NotTo(HaveOccurred())
 						Expect(check.IsError).To(BeFalse())
-						Expect(decodeGetOutput(check).Switch.HasImage).To(BeTrue())
+						Expect(api.DecodeStructured[getOutput](check).Switch.HasImage).To(BeTrue())
 					})
 				})
 			})

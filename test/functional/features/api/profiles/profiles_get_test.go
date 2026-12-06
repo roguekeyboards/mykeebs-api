@@ -223,27 +223,31 @@ var _ = Describe("Getting a profile", func() {
 	})
 
 	Context("given no profile matches the identifier", func() {
-		When("getting by a bogus user id", func() {
-			BeforeEach(func(ctx SpecContext) {
-				var err error
-				resp, err = client.Get(ctx, "user-nobody-"+uuid.NewString(), ownerToken)
-				Expect(err).NotTo(HaveOccurred())
-			})
+		Context("given the identifier is a user id", func() {
+			When("getting the profile", func() {
+				BeforeEach(func(ctx SpecContext) {
+					var err error
+					resp, err = client.Get(ctx, "user-nobody-"+uuid.NewString(), ownerToken)
+					Expect(err).NotTo(HaveOccurred())
+				})
 
-			It("returns 404", func() {
-				Expect(resp.StatusCode).To(Equal(http.StatusNotFound))
+				It("returns 404", func() {
+					Expect(resp.StatusCode).To(Equal(http.StatusNotFound))
+				})
 			})
 		})
 
-		When("getting by a bogus username", func() {
-			BeforeEach(func(ctx SpecContext) {
-				var err error
-				resp, err = client.Get(ctx, "ghost"+uuid.NewString()[:8], ownerToken)
-				Expect(err).NotTo(HaveOccurred())
-			})
+		Context("given the identifier is a username", func() {
+			When("getting the profile", func() {
+				BeforeEach(func(ctx SpecContext) {
+					var err error
+					resp, err = client.Get(ctx, "ghost"+uuid.NewString()[:8], ownerToken)
+					Expect(err).NotTo(HaveOccurred())
+				})
 
-			It("returns 404", func() {
-				Expect(resp.StatusCode).To(Equal(http.StatusNotFound))
+				It("returns 404", func() {
+					Expect(resp.StatusCode).To(Equal(http.StatusNotFound))
+				})
 			})
 		})
 	})

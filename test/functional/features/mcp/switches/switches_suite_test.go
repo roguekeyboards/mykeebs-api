@@ -1,17 +1,12 @@
 package switches_test
 
 import (
-	"encoding/json"
 	"testing"
-
-	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
 
-// approvedType/approvedStem/approvedSpringMaterial/approvedVendor are real
-// values from internal/lookup/data/.
 const (
 	approvedType             = "Linear"
 	approvedStem             = "POM"
@@ -45,30 +40,6 @@ type getOutput struct {
 	} `json:"switch"`
 }
 
-func decodeGetOutput(result *sdkmcp.CallToolResult) getOutput {
-	GinkgoHelper()
-
-	raw, err := json.Marshal(result.StructuredContent)
-	Expect(err).NotTo(HaveOccurred())
-
-	var out getOutput
-	Expect(json.Unmarshal(raw, &out)).To(Succeed())
-
-	return out
-}
-
 type setImageOutput struct {
 	UploadURL string `json:"upload_url"`
-}
-
-func decodeSetImageOutput(result *sdkmcp.CallToolResult) setImageOutput {
-	GinkgoHelper()
-
-	raw, err := json.Marshal(result.StructuredContent)
-	Expect(err).NotTo(HaveOccurred())
-
-	var out setImageOutput
-	Expect(json.Unmarshal(raw, &out)).To(Succeed())
-
-	return out
 }

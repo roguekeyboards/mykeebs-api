@@ -14,8 +14,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support"
 )
 
-// Client issues authenticated requests against support.BaseURL(). Zero
-// value is usable directly (equivalent to &Client{}).
+// Client issues authenticated requests against support.BaseURL().
 type Client struct{}
 
 // NewClient returns a ready-to-use Client.
@@ -23,12 +22,8 @@ func NewClient() *Client {
 	return &Client{}
 }
 
-// Do returns a response whose Body is pre-buffered in memory, not a live
-// network read - Ginkgo cancels each node's context when that node's
-// function returns (see the github.com/onsi/ginkgo/v2 module's
-// internal/suite.go, runNode), and a request built with a BeforeEach's ctx
-// used to fail decoding its still-live Body from a later It node once that
-// BeforeEach had already returned.
+// Do sends a request with token as its bearer token, or none if token is
+// empty. The response's Body is read into memory, so it outlives ctx.
 func (c *Client) Do(ctx context.Context, method, path, token string, body io.Reader) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, method, support.BaseURL()+path, body)
 	if err != nil {

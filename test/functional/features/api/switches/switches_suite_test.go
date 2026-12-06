@@ -7,8 +7,6 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-// approvedType/approvedStem/approvedSpringMaterial/approvedVendor are real
-// values from internal/lookup/data/.
 const (
 	approvedType             = "Linear"
 	approvedStem             = "POM"

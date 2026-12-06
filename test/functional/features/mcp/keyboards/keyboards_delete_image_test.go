@@ -48,7 +48,7 @@ var _ = Describe("Deleting an image from a keyboard over MCP", func() {
 				})
 				Expect(addErr).NotTo(HaveOccurred())
 				Expect(addResult.IsError).To(BeFalse())
-				out := decodeAddImageOutput(addResult)
+				out := api.DecodeStructured[addImageOutput](addResult)
 				imageID = out.ImageID
 
 				putResp, putErr := api.DoBlob(ctx, http.MethodPut, out.UploadURL, approvedImageContentType, bytes.NewReader(api.TestImageBytes))
@@ -75,7 +75,7 @@ var _ = Describe("Deleting an image from a keyboard over MCP", func() {
 					check, checkErr := client.CallTool(ctx, "get_keyboard", map[string]any{"keyboard_id": keyboardID})
 					Expect(checkErr).NotTo(HaveOccurred())
 					Expect(check.IsError).To(BeFalse())
-					Expect(decodeGetOutput(check).Keyboard.HasImages).To(BeFalse())
+					Expect(api.DecodeStructured[getOutput](check).Keyboard.HasImages).To(BeFalse())
 				})
 			})
 		})

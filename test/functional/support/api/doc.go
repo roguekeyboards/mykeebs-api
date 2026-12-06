@@ -1,4 +1,2 @@
-// Package api holds HTTP clients for the functional test suites: a generic
-// authenticated-request Client, plus typed clients per REST entity/MCP on
-// top of it. See ../db for the DynamoDB seed/cleanup counterpart.
+// Package api holds the functional suites' REST and MCP clients.
 package api

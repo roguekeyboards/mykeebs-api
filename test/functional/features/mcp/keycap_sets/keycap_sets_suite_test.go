@@ -1,13 +1,14 @@
 package keycapsets_test
 
 import (
-	"encoding/json"
 	"testing"
 
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
+	"github.com/roguekeyboards/mykeebs-api/test/functional/support/api"
 )
 
 func TestKeycapSets(t *testing.T) {
@@ -15,10 +16,6 @@ func TestKeycapSets(t *testing.T) {
 	RunSpecs(t, "MCP Keycap Sets Suite")
 }
 
-// approvedProfile/approvedMaterial/approvedLegendMethod/approvedImageContentType/
-// approvedVendor/approvedOrderStatus are real values from internal/lookup/data/, matching
-// what the REST keycap-sets suite and the MCP keyboards suite already use
-// for the same lookup categories.
 const (
 	approvedProfile          = "Cherry/CYL"
 	approvedMaterial         = "PBT"
@@ -60,36 +57,12 @@ type getOutput struct {
 	KeycapSet keycapSet `json:"keycap_set"`
 }
 
-func decodeKeycapSetOutput(result *sdkmcp.CallToolResult) getOutput {
-	GinkgoHelper()
-
-	raw, err := json.Marshal(result.StructuredContent)
-	Expect(err).NotTo(HaveOccurred())
-
-	var out getOutput
-	Expect(json.Unmarshal(raw, &out)).To(Succeed())
-
-	return out
-}
-
 type kitOutput struct {
 	KeycapKit keycapKit `json:"keycap_kit"`
 }
 
-func decodeKeycapKitOutput(result *sdkmcp.CallToolResult) kitOutput {
-	GinkgoHelper()
-
-	raw, err := json.Marshal(result.StructuredContent)
-	Expect(err).NotTo(HaveOccurred())
-
-	var out kitOutput
-	Expect(json.Unmarshal(raw, &out)).To(Succeed())
-
-	return out
-}
-
 type listedKeycapSet struct {
-	ID                 string   `json:"id"`
+	api.Item
 	Brand              string   `json:"brand"`
 	Name               string   `json:"name"`
 	Profile            *string  `json:"profile"`
@@ -103,46 +76,12 @@ type listOutput struct {
 	NextCursor string            `json:"next_cursor"`
 }
 
-func decodeListOutput(result *sdkmcp.CallToolResult) listOutput {
-	GinkgoHelper()
-
-	raw, err := json.Marshal(result.StructuredContent)
-	Expect(err).NotTo(HaveOccurred())
-
-	var out listOutput
-	Expect(json.Unmarshal(raw, &out)).To(Succeed())
-
-	return out
-}
-
 func decodeUploadURL(result *sdkmcp.CallToolResult) string {
 	GinkgoHelper()
 
-	var out struct {
+	out := api.DecodeStructured[struct {
 		UploadURL string `json:"upload_url"`
-	}
-	raw, err := json.Marshal(result.StructuredContent)
-	Expect(err).NotTo(HaveOccurred())
-	Expect(json.Unmarshal(raw, &out)).To(Succeed())
+	}](result)
 
 	return out.UploadURL
-}
-
-func idsOf(out listOutput) []string {
-	ids := make([]string, 0, len(out.KeycapSets))
-	for _, ks := range out.KeycapSets {
-		ids = append(ids, ks.ID)
-	}
-
-	return ids
-}
-
-func seededBy(out listOutput, id string) *listedKeycapSet {
-	for i := range out.KeycapSets {
-		if out.KeycapSets[i].ID == id {
-			return &out.KeycapSets[i]
-		}
-	}
-
-	return nil
 }

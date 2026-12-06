@@ -7,13 +7,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support"
 )
 
-// SeedSwitch PutItems a switch directly into DynamoDB, bypassing the API -
-// for specs that need switch fixture data in place before exercising a
-// different route. version is set to 0, matching what Create would have
-// set it to - Update/SetImagePath/ClearImagePath condition their write on
-// version via a CAS loop, which fails on a fixture item missing the
-// attribute entirely (attribute_not_exists != 0), not just a genuine
-// version mismatch.
+// SeedSwitch writes a switch directly into DynamoDB.
 func SeedSwitch(ctx context.Context, ownerID, id, visibility string) error {
 	table := NewDynamoTable(ctx, support.SwitchTableName())
 	return table.PutItem(ctx, plainSwitch(ownerID, id, visibility))
@@ -35,7 +29,6 @@ func plainSwitch(ownerID, id, visibility string) map[string]any {
 		"name":       "Yellow",
 		"type":       "Linear",
 		"visibility": visibility,
-		"version":    0,
 		"purchases": []map[string]any{{
 			"vendor":       "NovelKeys",
 			"price":        0.35,
@@ -72,7 +65,6 @@ func switchWithImage(ownerID, id, visibility string) map[string]any {
 		"name":       "Yellow",
 		"type":       "Linear",
 		"visibility": visibility,
-		"version":    0,
 		"purchases": []map[string]any{{
 			"vendor":   "NovelKeys",
 			"price":    0.35,
@@ -82,8 +74,8 @@ func switchWithImage(ownerID, id, visibility string) map[string]any {
 	}
 }
 
-// SeedDeliveredSwitch PutItems a switch with one Delivered purchase of 70
-// for 45.00, for split specs.
+// SeedDeliveredSwitch writes a switch with one Delivered purchase of 70
+// for 45.00.
 func SeedDeliveredSwitch(ctx context.Context, ownerID, id string) error {
 	return NewDynamoTable(ctx, support.SwitchTableName()).PutItem(ctx, deliveredSwitch(ownerID, id))
 }
@@ -115,8 +107,7 @@ func deliveredSwitch(ownerID, id string) map[string]any {
 	}
 }
 
-// DeleteSwitch removes a switch seeded by SeedSwitch, or one created via the
-// API during a spec.
+// DeleteSwitch deletes a switch.
 func DeleteSwitch(ctx context.Context, ownerID, id string) error {
 	table := NewDynamoTable(ctx, support.SwitchTableName())
 	return table.DeleteItem(ctx, map[string]string{"user_id": ownerID, "id": id})
@@ -129,8 +120,7 @@ type SwitchImage struct {
 	RejectionReason string `dynamodbav:"image_rejection_reason"`
 }
 
-// GetSwitchImage reads a switch's image slot straight from DynamoDB, for
-// specs waiting on the moderation function.
+// GetSwitchImage reads a switch's image slot from DynamoDB.
 func GetSwitchImage(ctx context.Context, ownerID, id string) (SwitchImage, error) {
 	var img SwitchImage
 	_, err := NewDynamoTable(ctx, support.SwitchTableName()).

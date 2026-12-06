@@ -6,8 +6,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support"
 )
 
-// SeedECPart PutItems a domes EC part directly into DynamoDB, bypassing
-// the API, for specs that need fixture data in place first.
+// SeedECPart writes a domes EC part directly into DynamoDB.
 func SeedECPart(ctx context.Context, ownerID, id, visibility string) error {
 	return SeedECPartOfType(ctx, ownerID, id, visibility, "domes")
 }
@@ -32,7 +31,7 @@ func SeedECPartOfType(ctx context.Context, ownerID, id, visibility, partType str
 	})
 }
 
-// DeleteECPart removes an EC part directly from DynamoDB.
+// DeleteECPart deletes an EC part.
 func DeleteECPart(ctx context.Context, ownerID, id string) error {
 	table := NewDynamoTable(ctx, support.ECPartTableName())
 	return table.DeleteItem(ctx, map[string]string{"user_id": ownerID, "id": id})
@@ -44,8 +43,7 @@ type ECPartImage struct {
 	Status string `dynamodbav:"image_status"`
 }
 
-// GetECPartImage reads an EC part's image slot straight from DynamoDB, for
-// specs waiting on the moderation function.
+// GetECPartImage reads an EC part's image slot from DynamoDB.
 func GetECPartImage(ctx context.Context, ownerID, id string) (ECPartImage, error) {
 	var img ECPartImage
 	_, err := NewDynamoTable(ctx, support.ECPartTableName()).

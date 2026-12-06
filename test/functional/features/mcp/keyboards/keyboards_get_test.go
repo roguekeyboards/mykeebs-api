@@ -50,7 +50,7 @@ var _ = Describe("Getting a keyboard over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeGetOutput(result)
+					out := api.DecodeStructured[getOutput](result)
 					Expect(out.Keyboard.ID).To(Equal(keyboardID))
 					Expect(out.Keyboard.Brand).To(Equal("Keychron"))
 					Expect(out.Keyboard.Visibility).NotTo(BeNil())
@@ -109,7 +109,7 @@ var _ = Describe("Getting a keyboard over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeGetOutput(result)
+					out := api.DecodeStructured[getOutput](result)
 					Expect(out.Keyboard.Purchase).NotTo(BeNil())
 					Expect(out.Keyboard.Purchase.Price).NotTo(BeNil())
 					Expect(*out.Keyboard.Purchase.Price).To(Equal(329.99))
@@ -183,7 +183,7 @@ var _ = Describe("Getting a keyboard over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeGetOutput(result)
+					out := api.DecodeStructured[getOutput](result)
 					Expect(out.Keyboard.ID).To(Equal(keyboardID))
 
 					By("still including non-price purchase fields")
@@ -235,7 +235,7 @@ var _ = Describe("Getting a keyboard over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeGetOutput(result)
+					out := api.DecodeStructured[getOutput](result)
 					Expect(out.Keyboard.Purchase).NotTo(BeNil())
 					Expect(out.Keyboard.Purchase.Price).NotTo(BeNil())
 					Expect(*out.Keyboard.Purchase.Price).To(Equal(329.99))

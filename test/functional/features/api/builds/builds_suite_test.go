@@ -7,8 +7,6 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-// approvedStabilizer/approvedStabilizerMountType/approvedCaseMountType/
-// approvedDurometer are real values from internal/lookup/data/.
 const (
 	approvedStabilizer       = "Durock v3"
 	approvedStabilizerMount  = "Screw-in"

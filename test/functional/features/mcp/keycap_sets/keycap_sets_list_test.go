@@ -61,7 +61,7 @@ var _ = Describe("Listing keycap sets over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					ids := idsOf(decodeListOutput(result))
+					ids := api.IDsOf(api.DecodeStructured[listOutput](result).KeycapSets)
 					Expect(ids).To(ContainElements(publicID, authenticatedID, privateID))
 				})
 			})
@@ -118,7 +118,7 @@ var _ = Describe("Listing keycap sets over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeListOutput(result)
+					out := api.DecodeStructured[listOutput](result)
 					found := false
 					for _, ks := range out.KeycapSets {
 						if ks.ID != keycapSetID {
@@ -155,7 +155,7 @@ var _ = Describe("Listing keycap sets over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeListOutput(result)
+					out := api.DecodeStructured[listOutput](result)
 					found := false
 					for _, ks := range out.KeycapSets {
 						if ks.ID != keycapSetID {
@@ -195,8 +195,8 @@ var _ = Describe("Listing keycap sets over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeListOutput(result)
-					seeded := seededBy(out, keycapSetID)
+					out := api.DecodeStructured[listOutput](result)
+					seeded := api.FindByID(out.KeycapSets, keycapSetID)
 					Expect(seeded).NotTo(BeNil())
 					Expect(seeded.TotalCost).NotTo(BeNil())
 					Expect(*seeded.TotalCost).To(BeNumerically("==", 85.0))
@@ -238,8 +238,8 @@ var _ = Describe("Listing keycap sets over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeListOutput(result)
-					seeded := seededBy(out, keycapSetID)
+					out := api.DecodeStructured[listOutput](result)
+					seeded := api.FindByID(out.KeycapSets, keycapSetID)
 					Expect(seeded).NotTo(BeNil())
 					Expect(seeded.TotalCost).To(BeNil())
 				})
@@ -281,7 +281,7 @@ var _ = Describe("Listing keycap sets over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					ids := idsOf(decodeListOutput(result))
+					ids := api.IDsOf(api.DecodeStructured[listOutput](result).KeycapSets)
 					Expect(ids).To(ContainElements(publicID, authenticatedID))
 					Expect(ids).NotTo(ContainElement(privateID))
 				})
@@ -316,8 +316,8 @@ var _ = Describe("Listing keycap sets over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeListOutput(result)
-					seeded := seededBy(out, keycapSetID)
+					out := api.DecodeStructured[listOutput](result)
+					seeded := api.FindByID(out.KeycapSets, keycapSetID)
 					Expect(seeded).NotTo(BeNil())
 					Expect(seeded.TotalCost).To(BeNil())
 				})
@@ -361,8 +361,8 @@ var _ = Describe("Listing keycap sets over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeListOutput(result)
-					seeded := seededBy(out, keycapSetID)
+					out := api.DecodeStructured[listOutput](result)
+					seeded := api.FindByID(out.KeycapSets, keycapSetID)
 					Expect(seeded).NotTo(BeNil())
 					Expect(seeded.TotalCost).NotTo(BeNil())
 					Expect(*seeded.TotalCost).To(BeNumerically("==", 85.0))

@@ -1,13 +1,14 @@
 package deskmats_test
 
 import (
-	"encoding/json"
 	"testing"
 
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
+	"github.com/roguekeyboards/mykeebs-api/test/functional/support/api"
 )
 
 func TestDeskmats(t *testing.T) {
@@ -25,20 +26,11 @@ type deskmat struct {
 	HasImages   bool     `json:"has_images"`
 }
 
-func structured(result *sdkmcp.CallToolResult, out any) {
-	GinkgoHelper()
-
-	raw, err := json.Marshal(result.StructuredContent)
-	Expect(err).NotTo(HaveOccurred())
-	Expect(json.Unmarshal(raw, out)).To(Succeed())
-}
-
 func decodeDeskmat(result *sdkmcp.CallToolResult) deskmat {
 	GinkgoHelper()
 
-	var out struct {
+	out := api.DecodeStructured[struct {
 		Deskmat deskmat `json:"deskmat"`
-	}
-	structured(result, &out)
+	}](result)
 	return out.Deskmat
 }

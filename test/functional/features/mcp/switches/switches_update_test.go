@@ -56,7 +56,7 @@ var _ = Describe("Updating a switch over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeGetOutput(result)
+					out := api.DecodeStructured[getOutput](result)
 					Expect(out.Switch.ID).To(Equal(switchID))
 					Expect(out.Switch.Brand).To(Equal("Cherry"))
 					Expect(out.Switch.Visibility).To(Equal("public"))
@@ -83,9 +83,6 @@ var _ = Describe("Updating a switch over MCP", func() {
 			})
 		})
 
-		// The switch exists, but belongs to someone else. Writes read the
-		// owner from the token, never from an argument, so this must not
-		// touch the other user's item.
 		Context("given another user owns the switch", func() {
 			var otherID, otherToken string
 
@@ -123,7 +120,7 @@ var _ = Describe("Updating a switch over MCP", func() {
 					})
 					Expect(checkErr).NotTo(HaveOccurred())
 					Expect(check.IsError).To(BeFalse())
-					Expect(decodeGetOutput(check).Switch.Brand).To(Equal("Gateron"))
+					Expect(api.DecodeStructured[getOutput](check).Switch.Brand).To(Equal("Gateron"))
 				})
 			})
 		})

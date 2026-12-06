@@ -1,13 +1,14 @@
 package artisans_test
 
 import (
-	"encoding/json"
 	"testing"
 
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
+	"github.com/roguekeyboards/mykeebs-api/test/functional/support/api"
 )
 
 func TestArtisans(t *testing.T) {
@@ -26,20 +27,11 @@ type artisan struct {
 	Available   bool    `json:"available"`
 }
 
-func structured(result *sdkmcp.CallToolResult, out any) {
-	GinkgoHelper()
-
-	raw, err := json.Marshal(result.StructuredContent)
-	Expect(err).NotTo(HaveOccurred())
-	Expect(json.Unmarshal(raw, out)).To(Succeed())
-}
-
 func decodeArtisan(result *sdkmcp.CallToolResult) artisan {
 	GinkgoHelper()
 
-	var out struct {
+	out := api.DecodeStructured[struct {
 		Artisan artisan `json:"artisan"`
-	}
-	structured(result, &out)
+	}](result)
 	return out.Artisan
 }

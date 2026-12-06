@@ -7,8 +7,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support"
 )
 
-// SeedArtisan PutItems an artisan directly into DynamoDB, bypassing the API,
-// for specs that need fixture data in place first. A non-empty keycapSetID
+// SeedArtisan writes an artisan directly into DynamoDB. A non-empty keycapSetID
 // is stored as its keycap set reference, whether or not that set exists.
 func SeedArtisan(ctx context.Context, ownerID, id, keycapSetID, visibility string) error {
 	item := artisanItem(ownerID, id, visibility)
@@ -46,7 +45,7 @@ func artisanItem(ownerID, id, visibility string) map[string]any {
 	}
 }
 
-// DeleteArtisan removes an artisan directly from DynamoDB.
+// DeleteArtisan deletes an artisan.
 func DeleteArtisan(ctx context.Context, ownerID, id string) error {
 	table := NewDynamoTable(ctx, support.ArtisanTableName())
 	return table.DeleteItem(ctx, map[string]string{"user_id": ownerID, "id": id})
@@ -58,8 +57,7 @@ type ArtisanImage struct {
 	Status string `dynamodbav:"image_status"`
 }
 
-// GetArtisanImage reads an artisan's image slot straight from DynamoDB, for
-// specs waiting on the moderation function.
+// GetArtisanImage reads an artisan's image slot from DynamoDB.
 func GetArtisanImage(ctx context.Context, ownerID, id string) (ArtisanImage, error) {
 	var img ArtisanImage
 	_, err := NewDynamoTable(ctx, support.ArtisanTableName()).

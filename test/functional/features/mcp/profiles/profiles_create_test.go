@@ -32,7 +32,7 @@ var _ = Describe("Creating a profile over MCP", func() {
 
 	Context("given the caller has no profile", func() {
 		AfterEach(func(ctx SpecContext) {
-			_ = db.DeleteProfile(ctx, ownerID, username)
+			Expect(db.DeleteProfile(ctx, ownerID, username)).To(Succeed())
 		})
 
 		Context("given valid input", func() {
@@ -48,12 +48,12 @@ var _ = Describe("Creating a profile over MCP", func() {
 				It("creates the profile and it is then readable", func(ctx SpecContext) {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
-					Expect(decodeGetProfileOutput(result).Profile.Username).To(Equal(username))
+					Expect(api.DecodeStructured[getProfileOutput](result).Profile.Username).To(Equal(username))
 
 					read, readErr := client.CallTool(ctx, "get_profile", map[string]any{"identifier": ownerID})
 					Expect(readErr).NotTo(HaveOccurred())
 					Expect(read.IsError).To(BeFalse())
-					Expect(decodeGetProfileOutput(read).Profile.Username).To(Equal(username))
+					Expect(api.DecodeStructured[getProfileOutput](read).Profile.Username).To(Equal(username))
 				})
 			})
 		})
@@ -78,7 +78,7 @@ var _ = Describe("Creating a profile over MCP", func() {
 					read, readErr := client.CallTool(ctx, "get_profile", map[string]any{"identifier": username})
 					Expect(readErr).NotTo(HaveOccurred())
 					Expect(read.IsError).To(BeFalse())
-					Expect(decodeGetProfileOutput(read).Profile.Username).To(Equal(username))
+					Expect(api.DecodeStructured[getProfileOutput](read).Profile.Username).To(Equal(username))
 				})
 			})
 		})
@@ -95,7 +95,7 @@ var _ = Describe("Creating a profile over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					prefs := decodeGetProfileOutput(result).Profile.Preferences
+					prefs := api.DecodeStructured[getProfileOutput](result).Profile.Preferences
 					Expect(prefs.Currency).To(Equal("USD"))
 					Expect(prefs.ShowPriceToMe).To(BeTrue())
 					Expect(prefs.ShowPriceToOthers).To(BeFalse())
@@ -118,7 +118,7 @@ var _ = Describe("Creating a profile over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					prefs := decodeGetProfileOutput(result).Profile.Preferences
+					prefs := api.DecodeStructured[getProfileOutput](result).Profile.Preferences
 					Expect(prefs.Currency).To(Equal("EUR"))
 					Expect(prefs.ShowPriceToMe).To(BeFalse())
 					Expect(prefs.ShowPriceToOthers).To(BeTrue())
@@ -139,7 +139,7 @@ var _ = Describe("Creating a profile over MCP", func() {
 				It("creates the profile with discord_username absent, not empty", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
-					Expect(decodeGetProfileOutput(result).Profile.DiscordUsername).To(BeNil())
+					Expect(api.DecodeStructured[getProfileOutput](result).Profile.DiscordUsername).To(BeNil())
 				})
 			})
 		})

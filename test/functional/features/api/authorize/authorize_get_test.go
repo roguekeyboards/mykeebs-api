@@ -10,8 +10,6 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support/api"
 )
 
-// Not part of api/openapi.yaml, so tested here directly rather than via a
-// generated entity client - see internal/consent.
 var _ = Describe("Fetching the IdP consent page", func() {
 	var (
 		client *api.Client
@@ -40,8 +38,6 @@ var _ = Describe("Fetching the IdP consent page", func() {
 			It("renders this stack's IdP consent public token into the page", func() {
 				body, readErr := io.ReadAll(resp.Body)
 				Expect(readErr).NotTo(HaveOccurred())
-				// Matches scripts/func-setup.sh's IdpConsentPublicToken deploy
-				// parameter for this stack.
 				Expect(string(body)).To(ContainSubstring(`{"publicToken":"public-token-test-local-mykeebs-api"`))
 			})
 		})

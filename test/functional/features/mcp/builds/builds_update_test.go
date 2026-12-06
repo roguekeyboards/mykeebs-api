@@ -63,13 +63,13 @@ var _ = Describe("Updating a build over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeBuildOutput(result)
+					out := api.DecodeStructured[createOutput](result)
 					Expect(out.Build.ID).To(Equal(buildID))
 
 					By("actually persisting the new notes, not a no-op")
 					check, checkErr := client.CallTool(ctx, "get_build", map[string]any{"build_id": buildID})
 					Expect(checkErr).NotTo(HaveOccurred())
-					Expect(decodeBuildOutput(check).Build.ID).To(Equal(buildID))
+					Expect(api.DecodeStructured[createOutput](check).Build.ID).To(Equal(buildID))
 				})
 			})
 
@@ -97,7 +97,7 @@ var _ = Describe("Updating a build over MCP", func() {
 						})
 						Expect(checkErr).NotTo(HaveOccurred())
 						Expect(check.IsError).To(BeFalse())
-						Expect(decodeBuildOutput(check).Build.ID).To(Equal(buildID))
+						Expect(api.DecodeStructured[createOutput](check).Build.ID).To(Equal(buildID))
 					})
 				})
 			})
@@ -212,7 +212,7 @@ var _ = Describe("Updating a build over MCP", func() {
 					check, checkErr := otherClient.CallTool(ctx, "get_build", map[string]any{"build_id": buildID})
 					Expect(checkErr).NotTo(HaveOccurred())
 					Expect(check.IsError).To(BeFalse())
-					Expect(decodeBuildOutput(check).Build.Keyboard).To(Equal(otherKeyboardID))
+					Expect(api.DecodeStructured[createOutput](check).Build.Keyboard).To(Equal(otherKeyboardID))
 				})
 			})
 		})

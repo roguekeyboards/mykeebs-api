@@ -36,11 +36,6 @@ var _ = Describe("Creating a keyboard", func() {
 		}
 	})
 
-	// captureCreatedID is called from BeforeEach, right after a successful
-	// Create response is decoded - not from inside an It block after that
-	// spec's own assertions. An assertion failing partway through an It
-	// must not skip capturing this and leak the created keyboard into every
-	// later spec that lists this owner's keyboards.
 	captureCreatedID := func(r *http.Response) {
 		var got struct {
 			ID string `json:"id"`
@@ -124,16 +119,7 @@ var _ = Describe("Creating a keyboard", func() {
 					Expect(resp.StatusCode).To(Equal(http.StatusBadRequest))
 					Expect(resp.Header.Get("Content-Type")).To(Equal("application/problem+json"))
 
-					var got struct {
-						InvalidParams []struct {
-							Name string `json:"name"`
-						} `json:"invalid_params"`
-					}
-					Expect(json.NewDecoder(resp.Body).Decode(&got)).To(Succeed())
-					names := make([]string, len(got.InvalidParams))
-					for i, p := range got.InvalidParams {
-						names[i] = p.Name
-					}
+					names := api.InvalidParamNames(resp)
 					Expect(names).To(ConsistOf("purchase.delivery_date", "purchase.estimated_delivery_date"))
 				})
 			})
@@ -208,16 +194,7 @@ var _ = Describe("Creating a keyboard", func() {
 					Expect(resp.StatusCode).To(Equal(http.StatusBadRequest))
 					Expect(resp.Header.Get("Content-Type")).To(Equal("application/problem+json"))
 
-					var got struct {
-						InvalidParams []struct {
-							Name string `json:"name"`
-						} `json:"invalid_params"`
-					}
-					Expect(json.NewDecoder(resp.Body).Decode(&got)).To(Succeed())
-					names := make([]string, len(got.InvalidParams))
-					for i, p := range got.InvalidParams {
-						names[i] = p.Name
-					}
+					names := api.InvalidParamNames(resp)
 					Expect(names).To(ConsistOf("layout"))
 				})
 			})
@@ -271,8 +248,6 @@ var _ = Describe("Creating a keyboard", func() {
 			})
 		})
 
-		// Auth middleware runs before OpenAPI body validation, so a bad
-		// token must win over a bad body.
 		Context("given a body missing required fields", func() {
 			When("creating a keyboard", func() {
 				BeforeEach(func(ctx SpecContext) {

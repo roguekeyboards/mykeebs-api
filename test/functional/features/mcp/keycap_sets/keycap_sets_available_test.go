@@ -88,15 +88,12 @@ var _ = Describe("Listing available keycap sets over MCP", func() {
 				Expect(err).NotTo(HaveOccurred())
 				Expect(result.IsError).To(BeFalse())
 
-				raw, err := json.Marshal(result.StructuredContent)
-				Expect(err).NotTo(HaveOccurred())
-				var out struct {
+				out := api.DecodeStructured[struct {
 					KeycapSets []struct {
 						ID        string `json:"id"`
 						Available bool   `json:"available"`
 					} `json:"keycap_sets"`
-				}
-				Expect(json.Unmarshal(raw, &out)).To(Succeed())
+				}](result)
 				Expect(out.KeycapSets).To(HaveLen(1))
 				Expect(out.KeycapSets[0].ID).To(Equal(freeID))
 				Expect(out.KeycapSets[0].Available).To(BeTrue())

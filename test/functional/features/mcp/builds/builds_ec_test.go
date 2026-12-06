@@ -1,8 +1,6 @@
 package builds_test
 
 import (
-	"encoding/json"
-
 	"github.com/google/uuid"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -22,15 +20,6 @@ type ecBuildOutput struct {
 			Count  int    `json:"count"`
 		} `json:"ec_parts"`
 	} `json:"build"`
-}
-
-func decodeECBuild(result *sdkmcp.CallToolResult) ecBuildOutput {
-	GinkgoHelper()
-	raw, err := json.Marshal(result.StructuredContent)
-	Expect(err).NotTo(HaveOccurred())
-	var out ecBuildOutput
-	Expect(json.Unmarshal(raw, &out)).To(Succeed())
-	return out
 }
 
 var _ = Describe("EC builds over MCP", func() {
@@ -74,7 +63,7 @@ var _ = Describe("EC builds over MCP", func() {
 					"ec_parts": []map[string]any{{"ec_part": partID, "count": 60}},
 				})
 				if err == nil && !result.IsError {
-					createdID = decodeECBuild(result).Build.ID
+					createdID = api.DecodeStructured[ecBuildOutput](result).Build.ID
 				}
 			})
 
@@ -85,7 +74,7 @@ var _ = Describe("EC builds over MCP", func() {
 				got, getErr := client.CallTool(ctx, "get_build", map[string]any{"build_id": createdID})
 				Expect(getErr).NotTo(HaveOccurred())
 				Expect(got.IsError).To(BeFalse())
-				out := decodeECBuild(got)
+				out := api.DecodeStructured[ecBuildOutput](got)
 				Expect(out.Build.BuildType).To(Equal("EC"))
 				Expect(out.Build.ECParts).To(HaveLen(1))
 				Expect(out.Build.ECParts[0].ECPart).To(Equal(partID))

@@ -17,8 +17,7 @@ func NewArtisansClient() *ArtisansClient {
 	return &ArtisansClient{client: NewClient()}
 }
 
-// List calls GET /v1/users/{ownerID}/artisans with the given bearer token
-// (empty for an anonymous request). The caller owns closing resp.Body.
+// List calls GET /v1/users/{ownerID}/artisans.
 func (c *ArtisansClient) List(ctx context.Context, ownerID, token string) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodGet, "/v1/users/"+ownerID+"/artisans", token, nil)
 }
@@ -29,26 +28,25 @@ func (c *ArtisansClient) ListByKeycapSet(ctx context.Context, ownerID, keycapSet
 	return c.client.Do(ctx, http.MethodGet, "/v1/users/"+ownerID+"/artisans?"+query.Encode(), token, nil)
 }
 
-// Get calls GET /v1/users/{ownerID}/artisans/{id}. The caller owns closing
-// resp.Body.
+// Get calls GET /v1/users/{ownerID}/artisans/{id}.
 func (c *ArtisansClient) Get(ctx context.Context, ownerID, id, token string) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodGet, "/v1/users/"+ownerID+"/artisans/"+id, token, nil)
 }
 
 // Create calls POST /v1/users/{ownerID}/artisans with body as the raw JSON
-// request body. The caller owns closing resp.Body.
+// request body.
 func (c *ArtisansClient) Create(ctx context.Context, ownerID, token, body string) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodPost, "/v1/users/"+ownerID+"/artisans", token, bytes.NewBufferString(body))
 }
 
 // Update calls PUT /v1/users/{ownerID}/artisans/{id} with body as the raw
-// JSON request body. The caller owns closing resp.Body.
+// JSON request body.
 func (c *ArtisansClient) Update(ctx context.Context, ownerID, id, token, body string) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodPut, "/v1/users/"+ownerID+"/artisans/"+id, token, bytes.NewBufferString(body))
 }
 
-// Delete calls DELETE /v1/users/{ownerID}/artisans/{id}, with on_delete
-// when non-empty. The caller owns closing resp.Body.
+// Delete calls DELETE /v1/users/{ownerID}/artisans/{id}, with on_delete when
+// non-empty.
 func (c *ArtisansClient) Delete(ctx context.Context, ownerID, id, token, onDelete string) (*http.Response, error) {
 	path := "/v1/users/" + ownerID + "/artisans/" + id
 	if onDelete != "" {
@@ -58,13 +56,12 @@ func (c *ArtisansClient) Delete(ctx context.Context, ownerID, id, token, onDelet
 }
 
 // SetImage calls POST /v1/users/{ownerID}/artisans/{id}/image with body as
-// the raw JSON request body. The caller owns closing resp.Body.
+// the raw JSON request body.
 func (c *ArtisansClient) SetImage(ctx context.Context, ownerID, id, token, body string) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodPost, "/v1/users/"+ownerID+"/artisans/"+id+"/image", token, bytes.NewBufferString(body))
 }
 
-// DeleteImage calls DELETE /v1/users/{ownerID}/artisans/{id}/image. The
-// caller owns closing resp.Body.
+// DeleteImage calls DELETE /v1/users/{ownerID}/artisans/{id}/image.
 func (c *ArtisansClient) DeleteImage(ctx context.Context, ownerID, id, token string) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodDelete, "/v1/users/"+ownerID+"/artisans/"+id+"/image", token, nil)
 }

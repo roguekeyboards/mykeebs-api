@@ -11,9 +11,6 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support/db"
 )
 
-// GET is one of the OptionalAuth routes, which accept anonymous callers -
-// the case worth pinning is that a token which fails to verify is rejected
-// rather than treated as no token at all.
 var _ = Describe("Sending a malformed bearer token to an anonymous-capable route", func() {
 	var (
 		resp     *http.Response

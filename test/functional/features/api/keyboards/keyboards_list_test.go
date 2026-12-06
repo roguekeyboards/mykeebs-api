@@ -24,11 +24,6 @@ var _ = Describe("Listing keyboards", func() {
 		resp = nil
 		client = api.NewKeyboardsClient()
 
-		// Derived from a freshly minted token, not a fixed fixture subject:
-		// AuthToken mints a real subject from the oidc-testkit-signed token
-		// rather than a fixed fixture subject string, so the owner used
-		// to seed fixture data below must match whatever subject this
-		// environment's token actually carries.
 		var err error
 		ownerToken, ownerID, err = api.NewAuthIdentity(ctx)
 		Expect(err).NotTo(HaveOccurred())
@@ -70,11 +65,6 @@ var _ = Describe("Listing keyboards", func() {
 		var publicID, authenticatedID, privateID string
 
 		BeforeEach(func(ctx SpecContext) {
-			// Fresh IDs per spec run, not fixed literals: AuthToken is a
-			// shared, real emulator identity in CI (provisioning one per
-			// spec isn't practical there), so specs sharing an identity
-			// must namespace their own data to stay collision-proof under
-			// concurrent/out-of-order runs.
 			publicID = "public-keyboard-" + uuid.NewString()
 			authenticatedID = "authenticated-keyboard-" + uuid.NewString()
 			privateID = "private-keyboard-" + uuid.NewString()

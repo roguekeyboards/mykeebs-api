@@ -30,7 +30,7 @@ var _ = Describe("Creating a keycap set over MCP", func() {
 		if r == nil || r.IsError {
 			return
 		}
-		createdID = decodeKeycapSetOutput(r).KeycapSet.ID
+		createdID = api.DecodeStructured[getOutput](r).KeycapSet.ID
 	}
 
 	AfterEach(func(ctx SpecContext) {
@@ -59,7 +59,7 @@ var _ = Describe("Creating a keycap set over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeKeycapSetOutput(result)
+					out := api.DecodeStructured[getOutput](result)
 					Expect(out.KeycapSet.ID).NotTo(BeEmpty(), "the server assigns the id")
 					Expect(out.KeycapSet.Brand).To(Equal("GMK"))
 					Expect(out.KeycapSet.Visibility).To(Equal("private"))
@@ -85,14 +85,14 @@ var _ = Describe("Creating a keycap set over MCP", func() {
 					By("returning the created keycap set")
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
-					id := decodeKeycapSetOutput(result).KeycapSet.ID
+					id := api.DecodeStructured[getOutput](result).KeycapSet.ID
 					Expect(id).NotTo(BeEmpty())
 
 					By("storing each lookup field")
 					getResult, getErr := client.CallTool(ctx, "get_keycap_set", map[string]any{"keycap_set_id": id})
 					Expect(getErr).NotTo(HaveOccurred())
 					Expect(getResult.IsError).To(BeFalse())
-					got := decodeKeycapSetOutput(getResult).KeycapSet
+					got := api.DecodeStructured[getOutput](getResult).KeycapSet
 					Expect(got.Profile).To(HaveValue(Equal(approvedProfile)))
 					Expect(got.Material).To(HaveValue(Equal(approvedMaterial)))
 					Expect(got.LegendMethod).To(HaveValue(Equal(approvedLegendMethod)))

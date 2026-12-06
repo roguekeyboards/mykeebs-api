@@ -60,7 +60,7 @@ var _ = Describe("Listing a build's images over MCP", func() {
 				It("succeeds with an empty images list", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
-					Expect(decodeListImagesOutput(result).Images).To(BeEmpty())
+					Expect(api.DecodeStructured[listImagesOutput](result).Images).To(BeEmpty())
 				})
 			})
 		})
@@ -78,7 +78,7 @@ var _ = Describe("Listing a build's images over MCP", func() {
 				})
 				Expect(addErr).NotTo(HaveOccurred())
 				Expect(addResult.IsError).To(BeFalse())
-				out := decodeAddImageOutput(addResult)
+				out := api.DecodeStructured[addImageOutput](addResult)
 				imageID = out.ImageID
 
 				putResp, putErr := api.DoBlob(ctx, http.MethodPut, out.UploadURL, approvedImageContentType, bytes.NewReader(api.TestImageBytes))
@@ -98,7 +98,7 @@ var _ = Describe("Listing a build's images over MCP", func() {
 				It("reports the image_id", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
-					Expect(imageIDsOf(decodeListImagesOutput(result))).To(ConsistOf(imageID))
+					Expect(imageIDsOf(api.DecodeStructured[listImagesOutput](result))).To(ConsistOf(imageID))
 				})
 			})
 		})

@@ -1,13 +1,12 @@
 package keyboards_test
 
 import (
-	"encoding/json"
 	"testing"
-
-	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
+	"github.com/roguekeyboards/mykeebs-api/test/functional/support/api"
 )
 
 func TestKeyboards(t *testing.T) {
@@ -15,11 +14,6 @@ func TestKeyboards(t *testing.T) {
 	RunSpecs(t, "MCP Keyboards Suite")
 }
 
-// approvedSize/approvedLayout/approvedCaseMaterial/approvedVendor are real
-// values from internal/lookup/data/. approvedLayout is valid only for
-// approvedSize, so approvedOtherSize lets a spec send a size that passes
-// the plain keyboard_size check but is wrong for the layout, isolating the
-// cross-field rule from the plain membership check.
 const (
 	approvedSize             = "60%"
 	approvedOtherSize        = "40%"
@@ -65,20 +59,8 @@ type getOutput struct {
 	} `json:"keyboard"`
 }
 
-func decodeGetOutput(result *sdkmcp.CallToolResult) getOutput {
-	GinkgoHelper()
-
-	raw, err := json.Marshal(result.StructuredContent)
-	Expect(err).NotTo(HaveOccurred())
-
-	var out getOutput
-	Expect(json.Unmarshal(raw, &out)).To(Succeed())
-
-	return out
-}
-
 type listKeyboard struct {
-	ID          string   `json:"id"`
+	api.Item
 	Brand       string   `json:"brand"`
 	Name        string   `json:"name"`
 	OrderStatus *string  `json:"order_status"`
@@ -91,70 +73,15 @@ type listOutput struct {
 	NextCursor string         `json:"next_cursor"`
 }
 
-func decodeListOutput(result *sdkmcp.CallToolResult) listOutput {
-	GinkgoHelper()
-
-	raw, err := json.Marshal(result.StructuredContent)
-	Expect(err).NotTo(HaveOccurred())
-
-	var out listOutput
-	Expect(json.Unmarshal(raw, &out)).To(Succeed())
-
-	return out
-}
-
-func idsOf(out listOutput) []string {
-	ids := make([]string, 0, len(out.Keyboards))
-	for _, kb := range out.Keyboards {
-		ids = append(ids, kb.ID)
-	}
-
-	return ids
-}
-
-func seededBy(out listOutput, id string) *listKeyboard {
-	for i := range out.Keyboards {
-		if out.Keyboards[i].ID == id {
-			return &out.Keyboards[i]
-		}
-	}
-
-	return nil
-}
-
 type addImageOutput struct {
 	ImageID   string `json:"image_id"`
 	UploadURL string `json:"upload_url"`
-}
-
-func decodeAddImageOutput(result *sdkmcp.CallToolResult) addImageOutput {
-	GinkgoHelper()
-
-	raw, err := json.Marshal(result.StructuredContent)
-	Expect(err).NotTo(HaveOccurred())
-
-	var out addImageOutput
-	Expect(json.Unmarshal(raw, &out)).To(Succeed())
-
-	return out
 }
 
 type listImagesOutput struct {
 	Images []struct {
 		ImageID string `json:"image_id"`
 	} `json:"images"`
-}
-
-func decodeListImagesOutput(result *sdkmcp.CallToolResult) listImagesOutput {
-	GinkgoHelper()
-
-	raw, err := json.Marshal(result.StructuredContent)
-	Expect(err).NotTo(HaveOccurred())
-
-	var out listImagesOutput
-	Expect(json.Unmarshal(raw, &out)).To(Succeed())
-
-	return out
 }
 
 func imageIDsOf(out listImagesOutput) []string {

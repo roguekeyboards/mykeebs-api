@@ -1,8 +1,6 @@
 package keyboards_test
 
 import (
-	"encoding/json"
-
 	"github.com/google/uuid"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -22,12 +20,11 @@ var _ = Describe("Managing a keyboard's plates and PCBs over MCP", func() {
 		keyboardID string
 	)
 
-	// readKeyboard calls get_keyboard and decodes it.
 	readKeyboard := func(ctx SpecContext) getOutput {
 		got, getErr := client.CallTool(ctx, "get_keyboard", map[string]any{"keyboard_id": keyboardID})
 		Expect(getErr).NotTo(HaveOccurred())
 		Expect(got.IsError).To(BeFalse())
-		return decodeGetOutput(got)
+		return api.DecodeStructured[getOutput](got)
 	}
 
 	BeforeEach(func(ctx SpecContext) {
@@ -59,14 +56,11 @@ var _ = Describe("Managing a keyboard's plates and PCBs over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					raw, marshalErr := json.Marshal(result.StructuredContent)
-					Expect(marshalErr).NotTo(HaveOccurred())
-					var created struct {
+					created := api.DecodeStructured[struct {
 						PCB struct {
 							ID string `json:"id"`
 						} `json:"pcb"`
-					}
-					Expect(json.Unmarshal(raw, &created)).To(Succeed())
+					}](result)
 					Expect(created.PCB.ID).NotTo(BeEmpty())
 
 					out := readKeyboard(ctx)

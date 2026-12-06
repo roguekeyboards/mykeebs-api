@@ -29,7 +29,7 @@ func getImageURL(ctx SpecContext, client *api.SwitchesClient, ownerID, switchID,
 	return got.Image.URL
 }
 
-var _ = Describe("Presigned image GET URL caching for a switch", func() {
+var _ = Describe("A switch's image URL", func() {
 	var (
 		client     *api.SwitchesClient
 		ownerID    string
@@ -44,7 +44,7 @@ var _ = Describe("Presigned image GET URL caching for a switch", func() {
 		ownerToken, ownerID, err = api.NewAuthIdentity(ctx)
 		Expect(err).NotTo(HaveOccurred())
 
-		switchID = "image-cache-switch-" + uuid.NewString()
+		switchID = "image-url-switch-" + uuid.NewString()
 		Expect(db.SeedSwitch(ctx, ownerID, switchID, "private")).To(Succeed())
 
 		setResp, err := client.SetImage(ctx, ownerID, switchID, ownerToken, api.ImageUploadBody(approvedImageContentType))
@@ -67,13 +67,16 @@ var _ = Describe("Presigned image GET URL caching for a switch", func() {
 
 	Context("given the switch's image path has not changed", func() {
 		When("getting the switch twice in a row", func() {
-			It("returns the exact same presigned image URL both times", func(ctx SpecContext) {
-				firstURL := getImageURL(ctx, client, ownerID, switchID, ownerToken)
-				secondURL := getImageURL(ctx, client, ownerID, switchID, ownerToken)
+			var firstURL, secondURL string
 
+			BeforeEach(func(ctx SpecContext) {
+				firstURL = getImageURL(ctx, client, ownerID, switchID, ownerToken)
+				secondURL = getImageURL(ctx, client, ownerID, switchID, ownerToken)
+			})
+
+			It("returns the same image URL both times", func() {
 				Expect(secondURL).To(Equal(firstURL))
 			})
 		})
 	})
-
 })

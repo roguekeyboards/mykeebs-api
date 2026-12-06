@@ -46,7 +46,7 @@ var _ = Describe("Deleting a switch's image over MCP", func() {
 				})
 				Expect(setErr).NotTo(HaveOccurred())
 				Expect(setResult.IsError).To(BeFalse())
-				out := decodeSetImageOutput(setResult)
+				out := api.DecodeStructured[setImageOutput](setResult)
 
 				putResp, putErr := api.DoBlob(ctx, http.MethodPut, out.UploadURL, approvedImageContentType, bytes.NewReader(api.TestImageBytes))
 				Expect(putErr).NotTo(HaveOccurred())
@@ -71,7 +71,7 @@ var _ = Describe("Deleting a switch's image over MCP", func() {
 					check, checkErr := client.CallTool(ctx, "get_switch", map[string]any{"switch_id": switchID})
 					Expect(checkErr).NotTo(HaveOccurred())
 					Expect(check.IsError).To(BeFalse())
-					Expect(decodeGetOutput(check).Switch.HasImage).To(BeFalse())
+					Expect(api.DecodeStructured[getOutput](check).Switch.HasImage).To(BeFalse())
 				})
 			})
 		})

@@ -32,9 +32,6 @@ var _ = Describe("Creating a build", func() {
 		ownerToken, ownerID, err = api.NewAuthIdentity(ctx)
 		Expect(err).NotTo(HaveOccurred())
 
-		// A build references a keyboard, so seed one directly rather than
-		// through the API - keeps this spec focused on the build create
-		// route itself.
 		Expect(db.SeedKeyboard(ctx, ownerID, keyboardID, "private")).To(Succeed())
 	})
 
@@ -45,10 +42,6 @@ var _ = Describe("Creating a build", func() {
 		Expect(db.DeleteKeyboard(ctx, ownerID, keyboardID)).To(Succeed())
 	})
 
-	// captureCreatedID is called from BeforeEach, right after a successful
-	// Create response is decoded - not from inside an It block after that
-	// spec's own assertions. An assertion failing partway through an It
-	// must not skip capturing this and leak the created build.
 	captureCreatedID := func(r *http.Response) {
 		var got struct {
 			ID string `json:"id"`
@@ -262,13 +255,7 @@ var _ = Describe("Creating a build", func() {
 					Expect(resp.StatusCode).To(Equal(http.StatusBadRequest))
 					Expect(resp.Header.Get("Content-Type")).To(Equal("application/problem+json"))
 
-					var got struct {
-						InvalidParams []struct {
-							Name string `json:"name"`
-						} `json:"invalid_params"`
-					}
-					Expect(json.NewDecoder(resp.Body).Decode(&got)).To(Succeed())
-					Expect(got.InvalidParams).To(ConsistOf(HaveField("Name", "plate")))
+					Expect(api.InvalidParamNames(resp)).To(ConsistOf("plate"))
 				})
 			})
 		})
@@ -287,13 +274,7 @@ var _ = Describe("Creating a build", func() {
 					Expect(resp.StatusCode).To(Equal(http.StatusBadRequest))
 					Expect(resp.Header.Get("Content-Type")).To(Equal("application/problem+json"))
 
-					var got struct {
-						InvalidParams []struct {
-							Name string `json:"name"`
-						} `json:"invalid_params"`
-					}
-					Expect(json.NewDecoder(resp.Body).Decode(&got)).To(Succeed())
-					Expect(got.InvalidParams).To(ConsistOf(HaveField("Name", "case_mount_type.durometer")))
+					Expect(api.InvalidParamNames(resp)).To(ConsistOf("case_mount_type.durometer"))
 				})
 			})
 		})
@@ -350,8 +331,6 @@ var _ = Describe("Creating a build", func() {
 			})
 		})
 
-		// Auth middleware runs before OpenAPI body validation, so a bad
-		// token must win over a bad body.
 		Context("given a body missing required fields", func() {
 			When("creating a build", func() {
 				BeforeEach(func(ctx SpecContext) {

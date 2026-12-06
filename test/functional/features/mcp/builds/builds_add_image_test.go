@@ -68,7 +68,7 @@ var _ = Describe("Adding an image to a build over MCP", func() {
 						By("returning an image_id and upload_url")
 						Expect(err).NotTo(HaveOccurred())
 						Expect(result.IsError).To(BeFalse())
-						out := decodeAddImageOutput(result)
+						out := api.DecodeStructured[addImageOutput](result)
 						Expect(out.ImageID).NotTo(BeEmpty())
 						Expect(out.UploadURL).NotTo(BeEmpty())
 
@@ -82,7 +82,7 @@ var _ = Describe("Adding an image to a build over MCP", func() {
 						check, checkErr := client.CallTool(ctx, "get_build", map[string]any{"build_id": buildID})
 						Expect(checkErr).NotTo(HaveOccurred())
 						Expect(check.IsError).To(BeFalse())
-						Expect(decodeBuildOutput(check).Build.HasImages).To(BeTrue())
+						Expect(api.DecodeStructured[createOutput](check).Build.HasImages).To(BeTrue())
 					})
 				})
 			})

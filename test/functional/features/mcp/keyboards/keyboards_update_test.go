@@ -55,7 +55,7 @@ var _ = Describe("Updating a keyboard over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeGetOutput(result)
+					out := api.DecodeStructured[getOutput](result)
 					Expect(out.Keyboard.ID).To(Equal(keyboardID))
 					Expect(out.Keyboard.Brand).To(Equal("Cherry"))
 					Expect(out.Keyboard.Visibility).NotTo(BeNil())
@@ -91,7 +91,7 @@ var _ = Describe("Updating a keyboard over MCP", func() {
 						Expect(err).NotTo(HaveOccurred())
 						Expect(result.IsError).To(BeFalse())
 
-						out := decodeGetOutput(result)
+						out := api.DecodeStructured[getOutput](result)
 						Expect(out.Keyboard.Plates).To(ConsistOf(HaveField("ID", db.SeededPlateID)))
 						Expect(out.Keyboard.PCBs).To(ConsistOf(HaveField("ID", db.SeededPCBID)))
 					})
@@ -153,7 +153,7 @@ var _ = Describe("Updating a keyboard over MCP", func() {
 					})
 					Expect(checkErr).NotTo(HaveOccurred())
 					Expect(check.IsError).To(BeFalse())
-					Expect(decodeGetOutput(check).Keyboard.Brand).To(Equal("Keychron"))
+					Expect(api.DecodeStructured[getOutput](check).Keyboard.Brand).To(Equal("Keychron"))
 				})
 			})
 		})

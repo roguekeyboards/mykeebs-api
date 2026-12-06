@@ -1,8 +1,6 @@
 package lookups_test
 
 import (
-	"encoding/json"
-
 	"github.com/google/uuid"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -42,14 +40,10 @@ var _ = Describe("Getting a lookup category", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					raw, err := json.Marshal(result.StructuredContent)
-					Expect(err).NotTo(HaveOccurred())
-
-					var out struct {
+					out := api.DecodeStructured[struct {
 						Category string   `json:"category"`
 						Values   []string `json:"values"`
-					}
-					Expect(json.Unmarshal(raw, &out)).To(Succeed())
+					}](result)
 					Expect(out.Category).To(Equal("vendor"))
 					Expect(out.Values).To(ContainElement("Amazon"))
 				})

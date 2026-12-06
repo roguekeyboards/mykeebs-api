@@ -42,9 +42,7 @@ var _ = Describe("Deleting a profile", func() {
 		})
 
 		AfterEach(func(ctx SpecContext) {
-			// The delete cases remove the profile; clean up best-effort in
-			// case an assertion failed before the delete landed.
-			_ = db.DeleteProfile(ctx, ownerID, username)
+			Expect(db.DeleteProfile(ctx, ownerID, username)).To(Succeed())
 		})
 
 		When("deleting the profile", func() {
@@ -100,7 +98,7 @@ var _ = Describe("Deleting a profile", func() {
 		})
 
 		AfterEach(func(ctx SpecContext) {
-			_ = db.DeleteProfile(ctx, ownerID, username)
+			Expect(db.DeleteProfile(ctx, ownerID, username)).To(Succeed())
 			items.CleanUp(ctx, ownerID)
 		})
 

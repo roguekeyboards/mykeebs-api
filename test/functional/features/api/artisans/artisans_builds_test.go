@@ -72,13 +72,7 @@ var _ = Describe("An artisan on a build", func() {
 			It("returns 400 naming the artisan", func() {
 				Expect(resp.StatusCode).To(Equal(http.StatusBadRequest))
 
-				var got struct {
-					InvalidParams []struct {
-						Name string `json:"name"`
-					} `json:"invalid_params"`
-				}
-				Expect(json.NewDecoder(resp.Body).Decode(&got)).To(Succeed())
-				Expect(got.InvalidParams).To(ConsistOf(HaveField("Name", "artisans[0]")))
+				Expect(api.InvalidParamNames(resp)).To(ConsistOf("artisans[0]"))
 			})
 		})
 	})

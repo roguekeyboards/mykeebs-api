@@ -56,7 +56,7 @@ var _ = Describe("Getting a profile over MCP", func() {
 						Expect(err).NotTo(HaveOccurred())
 						Expect(result.IsError).To(BeFalse())
 
-						out := decodeGetProfileOutput(result)
+						out := api.DecodeStructured[getProfileOutput](result)
 						Expect(out.Profile.Username).To(Equal(username))
 						Expect(out.Profile.UserID).To(Equal(ownerID))
 						Expect(out.Profile.Bio).NotTo(BeNil())
@@ -76,7 +76,7 @@ var _ = Describe("Getting a profile over MCP", func() {
 					It("resolves the username and returns the profile", func() {
 						Expect(err).NotTo(HaveOccurred())
 						Expect(result.IsError).To(BeFalse())
-						Expect(decodeGetProfileOutput(result).Profile.Username).To(Equal(username))
+						Expect(api.DecodeStructured[getProfileOutput](result).Profile.Username).To(Equal(username))
 					})
 				})
 			})
@@ -135,7 +135,7 @@ var _ = Describe("Getting a profile over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeGetProfileOutput(result)
+					out := api.DecodeStructured[getProfileOutput](result)
 					Expect(out.Profile.UserID).To(Equal(otherID))
 					Expect(out.Profile.Preferences).To(BeNil())
 				})

@@ -30,14 +30,6 @@ func decodeProblem(resp *http.Response) problemBody {
 	return p
 }
 
-func invalidParamNames(p problemBody) []string {
-	names := make([]string, len(p.InvalidParams))
-	for i, ip := range p.InvalidParams {
-		names[i] = ip.Name
-	}
-	return names
-}
-
 var _ = Describe("Creating a profile", func() {
 	var (
 		resp       *http.Response
@@ -59,8 +51,7 @@ var _ = Describe("Creating a profile", func() {
 
 	Context("given the caller has no profile", func() {
 		AfterEach(func(ctx SpecContext) {
-			// Best-effort: only the "valid input" case actually creates one.
-			_ = db.DeleteProfile(ctx, ownerID, username)
+			Expect(db.DeleteProfile(ctx, ownerID, username)).To(Succeed())
 		})
 
 		Context("given valid input", func() {
@@ -283,7 +274,7 @@ var _ = Describe("Creating a profile", func() {
 				Expect(err).NotTo(HaveOccurred())
 
 				Expect(resp.StatusCode).To(Equal(http.StatusBadRequest))
-				Expect(invalidParamNames(decodeProblem(resp))).To(ContainElement(wantParam))
+				Expect(api.InvalidParamNames(resp)).To(ContainElement(wantParam))
 			},
 			Entry("username fails the pattern",
 				`{"username": "AB"}`, "username"),

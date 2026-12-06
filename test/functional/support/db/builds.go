@@ -8,42 +8,25 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support"
 )
 
-// keyboardRefMarkerSortKey mirrors the marker item sort key format
-// [github.com/roguekeyboards/mykeebs-api/internal/repository/dynamo] writes for a
-// keyboard reference, so seeded builds are discoverable via
-// [github.com/roguekeyboards/mykeebs-api/internal/repository.BuildRepository.FindBuildsReferencingKeyboard]
-// without needing a real Create call.
+// These marker keys must match internal/repository/dynamo's.
 func keyboardRefMarkerSortKey(keyboardID, buildID string) string {
 	return fmt.Sprintf("zREF#keyboard#%s#%s", keyboardID, buildID)
 }
 
-// switchRefMarkerSortKey mirrors the marker item sort key format
-// [github.com/roguekeyboards/mykeebs-api/internal/repository/dynamo] writes for a
-// switch reference, so seeded builds are discoverable via
-// [github.com/roguekeyboards/mykeebs-api/internal/repository.BuildRepository.FindBuildsReferencingSwitch]
-// without needing a real Create call.
 func switchRefMarkerSortKey(switchID, buildID string) string {
 	return fmt.Sprintf("zREF#switch#%s#%s", switchID, buildID)
 }
 
-// keycapKitRefID mirrors the composite ref_id
-// [github.com/roguekeyboards/mykeebs-api/internal/repository/dynamo] derives for a
-// keycap kit reference (KeycapSetID#KitID).
 func keycapKitRefID(keycapSetID, kitID string) string {
 	return fmt.Sprintf("%s#%s", keycapSetID, kitID)
 }
 
-// keycapKitRefMarkerSortKey mirrors the marker item sort key format
-// [github.com/roguekeyboards/mykeebs-api/internal/repository/dynamo] writes for a
-// keycap kit reference, so seeded builds are discoverable via
-// [github.com/roguekeyboards/mykeebs-api/internal/repository.BuildRepository.FindBuildsReferencingKeycapKit]
-// without needing a real Create call.
 func keycapKitRefMarkerSortKey(keycapSetID, kitID, buildID string) string {
 	return fmt.Sprintf("zREF#keycap_kit#%s#%s", keycapKitRefID(keycapSetID, kitID), buildID)
 }
 
-// SeedBuild writes directly to the table, bypassing buildrefs' existence
-// check - keyboardID isn't validated against a real keyboard.
+// SeedBuild writes a build of keyboardID, and its reference marker,
+// directly into DynamoDB. keyboardID need not exist.
 func SeedBuild(ctx context.Context, ownerID, id, keyboardID, visibility string) error {
 	table := NewDynamoTable(ctx, support.BuildTableName())
 	if err := table.PutItem(ctx, map[string]any{
@@ -66,8 +49,7 @@ func SeedBuild(ctx context.Context, ownerID, id, keyboardID, visibility string) 
 	})
 }
 
-// SeedBuildWithStabs is SeedBuild, but includes stabs with a price, for
-// specs asserting on Stabs.Price visibility.
+// SeedBuildWithStabs is SeedBuild with priced stabs.
 func SeedBuildWithStabs(ctx context.Context, ownerID, id, keyboardID, visibility string) error {
 	table := NewDynamoTable(ctx, support.BuildTableName())
 	if err := table.PutItem(ctx, map[string]any{
@@ -121,13 +103,8 @@ func SeedBuildWithParts(ctx context.Context, ownerID, id, keyboardID, visibility
 	})
 }
 
-// DeleteBuild removes the build with id, and its keyboard reverse-reference
-// marker, from the table. Both deletes are attempted even if the first
-// fails, so a transient failure on one doesn't orphan the other in the
-// shared, long-lived table CI deploys per PR (see .github/workflows/ci.yml
-// - that stack persists across every push until the PR closes, so leftover
-// rows aren't cleaned up by a fresh-container teardown the way a local
-// floci run's would be).
+// DeleteBuild deletes a build and its keyboard reference marker, attempting
+// both deletes.
 func DeleteBuild(ctx context.Context, ownerID, id, keyboardID string) error {
 	table := NewDynamoTable(ctx, support.BuildTableName())
 
@@ -140,8 +117,8 @@ func DeleteBuild(ctx context.Context, ownerID, id, keyboardID string) error {
 	return errors.Join(buildErr, markerErr)
 }
 
-// SeedBuildWithSwitch writes directly to the table, bypassing buildrefs'
-// existence check - switchID isn't validated against a real switch.
+// SeedBuildWithSwitch writes a build of one switchID, and its reference
+// marker, directly into DynamoDB. switchID need not exist.
 func SeedBuildWithSwitch(ctx context.Context, ownerID, id, switchID, visibility string) error {
 	table := NewDynamoTable(ctx, support.BuildTableName())
 	if err := table.PutItem(ctx, map[string]any{
@@ -164,10 +141,8 @@ func SeedBuildWithSwitch(ctx context.Context, ownerID, id, switchID, visibility 
 	})
 }
 
-// SeedBuildWithSwitchAndKeyboard is SeedBuildWithSwitch, but also sets the
-// build's keyboard field and writes the matching keyboard reverse-reference
-// marker - for specs that GET the build back and need a real (resolvable)
-// keyboard reference, unlike SeedBuildWithSwitch's builds, which have none.
+// SeedBuildWithSwitchAndKeyboard is SeedBuildWithSwitch plus keyboardID and
+// its reference marker.
 func SeedBuildWithSwitchAndKeyboard(ctx context.Context, ownerID, id, keyboardID, switchID, visibility string) error {
 	if err := SeedBuildWithSwitch(ctx, ownerID, id, switchID, visibility); err != nil {
 		return err
@@ -195,7 +170,8 @@ func SeedBuildWithSwitchAndKeyboard(ctx context.Context, ownerID, id, keyboardID
 	})
 }
 
-// DeleteBuildWithSwitchAndKeyboard removes everything SeedBuildWithSwitchAndKeyboard wrote.
+// DeleteBuildWithSwitchAndKeyboard deletes everything
+// SeedBuildWithSwitchAndKeyboard wrote.
 func DeleteBuildWithSwitchAndKeyboard(ctx context.Context, ownerID, id, keyboardID, switchID string) error {
 	table := NewDynamoTable(ctx, support.BuildTableName())
 
@@ -212,10 +188,8 @@ func DeleteBuildWithSwitchAndKeyboard(ctx context.Context, ownerID, id, keyboard
 	return errors.Join(buildErr, switchMarkerErr, keyboardMarkerErr)
 }
 
-// SeedBuildWithSwitchesAndKeyboard is SeedBuildWithSwitchAndKeyboard, but
-// takes one switches[] entry per given switchID (each with count 1) - for
-// specs that need a build referencing more than one switch, e.g. to check
-// that resolving one entry's reference doesn't affect another's.
+// SeedBuildWithSwitchesAndKeyboard is SeedBuildWithSwitchAndKeyboard with
+// one switches entry, of count 1, per switchID.
 func SeedBuildWithSwitchesAndKeyboard(ctx context.Context, ownerID, id, keyboardID string, switchIDs []string, visibility string) error {
 	switches := make([]map[string]any, len(switchIDs))
 	for i, switchID := range switchIDs {
@@ -261,7 +235,7 @@ func SeedBuildWithSwitchesAndKeyboard(ctx context.Context, ownerID, id, keyboard
 	return nil
 }
 
-// DeleteBuildWithSwitchesAndKeyboard removes everything
+// DeleteBuildWithSwitchesAndKeyboard deletes everything
 // SeedBuildWithSwitchesAndKeyboard wrote.
 func DeleteBuildWithSwitchesAndKeyboard(ctx context.Context, ownerID, id, keyboardID string, switchIDs []string) error {
 	table := NewDynamoTable(ctx, support.BuildTableName())
@@ -283,9 +257,8 @@ func DeleteBuildWithSwitchesAndKeyboard(ctx context.Context, ownerID, id, keyboa
 	return errors.Join(append([]error{buildErr, keyboardMarkerErr}, switchMarkerErrs...)...)
 }
 
-// DeleteBuildWithSwitch removes the build with id, and its switch
-// reverse-reference marker, from the table. Both deletes are attempted even
-// if the first fails - see DeleteBuild's doc comment for why.
+// DeleteBuildWithSwitch deletes a build and its switch reference marker,
+// attempting both deletes.
 func DeleteBuildWithSwitch(ctx context.Context, ownerID, id, switchID string) error {
 	table := NewDynamoTable(ctx, support.BuildTableName())
 
@@ -298,9 +271,8 @@ func DeleteBuildWithSwitch(ctx context.Context, ownerID, id, switchID string) er
 	return errors.Join(buildErr, markerErr)
 }
 
-// SeedBuildWithKeycapKit writes directly to the table, bypassing buildrefs'
-// existence check - keycapSetID/kitID aren't validated against a real
-// keycap set/kit.
+// SeedBuildWithKeycapKit writes a build of one keycap kit, and its
+// reference marker, directly into DynamoDB. The kit need not exist.
 func SeedBuildWithKeycapKit(ctx context.Context, ownerID, id, keycapSetID, kitID, visibility string) error {
 	table := NewDynamoTable(ctx, support.BuildTableName())
 	if err := table.PutItem(ctx, map[string]any{
@@ -324,7 +296,7 @@ func SeedBuildWithKeycapKit(ctx context.Context, ownerID, id, keycapSetID, kitID
 }
 
 // SeedBuildWithKeycapKitAndKeyboard is SeedBuildWithKeycapKit, but also
-// sets the build's keyboard and writes its keyboard reverse-reference marker.
+// sets the build's keyboard and writes its reference marker.
 func SeedBuildWithKeycapKitAndKeyboard(ctx context.Context, ownerID, id, keyboardID, keycapSetID, kitID, visibility string) error {
 	return SeedBuildWithKeycapKitsAndKeyboard(ctx, ownerID, id, keyboardID, keycapSetID, []string{kitID}, visibility)
 }
@@ -376,12 +348,13 @@ func SeedBuildWithKeycapKitsAndKeyboard(ctx context.Context, ownerID, id, keyboa
 	return nil
 }
 
-// DeleteBuildWithKeycapKitAndKeyboard removes everything SeedBuildWithKeycapKitAndKeyboard wrote.
+// DeleteBuildWithKeycapKitAndKeyboard deletes everything
+// SeedBuildWithKeycapKitAndKeyboard wrote.
 func DeleteBuildWithKeycapKitAndKeyboard(ctx context.Context, ownerID, id, keyboardID, keycapSetID, kitID string) error {
 	return DeleteBuildWithKeycapKitsAndKeyboard(ctx, ownerID, id, keyboardID, keycapSetID, []string{kitID})
 }
 
-// DeleteBuildWithKeycapKitsAndKeyboard removes everything
+// DeleteBuildWithKeycapKitsAndKeyboard deletes everything
 // SeedBuildWithKeycapKitsAndKeyboard wrote, attempting every delete.
 func DeleteBuildWithKeycapKitsAndKeyboard(ctx context.Context, ownerID, id, keyboardID, keycapSetID string, kitIDs []string) error {
 	table := NewDynamoTable(ctx, support.BuildTableName())
@@ -403,9 +376,8 @@ func DeleteBuildWithKeycapKitsAndKeyboard(ctx context.Context, ownerID, id, keyb
 	return errors.Join(errs...)
 }
 
-// DeleteBuildWithKeycapKit removes the build with id, and its keycap kit
-// reverse-reference marker, from the table. Both deletes are attempted even
-// if the first fails - see DeleteBuild's doc comment for why.
+// DeleteBuildWithKeycapKit deletes a build and its keycap kit reference
+// marker, attempting both deletes.
 func DeleteBuildWithKeycapKit(ctx context.Context, ownerID, id, keycapSetID, kitID string) error {
 	table := NewDynamoTable(ctx, support.BuildTableName())
 

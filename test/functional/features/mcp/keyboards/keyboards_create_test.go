@@ -30,7 +30,7 @@ var _ = Describe("Creating a keyboard over MCP", func() {
 		if r == nil || r.IsError {
 			return
 		}
-		createdID = decodeGetOutput(r).Keyboard.ID
+		createdID = api.DecodeStructured[getOutput](r).Keyboard.ID
 	}
 
 	AfterEach(func(ctx SpecContext) {
@@ -61,7 +61,7 @@ var _ = Describe("Creating a keyboard over MCP", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
 
-					out := decodeGetOutput(result)
+					out := api.DecodeStructured[getOutput](result)
 					Expect(out.Keyboard.ID).NotTo(BeEmpty(), "the server assigns the id")
 					Expect(out.Keyboard.Brand).To(Equal("Mode"))
 					Expect(out.Keyboard.Visibility).NotTo(BeNil())
@@ -89,7 +89,6 @@ var _ = Describe("Creating a keyboard over MCP", func() {
 			})
 		})
 
-		// Both values are individually approved; only the pairing is wrong.
 		Context("given a size that is approved but not valid for the layout", func() {
 			When("the create_keyboard tool is called", func() {
 				BeforeEach(func(ctx SpecContext) {
@@ -110,9 +109,6 @@ var _ = Describe("Creating a keyboard over MCP", func() {
 			})
 		})
 
-		// REST rejects this at the door via openapi.yaml's `format: date`;
-		// MCP has no such validator, and a stored bad date makes every later
-		// REST read of the row fail its date parse.
 		Context("given a malformed purchase date", func() {
 			When("the create_keyboard tool is called", func() {
 				BeforeEach(func(ctx SpecContext) {

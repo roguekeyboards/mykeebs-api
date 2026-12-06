@@ -1,10 +1,7 @@
 package profiles_test
 
 import (
-	"encoding/json"
 	"testing"
-
-	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -35,41 +32,16 @@ type getProfileOutput struct {
 	} `json:"profile"`
 }
 
-func decodeGetProfileOutput(result *sdkmcp.CallToolResult) getProfileOutput {
-	GinkgoHelper()
-
-	raw, err := json.Marshal(result.StructuredContent)
-	Expect(err).NotTo(HaveOccurred())
-
-	var out getProfileOutput
-	Expect(json.Unmarshal(raw, &out)).To(Succeed())
-
-	return out
-}
-
 type listProfilesOutput struct {
 	Profiles []struct {
 		Username        string  `json:"username"`
 		UserID          string  `json:"user_id"`
 		DiscordUsername *string `json:"discord_username"`
 		HasAvatar       bool    `json:"has_avatar"`
-		// Deliberately not in the summary shape - specs assert absent.
-		Bio   *string `json:"bio"`
-		Links []any   `json:"links"`
+		Bio             *string `json:"bio"`
+		Links           []any   `json:"links"`
 	} `json:"profiles"`
 	NextCursor string `json:"next_cursor"`
-}
-
-func decodeListProfilesOutput(result *sdkmcp.CallToolResult) listProfilesOutput {
-	GinkgoHelper()
-
-	raw, err := json.Marshal(result.StructuredContent)
-	Expect(err).NotTo(HaveOccurred())
-
-	var out listProfilesOutput
-	Expect(json.Unmarshal(raw, &out)).To(Succeed())
-
-	return out
 }
 
 func listProfileUsernames(out listProfilesOutput) []string {
@@ -80,22 +52,8 @@ func listProfileUsernames(out listProfilesOutput) []string {
 	return names
 }
 
-// approvedImageContentType is a value seeded in the image_content_type
-// lookup category.
 const approvedImageContentType = "image/webp"
 
 type setProfileImageOutput struct {
 	UploadURL string `json:"upload_url"`
-}
-
-func decodeSetProfileImageOutput(result *sdkmcp.CallToolResult) setProfileImageOutput {
-	GinkgoHelper()
-
-	raw, err := json.Marshal(result.StructuredContent)
-	Expect(err).NotTo(HaveOccurred())
-
-	var out setProfileImageOutput
-	Expect(json.Unmarshal(raw, &out)).To(Succeed())
-
-	return out
 }

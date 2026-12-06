@@ -148,14 +148,7 @@ var _ = Describe("Splitting a switch", func() {
 				It("returns 400 naming the count", func() {
 					Expect(resp.StatusCode).To(Equal(http.StatusBadRequest))
 					Expect(resp.Header.Get("Content-Type")).To(Equal("application/problem+json"))
-					var got struct {
-						InvalidParams []struct {
-							Name string `json:"name"`
-						} `json:"invalid_params"`
-					}
-					Expect(json.NewDecoder(resp.Body).Decode(&got)).To(Succeed())
-					Expect(got.InvalidParams).To(HaveLen(1))
-					Expect(got.InvalidParams[0].Name).To(Equal("purchases[0].count"))
+					Expect(api.InvalidParamNames(resp)).To(ConsistOf("purchases[0].count"))
 				})
 			})
 		})
