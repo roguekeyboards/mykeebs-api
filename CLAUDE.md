@@ -18,9 +18,9 @@ The project is being built issue-by-issue against a fixed architecture (see `REA
 
 **Dependency injection over hand-written mocks is the codebase-wide default, not an auth-specific trick.** When code needs a collaborator that would otherwise drag in a live AWS/network dependency, define a narrow interface covering only the methods actually used, inject it, and generate a `mockery` mock for tests. `internal/repository/dynamo`'s `dynamoAPI` and `internal/repository/s3`'s `s3API`/`s3PresignAPI` follow the same shape.
 
-**Generated mocks live in a `mocks/` subpackage next to the code they mock (`auth/mocks/`, `repository/mocks/`, `repository/dynamo/mocks/`, `repository/s3/mocks/`), never alongside the source file.** Add new interfaces to mock under `.mockery.yml`'s `packages` entry rather than hand-writing a mock; give the generated struct an exported name (e.g. `structname: 'MockTokenVerifier'`) since an unexported interface still needs an importable mock type from the separate `mocks` package. Regenerate with `mise run gen`, not a bare `mockery` — `gen` also reruns `oapi-codegen` and `go mod tidy`, and `check-generated` (which CI runs) fails if any of the three would change something.
+**Generated mocks live in a `mocks/` subpackage next to the code they mock (`auth/mocks/`, `repository/mocks/`, `repository/dynamo/mocks/`, `repository/s3/mocks/`, `repository/cloudfront/mocks/`, `moderation/mocks/`, `deletenotice/mocks/`, `accountdelete/mocks/`), never alongside the source file.** Add new interfaces to mock under `.mockery.yml`'s `packages` entry rather than hand-writing a mock; give the generated struct an exported name (e.g. `structname: 'MockTokenVerifier'`) since an unexported interface still needs an importable mock type from the separate `mocks` package. Regenerate with `mise run gen`, not a bare `mockery` — `gen` also reruns `oapi-codegen` and `go mod tidy`, and `check-generated` (which CI runs) fails if any of the three would change something.
 
-**Package layout under `internal/`**. Most of these packages carry a `doc.go` explaining their boundary and why it exists — read it before assuming a package's scope.
+**Package layout under `internal/`**. Each package's package comment explains its boundary — read it before assuming a package's scope.
 
 Identity and request plumbing:
 - `auth/` — authentication: verifying a token, establishing who the caller is (`Verifier`, `VerifyToken`, `Claims`, `BearerToken`). Does not decide what the caller may do.
@@ -43,6 +43,7 @@ Transports (each maps to shared logic rather than holding its own):
 Data access:
 - `repository/` — per entity, the data-model struct and the interface of operations on it. No AWS SDK types.
 - `repository/dynamo/`, `repository/s3/` — the concrete implementations.
+- `repository/cloudfront/` — signs image GET URLs and invalidates deleted images on the images distribution.
 - `repoapi/` — maps `repository`'s DB-shaped types to `handlers/api`'s generated spec-shaped types, once per entity instead of inline in each handler.
 - `repomcp/` — the same mapping role for `mcp/schema`'s tool types.
 
@@ -55,15 +56,18 @@ Shared business rules (deliberately transport-neutral, called by both REST and M
 - `buildrefs/` — validates a Build's references: they name live resources the caller owns, and the build lists the part kind its build type takes.
 - `cascadedelete/` — the block/cascade `on_delete` policy for items still referenced by Builds.
 - `accountdelete/` — deletes a whole account (images by key prefix, items by `user_id` partition, then the profile), behind the REST profile delete and MCP `delete_profile`.
+- `deletenotice/` — tells the operator over SNS that an account was deleted, so they can remove the user from the IdP by hand.
 - `profileread/` — resolves a profile identifier and applies the discoverable-or-owner visibility rule.
 - `profilevalidate/` — field-level rules for a profile's writable body.
 - `ecpartvalidate/` — the EC part rule neither the spec nor the catalog expresses: only the sub-object matching `part_type` may be set.
 - `availability/` — what's free for a new build: Delivered purchases less what each keyboard's current (newest by `build_date`) build uses, counted over every build the owner has, whatever the caller can see.
 - `purchasevalidate/` — the purchase rule the spec can't express: `delivery_date` and `estimated_delivery_date` can't be before `order_date`.
+- `switchsplit/` — splits part of a switch's Delivered purchases off into a new, modded switch.
+- `uploadlimit/` — caps the image upload URLs issued per UTC day across every user, bounding paid moderation calls.
 
 Image moderation:
 - `imagekey/` — parses an image's object key back into the entity, owner and IDs it belongs to.
-- `moderation/` — the moderation function's logic (`functions/moderate` only wires it to Lambda): read the image's status first, ask Rekognition, write approved/rejected. `moderation.Images` routes a key to its repository's status read/write, for the operator CLI too; `Overrides` and `Rejections` are the CLI's approve/reject and log-query logic.
+- `moderation/` — the moderation function's logic (`functions/moderate` only wires it to Lambda): read the image's status first, ask Rekognition, write approved/rejected. `moderation.Images` routes a key to its repository's status read/write, for the operator CLI too; `Overrides` and `Rejections` are the CLI's approve/reject and log-query logic, `ReviewLog` records its review decisions, and `DLQ` counts, lists and redrives failed moderation events.
 
 Follow this same split when adding an entity: a handler per route in `handlers/` and a tool in `mcp/`, both thin; the repository interface in `repository/` with its implementation in `repository/dynamo/`; mapping in `repoapi/`/`repomcp/`; and any rule both transports enforce in its own shared package rather than duplicated on each side or inlined in `router.go`.
 
