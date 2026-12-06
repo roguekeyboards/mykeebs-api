@@ -266,8 +266,7 @@ func (b Build) keycapKitEntriesToRepo(entries *[]api.BuildKeycapKitEntry) []repo
 }
 
 // keyboardRefToAPI resolves keyboardID into a denormalized reference plus
-// the keyboard itself. The ref carries only the keyboard's first approved
-// image.
+// the keyboard itself.
 func (b Build) keyboardRefToAPI(
 	ctx context.Context, ownerID, keyboardID string,
 ) (api.BuildKeyboardRef, *repository.Keyboard, error) {
@@ -482,8 +481,8 @@ func (b Build) galleryImage(img repository.BuildImage) galleryImage {
 }
 
 // servedInRef reports whether a referenced item's image is shown in a
-// build's reference to it: only an approved one, even to the owner, since a
-// reference carries a URL but no status to show a placeholder by.
+// build's reference to it. A pending one isn't, even to the owner: a
+// reference has no status to show a placeholder by.
 func servedInRef(status repository.ImageStatus) bool {
 	return status.Effective() == repository.ImageStatusApproved
 }
