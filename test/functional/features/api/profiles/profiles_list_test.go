@@ -221,8 +221,13 @@ var _ = Describe("Listing profiles", func() {
 			}
 		})
 
-		When("paging through the prefix with limit 2", func() {
-			It("round-trips next_cursor to return the remaining profiles", func(ctx SpecContext) {
+		Context("given a next_cursor minted under the prefix", func() {
+			var (
+				cursor    string
+				firstPage []string
+			)
+
+			BeforeEach(func(ctx SpecContext) {
 				first, err := client.List(ctx, "", api.ListProfilesQuery{Limit: 2, Username: prefix})
 				Expect(err).NotTo(HaveOccurred())
 				Expect(first.StatusCode).To(Equal(http.StatusOK))
@@ -231,48 +236,50 @@ var _ = Describe("Listing profiles", func() {
 				Expect(page1.Items).To(HaveLen(2))
 				Expect(page1.NextCursor).NotTo(BeNil())
 				Expect(*page1.NextCursor).NotTo(BeEmpty())
-
-				second, err := client.List(ctx, "", api.ListProfilesQuery{
-					Limit: 2, Username: prefix, Cursor: *page1.NextCursor,
-				})
-				Expect(err).NotTo(HaveOccurred())
-				Expect(second.StatusCode).To(Equal(http.StatusOK))
-
-				page2 := decodePage(second)
-				all := append(usernames(page1), usernames(page2)...)
-				Expect(all).To(ConsistOf(names))
-			})
-		})
-
-		Context("given a next_cursor minted under the prefix", func() {
-			var cursor string
-
-			BeforeEach(func(ctx SpecContext) {
-				first, err := client.List(ctx, "", api.ListProfilesQuery{Limit: 2, Username: prefix})
-				Expect(err).NotTo(HaveOccurred())
-				Expect(first.StatusCode).To(Equal(http.StatusOK))
-				page1 := decodePage(first)
-				Expect(page1.NextCursor).NotTo(BeNil())
 				cursor = *page1.NextCursor
+				firstPage = usernames(page1)
 			})
 
-			When("reusing it with a different filter", func() {
-				It("returns 400", func(ctx SpecContext) {
-					bad, err := client.List(ctx, "", api.ListProfilesQuery{
-						Limit: 2, DiscordUsername: "x", Cursor: cursor,
+			Context("given the same prefix", func() {
+				When("listing the next page", func() {
+					BeforeEach(func(ctx SpecContext) {
+						var err error
+						resp, err = client.List(ctx, "", api.ListProfilesQuery{Limit: 2, Username: prefix, Cursor: cursor})
+						Expect(err).NotTo(HaveOccurred())
 					})
-					Expect(err).NotTo(HaveOccurred())
-					Expect(bad.StatusCode).To(Equal(http.StatusBadRequest))
+
+					It("returns the remaining profiles", func() {
+						Expect(resp.StatusCode).To(Equal(http.StatusOK))
+						Expect(append(firstPage, usernames(decodePage(resp))...)).To(ConsistOf(names))
+					})
 				})
 			})
 
-			When("reusing it with a narrower prefix on the same index", func() {
-				It("returns 400", func(ctx SpecContext) {
-					narrower, err := client.List(ctx, "", api.ListProfilesQuery{
-						Limit: 2, Username: prefix + "a", Cursor: cursor,
+			Context("given a different filter", func() {
+				When("listing the next page", func() {
+					BeforeEach(func(ctx SpecContext) {
+						var err error
+						resp, err = client.List(ctx, "", api.ListProfilesQuery{Limit: 2, DiscordUsername: "x", Cursor: cursor})
+						Expect(err).NotTo(HaveOccurred())
 					})
-					Expect(err).NotTo(HaveOccurred())
-					Expect(narrower.StatusCode).To(Equal(http.StatusBadRequest))
+
+					It("returns 400", func() {
+						Expect(resp.StatusCode).To(Equal(http.StatusBadRequest))
+					})
+				})
+			})
+
+			Context("given a narrower prefix on the same index", func() {
+				When("listing the next page", func() {
+					BeforeEach(func(ctx SpecContext) {
+						var err error
+						resp, err = client.List(ctx, "", api.ListProfilesQuery{Limit: 2, Username: prefix + "a", Cursor: cursor})
+						Expect(err).NotTo(HaveOccurred())
+					})
+
+					It("returns 400", func() {
+						Expect(resp.StatusCode).To(Equal(http.StatusBadRequest))
+					})
 				})
 			})
 		})

@@ -34,33 +34,39 @@ var _ = Describe("Fetching a page that moved to mykeebs.com", func() {
 	}
 
 	Context("given no Authorization header", func() {
-		When("the privacy policy is fetched", func() {
-			BeforeEach(func(ctx SpecContext) { fetch(ctx, "/privacy") })
+		Context("given the privacy policy's path", func() {
+			When("fetching it", func() {
+				BeforeEach(func(ctx SpecContext) { fetch(ctx, "/privacy") })
 
-			It("redirects permanently to mykeebs.com", func() {
-				Expect(err).NotTo(HaveOccurred())
-				Expect(resp.StatusCode).To(Equal(http.StatusMovedPermanently))
-				Expect(resp.Header.Get("Location")).To(Equal("https://mykeebs.com/privacy"))
+				It("redirects permanently to mykeebs.com", func() {
+					Expect(err).NotTo(HaveOccurred())
+					Expect(resp.StatusCode).To(Equal(http.StatusMovedPermanently))
+					Expect(resp.Header.Get("Location")).To(Equal("https://mykeebs.com/privacy"))
+				})
 			})
 		})
 
-		When("the terms of service are fetched", func() {
-			BeforeEach(func(ctx SpecContext) { fetch(ctx, "/terms") })
+		Context("given the terms of service's path", func() {
+			When("fetching it", func() {
+				BeforeEach(func(ctx SpecContext) { fetch(ctx, "/terms") })
 
-			It("redirects permanently to mykeebs.com", func() {
-				Expect(err).NotTo(HaveOccurred())
-				Expect(resp.StatusCode).To(Equal(http.StatusMovedPermanently))
-				Expect(resp.Header.Get("Location")).To(Equal("https://mykeebs.com/terms"))
+				It("redirects permanently to mykeebs.com", func() {
+					Expect(err).NotTo(HaveOccurred())
+					Expect(resp.StatusCode).To(Equal(http.StatusMovedPermanently))
+					Expect(resp.Header.Get("Location")).To(Equal("https://mykeebs.com/terms"))
+				})
 			})
 		})
 
-		When("the MCP guide is fetched", func() {
-			BeforeEach(func(ctx SpecContext) { fetch(ctx, "/help/mcp") })
+		Context("given the MCP guide's path", func() {
+			When("fetching it", func() {
+				BeforeEach(func(ctx SpecContext) { fetch(ctx, "/help/mcp") })
 
-			It("redirects permanently to mykeebs.com", func() {
-				Expect(err).NotTo(HaveOccurred())
-				Expect(resp.StatusCode).To(Equal(http.StatusMovedPermanently))
-				Expect(resp.Header.Get("Location")).To(Equal("https://mykeebs.com/help/mcp"))
+				It("redirects permanently to mykeebs.com", func() {
+					Expect(err).NotTo(HaveOccurred())
+					Expect(resp.StatusCode).To(Equal(http.StatusMovedPermanently))
+					Expect(resp.Header.Get("Location")).To(Equal("https://mykeebs.com/help/mcp"))
+				})
 			})
 		})
 	})

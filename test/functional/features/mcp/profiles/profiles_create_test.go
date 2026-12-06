@@ -32,7 +32,7 @@ var _ = Describe("Creating a profile over MCP", func() {
 
 	Context("given the caller has no profile", func() {
 		AfterEach(func(ctx SpecContext) {
-			_ = db.DeleteProfile(ctx, ownerID, username)
+			Expect(db.DeleteProfile(ctx, ownerID, username)).To(Succeed())
 		})
 
 		Context("given valid input", func() {

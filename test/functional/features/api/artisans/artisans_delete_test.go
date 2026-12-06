@@ -58,10 +58,17 @@ var _ = Describe("Deleting an artisan", func() {
 		})
 
 		Context("given the caller is another user", func() {
+			var otherToken string
+
+			BeforeEach(func(ctx SpecContext) {
+				var err error
+				otherToken, _, err = api.NewAuthIdentity(ctx)
+				Expect(err).NotTo(HaveOccurred())
+			})
+
 			When("deleting the artisan", func() {
 				BeforeEach(func(ctx SpecContext) {
-					otherToken, _, err := api.NewAuthIdentity(ctx)
-					Expect(err).NotTo(HaveOccurred())
+					var err error
 					resp, err = client.Delete(ctx, ownerID, artisanID, otherToken, "")
 					Expect(err).NotTo(HaveOccurred())
 				})

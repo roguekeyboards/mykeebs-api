@@ -42,7 +42,7 @@ var _ = Describe("Updating a profile over MCP", func() {
 		})
 
 		AfterEach(func(ctx SpecContext) {
-			_ = db.DeleteProfile(ctx, ownerID, username)
+			Expect(db.DeleteProfile(ctx, ownerID, username)).To(Succeed())
 		})
 
 		Context("given a full replace that changes the bio and omits links", func() {
@@ -79,7 +79,7 @@ var _ = Describe("Updating a profile over MCP", func() {
 			})
 
 			AfterEach(func(ctx SpecContext) {
-				_ = db.DeleteProfile(ctx, ownerID, newUsername)
+				Expect(db.DeleteProfile(ctx, ownerID, newUsername)).To(Succeed())
 			})
 
 			When("update_profile is called", func() {

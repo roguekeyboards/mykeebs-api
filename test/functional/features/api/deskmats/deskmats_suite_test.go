@@ -61,4 +61,3 @@ func decodeDeskmatIDs(r *http.Response) []string {
 	}
 	return ids
 }
-

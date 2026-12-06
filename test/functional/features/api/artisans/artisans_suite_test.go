@@ -61,4 +61,3 @@ func decodeArtisanIDs(r *http.Response) []string {
 	}
 	return ids
 }
-

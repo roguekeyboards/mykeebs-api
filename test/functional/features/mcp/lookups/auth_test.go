@@ -136,23 +136,27 @@ var _ = Describe("Fetching MCP's OAuth Protected Resource Metadata", func() {
 	}
 
 	Context("given no Authorization header", func() {
-		When("the root well-known path is fetched", func() {
-			BeforeEach(func(ctx SpecContext) {
-				resp, err = client.Do(ctx, http.MethodGet, "/.well-known/oauth-protected-resource", "", nil)
-			})
+		Context("given the root well-known path", func() {
+			When("fetching it", func() {
+				BeforeEach(func(ctx SpecContext) {
+					resp, err = client.Do(ctx, http.MethodGet, "/.well-known/oauth-protected-resource", "", nil)
+				})
 
-			It("returns the metadata document, not a 401", func() {
-				fetchesSuccessfully()
+				It("returns the metadata document, not a 401", func() {
+					fetchesSuccessfully()
+				})
 			})
 		})
 
-		When("the /mcp-scoped well-known path is fetched", func() {
-			BeforeEach(func(ctx SpecContext) {
-				resp, err = client.Do(ctx, http.MethodGet, "/.well-known/oauth-protected-resource/mcp", "", nil)
-			})
+		Context("given the /mcp-scoped well-known path", func() {
+			When("fetching it", func() {
+				BeforeEach(func(ctx SpecContext) {
+					resp, err = client.Do(ctx, http.MethodGet, "/.well-known/oauth-protected-resource/mcp", "", nil)
+				})
 
-			It("returns the metadata document, not a 401", func() {
-				fetchesSuccessfully()
+				It("returns the metadata document, not a 401", func() {
+					fetchesSuccessfully()
+				})
 			})
 		})
 	})

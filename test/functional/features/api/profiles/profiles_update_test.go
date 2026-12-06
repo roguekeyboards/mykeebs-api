@@ -48,7 +48,7 @@ var _ = Describe("Updating a profile", func() {
 		AfterEach(func(ctx SpecContext) {
 			// The rename cases leave the claim under a different username;
 			// clean both up best-effort.
-			_ = db.DeleteProfile(ctx, ownerID, username)
+			Expect(db.DeleteProfile(ctx, ownerID, username)).To(Succeed())
 		})
 
 		Context("given a PUT that changes the bio", func() {
@@ -102,7 +102,7 @@ var _ = Describe("Updating a profile", func() {
 			})
 
 			AfterEach(func(ctx SpecContext) {
-				_ = db.DeleteProfile(ctx, ownerID, newUsername)
+				Expect(db.DeleteProfile(ctx, ownerID, newUsername)).To(Succeed())
 			})
 
 			When("updating the profile", func() {

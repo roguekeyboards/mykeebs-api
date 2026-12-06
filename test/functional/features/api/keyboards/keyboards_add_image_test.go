@@ -285,32 +285,45 @@ var _ = Describe("Adding an image to a keyboard", func() {
 				})
 			})
 
-			Context("given several images added in sequence", func() {
-				When("listing them, then deleting a middle one", func() {
-					It("returns them in add order, and the order survives the delete", func(ctx SpecContext) {
-						By("adding three images in order")
-						ids := make([]string, 3)
-						for i := range ids {
-							addResp, err := client.AddImage(ctx, ownerID, keyboardID, ownerToken,
-								api.ImageUploadBody(approvedImageContentType))
-							Expect(err).NotTo(HaveOccurred())
-							Expect(addResp.StatusCode).To(Equal(http.StatusCreated))
-							var created struct {
-								ImageID string `json:"image_id"`
-							}
-							Expect(json.NewDecoder(addResp.Body).Decode(&created)).To(Succeed())
-							ids[i] = created.ImageID
-						}
+			Context("given three images added in sequence", func() {
+				var ids []string
 
-						By("GET returning them in add order")
-						Expect(imageIDs(ctx, client, ownerID, keyboardID, ownerToken)).To(Equal(ids))
-
-						By("deleting the middle image")
-						delResp, err := client.DeleteImage(ctx, ownerID, keyboardID, ids[1], ownerToken)
+				BeforeEach(func(ctx SpecContext) {
+					ids = make([]string, 3)
+					for i := range ids {
+						addResp, err := client.AddImage(ctx, ownerID, keyboardID, ownerToken,
+							api.ImageUploadBody(approvedImageContentType))
 						Expect(err).NotTo(HaveOccurred())
-						Expect(delResp.StatusCode).To(Equal(http.StatusNoContent))
+						Expect(addResp.StatusCode).To(Equal(http.StatusCreated))
+						var created struct {
+							ImageID string `json:"image_id"`
+						}
+						Expect(json.NewDecoder(addResp.Body).Decode(&created)).To(Succeed())
+						ids[i] = created.ImageID
+					}
+				})
 
-						By("GET returning the remaining two in their original relative order")
+				When("getting the keyboard", func() {
+					var got []string
+
+					BeforeEach(func(ctx SpecContext) {
+						got = imageIDs(ctx, client, ownerID, keyboardID, ownerToken)
+					})
+
+					It("returns them in add order", func() {
+						Expect(got).To(Equal(ids))
+					})
+				})
+
+				When("deleting the middle image", func() {
+					BeforeEach(func(ctx SpecContext) {
+						var err error
+						resp, err = client.DeleteImage(ctx, ownerID, keyboardID, ids[1], ownerToken)
+						Expect(err).NotTo(HaveOccurred())
+					})
+
+					It("keeps the other two in their original order", func(ctx SpecContext) {
+						Expect(resp.StatusCode).To(Equal(http.StatusNoContent))
 						Expect(imageIDs(ctx, client, ownerID, keyboardID, ownerToken)).To(Equal([]string{ids[0], ids[2]}))
 					})
 				})

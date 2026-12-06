@@ -25,7 +25,7 @@ func getAvatarURL(ctx SpecContext, client *api.ProfilesClient, identifier, token
 	return got.Avatar.URL
 }
 
-var _ = Describe("Presigned avatar GET URL caching for a profile", func() {
+var _ = Describe("A profile's avatar URL", func() {
 	var (
 		client     *api.ProfilesClient
 		ownerID    string
@@ -66,13 +66,16 @@ var _ = Describe("Presigned avatar GET URL caching for a profile", func() {
 
 	Context("given the profile's avatar path has not changed", func() {
 		When("getting the profile twice in a row", func() {
-			It("returns the exact same presigned avatar URL both times", func(ctx SpecContext) {
-				firstURL := getAvatarURL(ctx, client, ownerID, ownerToken)
-				secondURL := getAvatarURL(ctx, client, ownerID, ownerToken)
+			var firstURL, secondURL string
 
+			BeforeEach(func(ctx SpecContext) {
+				firstURL = getAvatarURL(ctx, client, ownerID, ownerToken)
+				secondURL = getAvatarURL(ctx, client, ownerID, ownerToken)
+			})
+
+			It("returns the same avatar URL both times", func() {
 				Expect(secondURL).To(Equal(firstURL))
 			})
 		})
 	})
-
 })

@@ -169,8 +169,13 @@ var _ = Describe("Listing profiles over MCP", func() {
 			}
 		})
 
-		When("paging through the prefix with limit 2", func() {
-			It("round-trips next_cursor to return the remaining profiles", func(ctx SpecContext) {
+		Context("given a next_cursor minted under the prefix", func() {
+			var (
+				cursor    string
+				firstPage []string
+			)
+
+			BeforeEach(func(ctx SpecContext) {
 				first, firstErr := client.CallTool(ctx, "list_profiles", map[string]any{"username": prefix, "limit": 2})
 				Expect(firstErr).NotTo(HaveOccurred())
 				Expect(first.IsError).To(BeFalse())
@@ -178,48 +183,54 @@ var _ = Describe("Listing profiles over MCP", func() {
 				page1 := api.DecodeStructured[listProfilesOutput](first)
 				Expect(page1.Profiles).To(HaveLen(2))
 				Expect(page1.NextCursor).NotTo(BeEmpty())
-
-				second, secondErr := client.CallTool(ctx, "list_profiles", map[string]any{
-					"username": prefix, "limit": 2, "cursor": page1.NextCursor,
-				})
-				Expect(secondErr).NotTo(HaveOccurred())
-				Expect(second.IsError).To(BeFalse())
-
-				page2 := api.DecodeStructured[listProfilesOutput](second)
-				all := append(listProfileUsernames(page1), listProfileUsernames(page2)...)
-				Expect(all).To(ConsistOf(names))
-			})
-		})
-
-		Context("given a next_cursor minted under the prefix", func() {
-			var cursor string
-
-			BeforeEach(func(ctx SpecContext) {
-				first, err := client.CallTool(ctx, "list_profiles", map[string]any{"username": prefix, "limit": 2})
-				Expect(err).NotTo(HaveOccurred())
-				Expect(first.IsError).To(BeFalse())
-				page1 := api.DecodeStructured[listProfilesOutput](first)
-				Expect(page1.NextCursor).NotTo(BeEmpty())
 				cursor = page1.NextCursor
+				firstPage = listProfileUsernames(page1)
 			})
 
-			When("reusing it with a narrower prefix on the same index", func() {
-				It("returns a tool error", func(ctx SpecContext) {
-					narrower, err := client.CallTool(ctx, "list_profiles", map[string]any{
-						"username": prefix + "a", "limit": 2, "cursor": cursor,
+			Context("given the same prefix", func() {
+				When("list_profiles is called with it", func() {
+					BeforeEach(func(ctx SpecContext) {
+						result, err = client.CallTool(ctx, "list_profiles", map[string]any{
+							"username": prefix, "limit": 2, "cursor": cursor,
+						})
 					})
-					Expect(err).NotTo(HaveOccurred())
-					Expect(narrower.IsError).To(BeTrue())
+
+					It("returns the remaining profiles", func() {
+						Expect(err).NotTo(HaveOccurred())
+						Expect(result.IsError).To(BeFalse())
+						page2 := api.DecodeStructured[listProfilesOutput](result)
+						Expect(append(firstPage, listProfileUsernames(page2)...)).To(ConsistOf(names))
+					})
 				})
 			})
 
-			When("reusing it with a different filter", func() {
-				It("returns a tool error", func(ctx SpecContext) {
-					differentFilter, err := client.CallTool(ctx, "list_profiles", map[string]any{
-						"discord_username": "x", "limit": 2, "cursor": cursor,
+			Context("given a narrower prefix on the same index", func() {
+				When("list_profiles is called with it", func() {
+					BeforeEach(func(ctx SpecContext) {
+						result, err = client.CallTool(ctx, "list_profiles", map[string]any{
+							"username": prefix + "a", "limit": 2, "cursor": cursor,
+						})
 					})
-					Expect(err).NotTo(HaveOccurred())
-					Expect(differentFilter.IsError).To(BeTrue())
+
+					It("returns a tool error", func() {
+						Expect(err).NotTo(HaveOccurred())
+						Expect(result.IsError).To(BeTrue())
+					})
+				})
+			})
+
+			Context("given a different filter", func() {
+				When("list_profiles is called with it", func() {
+					BeforeEach(func(ctx SpecContext) {
+						result, err = client.CallTool(ctx, "list_profiles", map[string]any{
+							"discord_username": "x", "limit": 2, "cursor": cursor,
+						})
+					})
+
+					It("returns a tool error", func() {
+						Expect(err).NotTo(HaveOccurred())
+						Expect(result.IsError).To(BeTrue())
+					})
 				})
 			})
 		})

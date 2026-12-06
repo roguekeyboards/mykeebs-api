@@ -2,6 +2,7 @@ package keyboards_test
 
 import (
 	"github.com/google/uuid"
+	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -12,6 +13,7 @@ import (
 
 var _ = Describe("Deleting a keyboard that is still referenced by a build, over MCP", func() {
 	var (
+		result       *sdkmcp.CallToolResult
 		client       *api.MCPClient
 		ownerID      string
 		keyboardID   string
@@ -43,12 +45,15 @@ var _ = Describe("Deleting a keyboard that is still referenced by a build, over 
 
 	Context("given on_delete is omitted (defaults to block)", func() {
 		When("the delete_keyboard tool is called", func() {
-			It("fails and lists the blocking build id, leaving both in place", func(ctx SpecContext) {
-				result, err := client.CallTool(ctx, "delete_keyboard", map[string]any{
+			BeforeEach(func(ctx SpecContext) {
+				var err error
+				result, err = client.CallTool(ctx, "delete_keyboard", map[string]any{
 					"keyboard_id": keyboardID,
 				})
 				Expect(err).NotTo(HaveOccurred())
+			})
 
+			It("fails and lists the blocking build id, leaving both in place", func(ctx SpecContext) {
 				By("returning a tool error")
 				Expect(result.IsError).To(BeTrue())
 
@@ -67,15 +72,21 @@ var _ = Describe("Deleting a keyboard that is still referenced by a build, over 
 
 	Context("given on_delete is cascade", func() {
 		When("the delete_keyboard tool is called", func() {
-			It("deletes the keyboard and the referencing build, returning the deleted build id", func(ctx SpecContext) {
-				result, err := client.CallTool(ctx, "delete_keyboard", map[string]any{
+			BeforeEach(func(ctx SpecContext) {
+				var err error
+				result, err = client.CallTool(ctx, "delete_keyboard", map[string]any{
 					"keyboard_id": keyboardID,
 					"on_delete":   "cascade",
 				})
 				Expect(err).NotTo(HaveOccurred())
+				if !result.IsError {
+					keyboardGone = true
+					buildGone = true
+				}
+			})
+
+			It("deletes the keyboard and the referencing build, returning the deleted build id", func(ctx SpecContext) {
 				Expect(result.IsError).To(BeFalse())
-				keyboardGone = true
-				buildGone = true
 
 				By("the tool output listing the deleted build id")
 				out := api.DecodeStructured[struct {
