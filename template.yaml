@@ -130,9 +130,8 @@ Parameters:
     Default: 30
     MinValue: 1
     Description: >-
-      Days a file is kept in the uploads bucket (for reviewing a rejection or
-      takedown) before its lifecycle rule deletes it. The images bucket's
-      rejected-image rule uses it too.
+      Days before a lifecycle rule deletes a file left in the uploads bucket,
+      or a rejected image in the images bucket.
   ModerationCalibration:
     Type: String
     Default: 'false'
@@ -353,9 +352,7 @@ Resources:
               StringEquals:
                 s3:ExistingObjectTag/moderation: rejected
 
-  # Where presigned image PUTs land, through UploadsDistribution. Files move
-  # to ImagesBucket once they pass moderation; whatever is left (rejections,
-  # takedowns, abandoned uploads) expires.
+  # Staging for image uploads, which reach it through UploadsDistribution.
   UploadsBucket:
     Type: AWS::S3::Bucket
     DependsOn: ModerateFunctionUploadsPermission
@@ -387,10 +384,9 @@ Resources:
             Status: Enabled
             ExpirationInDays: !Ref UploadExpirationDays
 
-  # Gives uploads a hostname that doesn't expose the bucket's. With no origin
-  # access control, CloudFront relays the presigned PUT unsigned and S3
-  # checks the presigned signature itself, so this grants no write access of
-  # its own.
+  # Gives uploads a hostname that doesn't expose the bucket's. No origin
+  # access control: S3 checks the presigned signature itself, so the
+  # distribution grants no write access of its own.
   UploadsDistribution:
     Type: AWS::CloudFront::Distribution
     Properties:
