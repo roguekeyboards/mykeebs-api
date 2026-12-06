@@ -121,12 +121,14 @@ var _ = Describe("An artisan on a build over MCP", func() {
 			When("the delete_artisan tool is called", func() {
 				BeforeEach(func(ctx SpecContext) {
 					result, err = client.CallTool(ctx, "delete_artisan", map[string]any{"artisan_id": artisanID, "on_delete": "cascade"})
+					if err == nil && !result.IsError {
+						buildGone = true
+					}
 				})
 
 				It("deletes the artisan and the build", func(ctx SpecContext) {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(result.IsError).To(BeFalse())
-					buildGone = true
 
 					out := api.DecodeStructured[struct {
 						DeletedBuildIDs []string `json:"deleted_build_ids"`
