@@ -2,8 +2,7 @@ openapi: 3.1.0
 info:
   title: mykeebs-api API
   description: >
-    API for tracking a personal mechanical keyboard collection: keyboards,
-    switches, EC parts, keycap sets, and the builds that combine them. Routes are
+    API for tracking a personal mechanical keyboard collection. Routes are
     nested under /v1/users/{userId}/... for both the caller's own
     collection and other users' items the caller can read under each
     item's visibility — see the userId path parameter's description for
@@ -32,7 +31,7 @@ tags:
   - name: keycap-sets
     description: Keycap sets (and their individual kits) in a user's collection.
   - name: builds
-    description: Builds combining a keyboard, switches, and keycap kits, in a user's collection.
+    description: Builds in a user's collection.
   - name: deskmats
     description: Deskmats in a user's collection.
   - name: artisans
@@ -420,10 +419,7 @@ paths:
         — this is the only way to attach one. Does not upload the image
         itself: the response is a presigned S3 PUT URL the client
         uploads the actual image bytes to directly. The presigned URL
-        requires the exact content_type given here on the upload — this
-        lets the API reject an unsupported content_type up front, before
-        ever issuing a presigned URL, and lets S3 reject an upload that
-        doesn't match what was requested. A keyboard holds at most 10
+        requires the exact content_type given here on the upload. A keyboard holds at most 10
         images.
       requestBody:
         required: true
@@ -687,9 +683,7 @@ paths:
         Does not upload the image itself: the response is a presigned S3
         PUT URL the client uploads the actual image bytes to directly. The
         presigned URL requires the exact content_type given here on the
-        upload — this lets the API reject an unsupported content_type up
-        front, before ever issuing a presigned URL, and lets S3 reject an
-        upload that doesn't match what was requested.
+        upload.
       requestBody:
         required: true
         content:
@@ -1099,7 +1093,7 @@ paths:
           schema:
             type: string
           description: >
-            Case-sensitive begins-with filter on username. Mutually
+            Case-insensitive begins-with filter on username. Mutually
             exclusive with discord_username.
         - name: discord_username
           in: query
@@ -1134,10 +1128,7 @@ paths:
         calling this again replaces it, no need to delete first. Does not
         upload the image itself: the response is a presigned S3 PUT URL the
         client uploads the actual image bytes to directly. The presigned URL
-        requires the exact content_type given here on the upload — this lets
-        the API reject an unsupported content_type up front, before ever
-        issuing a presigned URL, and lets S3 reject an upload that doesn't
-        match what was requested.
+        requires the exact content_type given here on the upload.
       requestBody:
         required: true
         content:
@@ -1456,9 +1447,7 @@ paths:
         Does not upload the image itself: the response is a presigned S3
         PUT URL the client uploads the actual image bytes to directly. The
         presigned URL requires the exact content_type given here on the
-        upload — this lets the API reject an unsupported content_type up
-        front, before ever issuing a presigned URL, and lets S3 reject an
-        upload that doesn't match what was requested.
+        upload.
       requestBody:
         required: true
         content:
@@ -1638,10 +1627,7 @@ paths:
         way to attach one. Does not upload the image itself: the response
         is a presigned S3 PUT URL the client uploads the actual image
         bytes to directly. The presigned URL requires the exact
-        content_type given here on the upload — this lets the API reject
-        an unsupported content_type up front, before ever issuing a
-        presigned URL, and lets S3 reject an upload that doesn't match
-        what was requested. A build holds at most 10 images.
+        content_type given here on the upload. A build holds at most 10 images.
       requestBody:
         required: true
         content:
@@ -2128,7 +2114,7 @@ paths:
       security: []
       description: >
         Returns 404 if category isn't one of the names returned by GET
-        /lookups.
+        /v1/lookups.
       responses:
         "200":
           description: The requested lookup category.
@@ -2165,9 +2151,7 @@ components:
         read under each item's visibility (and a 404, not a 403, for a
         specific item the caller can't read, so its existence isn't
         revealed); writes (create/update/delete) always fail with a 404 in
-        this case, since a caller can never modify another user's items. Not a PII/security
-        concern to expose in a URL — an IdP subject is an opaque identifier,
-        not derived from email or any other identifying attribute.
+        this case, since a caller can never modify another user's items.
     KeyboardId:
       name: keyboardId
       in: path
@@ -2286,7 +2270,7 @@ components:
     ConflictResponse:
       description: >
         The resource was modified by a concurrent request while this one
-        was in flight, and retries were exhausted. Safe to retry the request
+        was in flight. Safe to retry the request
         as-is.
       content:
         application/problem+json:
@@ -2377,9 +2361,8 @@ components:
     PurchaseInput:
       type: object
       description: >
-        Full purchase-lifecycle tracking, used by keyboards, keycap set
-        kits, deskmats and artisans (which get separate order/delivery
-        dates and status).
+        Full purchase-lifecycle tracking, with separate order/delivery
+        dates and status.
       additionalProperties: false
       properties:
         vendor:
@@ -2580,8 +2563,7 @@ components:
     ImageUploadRequest:
       type: object
       description: >
-        Request body for every image-upload endpoint (keyboard, switch, EC part,
-        profile avatar, keycap kit, build). The upload is two-step: this
+        Request body for every image-upload endpoint. The upload is two-step: this
         call allocates a slot and returns a presigned S3 PUT URL, then the
         client PUTs the bytes to that URL with a matching Content-Type and
         exactly size_bytes of body. Images must be WebP, at most 2560px on
@@ -3310,8 +3292,7 @@ components:
           type: string
           description: >
             An https URL. http, scheme-relative, and non-http(s) schemes
-            are rejected. Enforced by the handler (not a schema pattern) so
-            the rejection names the exact links[i].url that failed.
+            are rejected.
 
     ProfilePreferences:
       type: object
@@ -3332,8 +3313,7 @@ components:
           default: true
           description: >
             Whether the owner is shown price fields on their own items in
-            list responses (GET /v1/users/{userId}/{collection} and the
-            equivalent MCP list tools). Does not affect single-item GET —
+            list responses (GET /v1/users/{userId}/{collection}). Does not affect single-item GET —
             an owner always sees their own item's price there, since
             editing requires knowing the current value.
         show_price_to_others:
