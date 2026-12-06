@@ -12,12 +12,14 @@ fi
 BOOTSTRAP_STACK="mykeebs-api-ecr-bootstrap-${STACK_NAME}"
 
 # CloudFormation can't delete a non-empty bucket.
-BUCKET=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --region "$REGION" \
-  --query "Stacks[0].Outputs[?OutputKey=='ImagesBucketName'].OutputValue" \
-  --output text 2>/dev/null || true)
-if [ -n "$BUCKET" ] && [ "$BUCKET" != "None" ]; then
-  aws s3 rm "s3://$BUCKET" --recursive --region "$REGION"
-fi
+for output in ImagesBucketName UploadsBucketName; do
+  BUCKET=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --region "$REGION" \
+    --query "Stacks[0].Outputs[?OutputKey=='$output'].OutputValue" \
+    --output text 2>/dev/null || true)
+  if [ -n "$BUCKET" ] && [ "$BUCKET" != "None" ]; then
+    aws s3 rm "s3://$BUCKET" --recursive --region "$REGION"
+  fi
+done
 
 echo "Deleting $STACK_NAME..."
 aws cloudformation delete-stack --stack-name "$STACK_NAME" --region "$REGION"

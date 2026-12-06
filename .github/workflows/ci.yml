@@ -204,6 +204,10 @@ jobs:
             --stack-name "${{ steps.pr-stack.outputs.stack-name }}" \
             --query "Stacks[0].Outputs[?OutputKey=='ImagesBucketName'].OutputValue" \
             --output text)
+          UPLOADS_BUCKET_NAME=$(aws cloudformation describe-stacks \
+            --stack-name "${{ steps.pr-stack.outputs.stack-name }}" \
+            --query "Stacks[0].Outputs[?OutputKey=='UploadsBucketName'].OutputValue" \
+            --output text)
           ALARM_TOPIC_ARN=$(aws cloudformation describe-stacks \
             --stack-name "${{ steps.pr-stack.outputs.stack-name }}" \
             --query "Stacks[0].Outputs[?OutputKey=='AlarmTopicArn'].OutputValue" \
@@ -229,6 +233,7 @@ jobs:
             echo "profile-username-table-name=$PROFILE_USERNAME_TABLE_NAME"
             echo "upload-counter-table-name=$UPLOAD_COUNTER_TABLE_NAME"
             echo "images-bucket-name=$IMAGES_BUCKET_NAME"
+            echo "uploads-bucket-name=$UPLOADS_BUCKET_NAME"
             echo "alarm-topic-arn=$ALARM_TOPIC_ARN"
             echo "images-domain=$IMAGES_DOMAIN"
             echo "images-distribution-id=$IMAGES_DISTRIBUTION_ID"
@@ -251,6 +256,7 @@ jobs:
           MYKEEBS_PROFILE_USERNAME_TABLE_NAME: ${{ steps.stack-outputs.outputs.profile-username-table-name }}
           MYKEEBS_UPLOAD_COUNTER_TABLE_NAME: ${{ steps.stack-outputs.outputs.upload-counter-table-name }}
           MYKEEBS_IMAGES_BUCKET_NAME: ${{ steps.stack-outputs.outputs.images-bucket-name }}
+          MYKEEBS_UPLOADS_BUCKET_NAME: ${{ steps.stack-outputs.outputs.uploads-bucket-name }}
           MYKEEBS_ALARM_TOPIC_ARN: ${{ steps.stack-outputs.outputs.alarm-topic-arn }}
           MYKEEBS_IMAGES_DOMAIN: ${{ steps.stack-outputs.outputs.images-domain }}
           MYKEEBS_IMAGES_DISTRIBUTION_ID: ${{ steps.stack-outputs.outputs.images-distribution-id }}

@@ -176,6 +176,7 @@ export MYKEEBS_PROFILE_TABLE_NAME=$(out ProfileTableName)
 export MYKEEBS_PROFILE_USERNAME_TABLE_NAME=$(out ProfileUsernameTableName)
 export MYKEEBS_UPLOAD_COUNTER_TABLE_NAME=$(out UploadCounterTableName)
 export MYKEEBS_IMAGES_BUCKET_NAME=$IMAGES_BUCKET
+export MYKEEBS_UPLOADS_BUCKET_NAME=$(out UploadsBucketName)
 export MYKEEBS_IMAGES_DOMAIN=$(out ImagesDomain)
 export MYKEEBS_IMAGES_DISTRIBUTION_ID=$(out ImagesDistributionId)
 export MYKEEBS_IMAGES_INVALIDATION=true

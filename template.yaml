@@ -70,6 +70,20 @@ Parameters:
       only region CloudFront takes certificates from. Provisioned
       out-of-band like CustomDomainCertificateArn. Required if
       ImagesDomainName is set, ignored otherwise.
+  UploadsDomainName:
+    Type: String
+    Default: ''
+    Description: >-
+      Optional custom domain for the uploads distribution, e.g.
+      jay.uploads.mykeebs.dev. Left empty (the default), uploads go to the
+      distribution's own *.cloudfront.net domain.
+  UploadsDomainCertificateArn:
+    Type: String
+    Default: ''
+    Description: >-
+      ACM certificate ARN for UploadsDomainName, in us-east-1. Provisioned
+      out-of-band like ImagesDomainCertificateArn. Required if
+      UploadsDomainName is set, ignored otherwise.
   ImagesWebAclArn:
     Type: String
     Default: ''
@@ -111,13 +125,13 @@ Parameters:
       Image upload URLs issued per UTC day across every user. Each upload can
       trigger a paid moderation call, so this bounds that cost. Once reached,
       upload-URL requests get 429 until the next UTC day.
-  RejectedImageExpirationDays:
+  UploadExpirationDays:
     Type: Number
     Default: 30
     MinValue: 1
     Description: >-
-      Days a rejected image's file is kept (for reviewing a false positive)
-      before the bucket's lifecycle rule deletes it.
+      Days before a lifecycle rule deletes a file left in the uploads bucket,
+      or a rejected image in the images bucket.
   ModerationCalibration:
     Type: String
     Default: 'false'
@@ -193,10 +207,16 @@ Rules:
     Assertions:
       - Assert: !Not [!Equals [!Ref ImagesDomainCertificateArn, '']]
         AssertDescription: ImagesDomainName needs ImagesDomainCertificateArn.
+  UploadsDomainHasCertificate:
+    RuleCondition: !Not [!Equals [!Ref UploadsDomainName, '']]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref UploadsDomainCertificateArn, '']]
+        AssertDescription: UploadsDomainName needs UploadsDomainCertificateArn.
 
 Conditions:
   HasCustomDomain: !Not [!Equals [!Ref CustomDomainName, '']]
   HasImagesDomain: !Not [!Equals [!Ref ImagesDomainName, '']]
+  HasUploadsDomain: !Not [!Equals [!Ref UploadsDomainName, '']]
   HasImagesWebAcl: !Not [!Equals [!Ref ImagesWebAclArn, '']]
   HasImagesBaseUrl: !Not [!Equals [!Ref ImagesBaseUrl, '']]
   HasAlarmEmail: !Not [!Equals [!Ref AlarmEmail, '']]
@@ -249,7 +269,7 @@ Resources:
             TagFilters:
               - Key: moderation
                 Value: rejected
-            ExpirationInDays: !Ref RejectedImageExpirationDays
+            ExpirationInDays: !Ref UploadExpirationDays
 
   ImagesOriginAccessControl:
     Type: AWS::CloudFront::OriginAccessControl
@@ -331,6 +351,74 @@ Resources:
             Condition:
               StringEquals:
                 s3:ExistingObjectTag/moderation: rejected
+
+  # Staging for image uploads, which reach it through UploadsDistribution.
+  UploadsBucket:
+    Type: AWS::S3::Bucket
+    DependsOn: ModerateFunctionUploadsPermission
+    Properties:
+      BucketName: !Sub mykeebs-uploads-${AWS::AccountId}-${AWS::StackName}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins: ["*"]
+            AllowedMethods: [PUT]
+            AllowedHeaders: ["*"]
+            ExposedHeaders: [ETag]
+            MaxAge: 3000
+      NotificationConfiguration:
+        LambdaConfigurations:
+          - Event: s3:ObjectCreated:*
+            Function: !GetAtt ModerateFunction.Arn
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-uploads
+            Status: Enabled
+            ExpirationInDays: !Ref UploadExpirationDays
+
+  # Gives uploads a hostname that doesn't expose the bucket's. No origin
+  # access control: S3 checks the presigned signature itself, so the
+  # distribution grants no write access of its own.
+  UploadsDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub mykeebs-api uploads (${AWS::StackName})
+        PriceClass: PriceClass_100
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        Aliases:
+          - !If [HasUploadsDomain, !Ref UploadsDomainName, !Ref AWS::NoValue]
+        ViewerCertificate: !If
+          - HasUploadsDomain
+          - AcmCertificateArn: !Ref UploadsDomainCertificateArn
+            SslSupportMethod: sni-only
+            MinimumProtocolVersion: TLSv1.2_2021
+          - CloudFrontDefaultCertificate: true
+        Origins:
+          - Id: uploads
+            DomainName: !GetAtt UploadsBucket.RegionalDomainName
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+        DefaultCacheBehavior:
+          TargetOriginId: uploads
+          ViewerProtocolPolicy: https-only
+          AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+          CachedMethods: [GET, HEAD]
+          # Managed CachingDisabled and AllViewerExceptHostHeader: S3 must
+          # see the presigned query string and headers unchanged, and its
+          # own host.
+          CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+          OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
 
   # User-owned switches. user_id (the owner's IdP subject claim) is the
   # partition key, id the sort key - every real access pattern is scoped to
@@ -615,7 +703,7 @@ Resources:
       LogGroupName: !Sub /aws/apigateway/${AWS::StackName}
       RetentionInDays: 14
 
-  # Longer than RejectedImageExpirationDays's default, so a rejection's
+  # Longer than UploadExpirationDays's default, so a rejection's
   # decision line is still here for as long as its file can be reviewed. 60,
   # not 30 (which would race the file's expiry) or 31 (not a valid value).
   ModerateFunctionLogGroup:
@@ -631,11 +719,11 @@ Resources:
     Properties:
       MessageRetentionPeriod: 1209600
 
-  # Invoked by ImagesBucket for every uploaded image; marks it approved or
-  # rejected - see internal/moderation. Packaged as a container image like
-  # ApiFunction, without the web adapter. No ReservedConcurrentExecutions:
-  # setting it to 0 by hand is the pause switch, and a deploy mustn't undo
-  # a pause.
+  # Invoked by ImagesBucket and UploadsBucket for every uploaded image;
+  # marks it approved or rejected - see internal/moderation. Packaged as a
+  # container image like ApiFunction, without the web adapter. No
+  # ReservedConcurrentExecutions: setting it to 0 by hand is the pause
+  # switch, and a deploy mustn't undo a pause.
   ModerateFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -658,16 +746,22 @@ Resources:
           PROFILE_TABLE_NAME: !Ref ProfileTable
           PROFILE_USERNAME_TABLE_NAME: !Ref ProfileUsernameTable
           MODERATION_CALIBRATION: !Ref ModerationCalibration
-      # The bucket is named by string, not !GetAtt: ImagesBucket already
-      # depends on this function through its notification.
+      # The buckets are named by string, not !GetAtt: both already depend on
+      # this function through their notifications.
       Policies:
         - Version: "2012-10-17"
           Statement:
             - Effect: Allow
               Action:
                 - s3:GetObject
+                - s3:PutObject
                 - s3:PutObjectTagging
               Resource: !Sub "arn:aws:s3:::mykeebs-images-${AWS::AccountId}-${AWS::StackName}/*"
+            - Effect: Allow
+              Action:
+                - s3:GetObject
+                - s3:DeleteObject
+              Resource: !Sub "arn:aws:s3:::mykeebs-uploads-${AWS::AccountId}-${AWS::StackName}/*"
             - Effect: Allow
               Action: rekognition:DetectModerationLabels
               Resource: "*"
@@ -706,6 +800,15 @@ Resources:
       Principal: s3.amazonaws.com
       SourceAccount: !Ref AWS::AccountId
       SourceArn: !Sub "arn:aws:s3:::mykeebs-images-${AWS::AccountId}-${AWS::StackName}"
+
+  ModerateFunctionUploadsPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !GetAtt ModerateFunction.Arn
+      Principal: s3.amazonaws.com
+      SourceAccount: !Ref AWS::AccountId
+      SourceArn: !Sub "arn:aws:s3:::mykeebs-uploads-${AWS::AccountId}-${AWS::StackName}"
 
   AlarmTopic:
     Type: AWS::SNS::Topic
@@ -1106,6 +1209,22 @@ Outputs:
       point a DNS-only (not proxied) CNAME record at this value.
     Condition: HasImagesDomain
     Value: !GetAtt ImagesDistribution.DomainName
+  UploadsBucketName:
+    Description: S3 bucket image uploads land in before moderation
+    Value: !Ref UploadsBucket
+  UploadsDomain:
+    Description: Host image uploads go to - UploadsDomainName when set, else the distribution's own domain
+    Value: !If
+      - HasUploadsDomain
+      - !Ref UploadsDomainName
+      - !GetAtt UploadsDistribution.DomainName
+  UploadsDomainTarget:
+    Description: >-
+      Only present when UploadsDomainName is set. Cloudflare CNAME target for
+      the uploads domain (uploads.mykeebs.info, <name>.uploads.mykeebs.dev) -
+      point a DNS-only (not proxied) CNAME record at this value.
+    Condition: HasUploadsDomain
+    Value: !GetAtt UploadsDistribution.DomainName
   AlarmTopicArn:
     Description: SNS topic for alarms and account delete notices
     Value: !Ref AlarmTopic

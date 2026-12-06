@@ -84,6 +84,12 @@ func ImagesBucketName() string {
 	return os.Getenv("MYKEEBS_IMAGES_BUCKET_NAME")
 }
 
+// UploadsBucketName returns the bucket image uploads land in before
+// moderation.
+func UploadsBucketName() string {
+	return os.Getenv("MYKEEBS_UPLOADS_BUCKET_NAME")
+}
+
 // AlarmTopicArn returns the stack's alarm topic, which also carries
 // account delete notices.
 func AlarmTopicArn() string {
