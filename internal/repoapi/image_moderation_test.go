@@ -138,23 +138,17 @@ func (s *ImageModerationSuite) buildWithKeyboard(signed ...repository.KeyboardIm
 	return Build{KeyboardRepo: repo, KeyboardImages: images}
 }
 
-func (s *ImageModerationSuite) TestBuildKeyboardRef_Owner_FirstImageNotRejected() {
-	ref, _, err := s.buildWithKeyboard(pendingKey).keyboardRefToAPI(s.T().Context(), "alice", "kb1", true)
-	s.Require().NoError(err)
-	s.Equal(strPtr("https://example.com/"+pendingKey), ref.ImageUrl)
-}
-
-func (s *ImageModerationSuite) TestBuildKeyboardRef_NonOwner_FirstApprovedImage() {
-	ref, _, err := s.buildWithKeyboard(approvedKey).keyboardRefToAPI(s.T().Context(), "alice", "kb1", false)
+func (s *ImageModerationSuite) TestBuildKeyboardRef_SkipsPendingToFirstApprovedImage() {
+	ref, _, err := s.buildWithKeyboard(approvedKey).keyboardRefToAPI(s.T().Context(), "alice", "kb1")
 	s.Require().NoError(err)
 	s.Equal(strPtr("https://example.com/"+approvedKey), ref.ImageUrl)
 }
 
 func (s *ImageModerationSuite) TestServedInRef() {
-	s.True(servedInRef("", false), "no status reads as approved")
-	s.True(servedInRef(repository.ImageStatusPending, true))
-	s.False(servedInRef(repository.ImageStatusPending, false))
-	s.False(servedInRef(repository.ImageStatusRejected, true))
+	s.True(servedInRef(""), "no status reads as approved")
+	s.True(servedInRef(repository.ImageStatusApproved))
+	s.False(servedInRef(repository.ImageStatusPending))
+	s.False(servedInRef(repository.ImageStatusRejected))
 }
 
 func (s *ImageModerationSuite) switchMapper(signed ...repository.SwitchImageKey) Switch {

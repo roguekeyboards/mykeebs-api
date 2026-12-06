@@ -48,29 +48,29 @@ func (b Build) ToAPI(ctx context.Context, build repository.Build, isOwner bool, 
 		return api.Build{}, fmt.Errorf("build images: %w", err)
 	}
 
-	keyboardRef, kb, err := b.keyboardRefToAPI(ctx, build.UserID, build.Keyboard, isOwner)
+	keyboardRef, kb, err := b.keyboardRefToAPI(ctx, build.UserID, build.Keyboard)
 	if err != nil {
 		return api.Build{}, err
 	}
 	plate := kb.Plate(build.Plate)
 	pcb := kb.PCB(build.PCB)
 
-	switches, switchesCost, err := b.switchEntriesResolvedToAPI(ctx, build.UserID, build.Switches, isOwner)
+	switches, switchesCost, err := b.switchEntriesResolvedToAPI(ctx, build.UserID, build.Switches)
 	if err != nil {
 		return api.Build{}, err
 	}
 
-	ecParts, ecPartsCost, err := b.ecPartEntriesResolvedToAPI(ctx, build.UserID, build.ECParts, isOwner)
+	ecParts, ecPartsCost, err := b.ecPartEntriesResolvedToAPI(ctx, build.UserID, build.ECParts)
 	if err != nil {
 		return api.Build{}, err
 	}
 
-	keycapSets, keycapKitsCost, err := b.keycapSetRefsToAPI(ctx, build.UserID, build.KeycapKits, isOwner)
+	keycapSets, keycapKitsCost, err := b.keycapSetRefsToAPI(ctx, build.UserID, build.KeycapKits)
 	if err != nil {
 		return api.Build{}, err
 	}
 
-	artisans, artisansCost, err := b.artisanRefsToAPI(ctx, build.UserID, build.Artisans, isOwner)
+	artisans, artisansCost, err := b.artisanRefsToAPI(ctx, build.UserID, build.Artisans)
 	if err != nil {
 		return api.Build{}, err
 	}
@@ -266,10 +266,10 @@ func (b Build) keycapKitEntriesToRepo(entries *[]api.BuildKeycapKitEntry) []repo
 }
 
 // keyboardRefToAPI resolves keyboardID into a denormalized reference plus
-// the keyboard itself. The ref carries only the first of the keyboard's
-// images the caller may see and download (see [servedInRef]).
+// the keyboard itself. The ref carries only the keyboard's first approved
+// image.
 func (b Build) keyboardRefToAPI(
-	ctx context.Context, ownerID, keyboardID string, isOwner bool,
+	ctx context.Context, ownerID, keyboardID string,
 ) (api.BuildKeyboardRef, *repository.Keyboard, error) {
 	kb, err := b.KeyboardRepo.Get(ctx, ownerID, keyboardID)
 	if err != nil {
@@ -285,7 +285,7 @@ func (b Build) keyboardRefToAPI(
 	}
 
 	imgs := repository.SortedKeyboardImages(kb.Images)
-	served := func(img repository.KeyboardImage) bool { return servedInRef(img.Status, isOwner) }
+	served := func(img repository.KeyboardImage) bool { return servedInRef(img.Status) }
 	if i := slices.IndexFunc(imgs, served); i >= 0 {
 		url, err := b.KeyboardImages.SignGet(ctx, imgs[i].Path)
 		if err != nil {
@@ -328,7 +328,7 @@ func (b Build) pcbRefToAPI(p *repository.KeyboardPCB) *api.BuildPCBRef {
 // [repository.BulkPurchases.UnitPrice]*Count, leaving out entries with no
 // known unit price.
 func (b Build) switchEntriesResolvedToAPI(
-	ctx context.Context, ownerID string, entries []repository.BuildSwitchEntry, isOwner bool,
+	ctx context.Context, ownerID string, entries []repository.BuildSwitchEntry,
 ) (*[]api.BuildSwitchEntryResolved, *float64, error) {
 	if entries == nil {
 		return nil, nil, nil //nolint:nilnil // no switches is a valid, expected result
@@ -362,7 +362,7 @@ func (b Build) switchEntriesResolvedToAPI(
 				},
 			}
 
-			if sw.ImagePath != nil && servedInRef(sw.ImageStatus, isOwner) {
+			if sw.ImagePath != nil && servedInRef(sw.ImageStatus) {
 				url, err := b.SwitchImages.SignGet(ctx, *sw.ImagePath)
 				if err != nil {
 					errs[i] = fmt.Errorf("signing switch image for switch %q: %w", e.Switch, err)
@@ -392,7 +392,7 @@ func (b Build) switchEntriesResolvedToAPI(
 // sets. A kit listed more than once appears, and is priced, once. Also
 // returns the summed price across kits with a known price.
 func (b Build) keycapSetRefsToAPI(
-	ctx context.Context, ownerID string, entries []repository.BuildKeycapKitEntry, isOwner bool,
+	ctx context.Context, ownerID string, entries []repository.BuildKeycapKitEntry,
 ) (*[]api.BuildKeycapSetRef, *float64, error) {
 	if entries == nil {
 		return nil, nil, nil //nolint:nilnil // no keycap kits is a valid, expected result
@@ -418,7 +418,7 @@ func (b Build) keycapSetRefsToAPI(
 		wg.Add(1)
 		go func(i int, setID string) {
 			defer wg.Done()
-			out[i], costs[i], errs[i] = b.keycapSetRefToAPI(ctx, ownerID, setID, kitIDs[setID], isOwner)
+			out[i], costs[i], errs[i] = b.keycapSetRefToAPI(ctx, ownerID, setID, kitIDs[setID])
 		}(i, setID)
 	}
 	wg.Wait()
@@ -433,7 +433,7 @@ func (b Build) keycapSetRefsToAPI(
 // keycapSetRefToAPI resolves setID and the given kits within it, returning
 // each kit's price alongside.
 func (b Build) keycapSetRefToAPI(
-	ctx context.Context, ownerID, setID string, kitIDs []string, isOwner bool,
+	ctx context.Context, ownerID, setID string, kitIDs []string,
 ) (api.BuildKeycapSetRef, []*float64, error) {
 	ks, err := b.KeycapSetRepo.Get(ctx, ownerID, setID)
 	if err != nil {
@@ -458,7 +458,7 @@ func (b Build) keycapSetRefToAPI(
 		ref.Kits[i] = api.BuildKeycapKitRef{KitId: kit.KitID, Name: kit.Name}
 		costs[i] = kit.Purchase.Price
 
-		if kit.ImagePath != nil && servedInRef(kit.ImageStatus, isOwner) {
+		if kit.ImagePath != nil && servedInRef(kit.ImageStatus) {
 			url, err := b.KitImages.SignGet(ctx, *kit.ImagePath)
 			if err != nil {
 				return api.BuildKeycapSetRef{}, nil, fmt.Errorf("signing kit image for kit %q: %w", kitID, err)
@@ -482,18 +482,17 @@ func (b Build) galleryImage(img repository.BuildImage) galleryImage {
 }
 
 // servedInRef reports whether a referenced item's image is shown in a
-// build's reference to it. A reference carries only a URL, with no
-// status, so an image there must be one the caller may both see and
-// download.
-func servedInRef(status repository.ImageStatus, isOwner bool) bool {
-	return status.VisibleTo(isOwner) && status.Downloadable()
+// build's reference to it: only an approved one, even to the owner, since a
+// reference carries a URL but no status to show a placeholder by.
+func servedInRef(status repository.ImageStatus) bool {
+	return status.Effective() == repository.ImageStatusApproved
 }
 
 // ecPartEntriesResolvedToAPI prices each entry at
 // [repository.BulkPurchases.UnitPrice]*Count, leaving out entries with no
 // known unit price.
 func (b Build) ecPartEntriesResolvedToAPI(
-	ctx context.Context, ownerID string, entries []repository.BuildECPartEntry, isOwner bool,
+	ctx context.Context, ownerID string, entries []repository.BuildECPartEntry,
 ) (*[]api.BuildECPartEntryResolved, *float64, error) {
 	if entries == nil {
 		return nil, nil, nil //nolint:nilnil // no EC parts is a valid, expected result
@@ -522,7 +521,7 @@ func (b Build) ecPartEntriesResolvedToAPI(
 				},
 			}
 
-			if p.ImagePath != nil && servedInRef(p.ImageStatus, isOwner) {
+			if p.ImagePath != nil && servedInRef(p.ImageStatus) {
 				url, err := b.ECPartImages.SignGet(ctx, *p.ImagePath)
 				if err != nil {
 					errs[i] = fmt.Errorf("signing EC part image for EC part %q: %w", e.ECPart, err)
@@ -549,7 +548,7 @@ func (b Build) ecPartEntriesResolvedToAPI(
 // artisanRefsToAPI also returns the summed price of the artisans that have
 // one.
 func (b Build) artisanRefsToAPI(
-	ctx context.Context, ownerID string, ids []string, isOwner bool,
+	ctx context.Context, ownerID string, ids []string,
 ) (*[]api.BuildArtisanRef, *float64, error) {
 	if ids == nil {
 		return nil, nil, nil //nolint:nilnil // no artisans is a valid, expected result
@@ -570,7 +569,7 @@ func (b Build) artisanRefsToAPI(
 
 			out[i] = api.BuildArtisanRef{Id: a.ID, Maker: a.Maker, Name: a.Name, Colorway: a.Colorway}
 
-			if a.ImagePath != nil && servedInRef(a.ImageStatus, isOwner) {
+			if a.ImagePath != nil && servedInRef(a.ImageStatus) {
 				url, err := b.ArtisanImages.SignGet(ctx, *a.ImagePath)
 				if err != nil {
 					errs[i] = fmt.Errorf("signing artisan image for artisan %q: %w", id, err)
