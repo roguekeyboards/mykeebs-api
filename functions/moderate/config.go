@@ -1,7 +1,6 @@
 package main
 
-// Config is populated from environment variables via Kong, like
-// functions/api's.
+// Config is read from environment variables by Kong.
 type Config struct {
 	SwitchTableName          string `env:"SWITCH_TABLE_NAME" required:""`
 	ECPartTableName          string `env:"EC_PART_TABLE_NAME" required:""`
@@ -12,8 +11,5 @@ type Config struct {
 	BuildTableName           string `env:"BUILD_TABLE_NAME" required:""`
 	ProfileTableName         string `env:"PROFILE_TABLE_NAME" required:""`
 	ProfileUsernameTableName string `env:"PROFILE_USERNAME_TABLE_NAME" required:""`
-
-	// Logs every label Rekognition sees, for tuning the thresholds - see
-	// moderation.New.
-	Calibration bool `env:"MODERATION_CALIBRATION"`
+	Calibration              bool   `env:"MODERATION_CALIBRATION" help:"Log every label Rekognition returns, for tuning the thresholds."`
 }

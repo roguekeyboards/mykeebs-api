@@ -463,14 +463,9 @@ Resources:
         - AttributeName: id
           KeyType: RANGE
 
-  # user_id/id access patterns follow SwitchTable's rationale above, with
-  # one exception: BuildRefIndex answers "which builds reference entity X"
-  # (e.g. before deleting a Keyboard/Switch/KeycapSet still in use - see
-  # issue #172), where the known key is a *referenced entity's* id, not a
-  # Build's own id. Builds also carry synthetic "refMarker" items (one per
-  # Keyboard/Switch/KeycapKit reference, distinguished by a "REF#..." id
-  # rather than a real build id) alongside real Build items, so the GSI has
-  # something to index - see internal/repository/dynamo/build_ref.go.
+  # BuildRefIndex finds the builds that reference an item. Each reference is
+  # its own "zREF#..." marker item next to the build - see
+  # internal/repository/dynamo/build_ref.go.
   BuildTable:
     Type: AWS::DynamoDB::Table
     Properties:
@@ -506,8 +501,7 @@ Resources:
 
   # User-owned profiles. Unlike every other entity table this has NO sort
   # key: a user has exactly one profile, so user_id (the IdP subject) alone
-  # is the primary key. (The lookup table is likewise not user_id/id-keyed,
-  # but this is the first *entity* table that isn't.)
+  # is the primary key.
   #
   # Two GlobalSecondaryIndexes back the /v1/profiles directory. Both are
   # SPARSE and both partition on a constant value ("1"):
@@ -615,8 +609,6 @@ Resources:
       LogGroupName: !Sub /aws/lambda/${AWS::StackName}
       RetentionInDays: 14
 
-  # Added after mykeebs-api#371's unexplained 401s left nothing to diagnose once
-  # the per-PR stack tore down.
   HttpApiAccessLogGroup:
     Type: AWS::Logs::LogGroup
     Properties:
@@ -830,7 +822,7 @@ Resources:
         - !Ref AlarmTopic
 
   # Single Lambda function for all routes (REST entities + MCP), not split
-  # by protocol or by entity - see plan rationale. Packaged as a container
+  # by protocol or by entity. Packaged as a container
   # image (aws-lambda-web-adapter sidecar) rather than a zip - see
   # functions/api/Dockerfile.
   ApiFunction:
@@ -839,9 +831,9 @@ Resources:
       FunctionName: !Sub ${AWS::StackName}
       PackageType: Image
       # Lambda's CPU scales with memory, and a list fans out dozens of
-      # concurrent DynamoDB calls. At 256 MB a 34-build list took 60-220 ms
-      # warm and 1.4-1.6 s re-caching its image URLs; at 1024 MB 13-49 ms
-      # and 330-400 ms. 1769 MB, a full vCPU, was little faster.
+      # concurrent DynamoDB calls. A 34-build list took 60-220 ms warm at
+      # 256 MB and 13-49 ms at 1024 MB; 1769 MB, a full vCPU, was little
+      # faster.
       MemorySize: 1024
       ReservedConcurrentExecutions: !If
         - HasApiReservedConcurrency
@@ -877,13 +869,7 @@ Resources:
           UPLOAD_COUNTER_TABLE_NAME: !Ref UploadCounterTable
           DAILY_UPLOAD_LIMIT: !Ref DailyUploadLimit
           ACCOUNT_DELETE_TOPIC_ARN: !Ref AlarmTopic
-          # Empty in real deployments; sam local's --env-vars override
-          # (env.local.json) can only override a var declared here.
-          DYNAMODB_ENDPOINT_URL: ""
-          S3_ENDPOINT_URL: ""
-          # Not 8080: sam local start-api's Runtime Interface Emulator already
-          # binds that port in-container. Must match functions/api/main.go's
-          # port const.
+          # Must match functions/api/main.go's port const.
           AWS_LWA_PORT: "8000"
       # Hand-written, not SAM's S3CrudPolicy/DynamoDBReadPolicy (those grant
       # extra actions we don't need). Presigned upload URLs inherit this
@@ -981,17 +967,12 @@ Resources:
                 - dynamodb:PutItem
                 - dynamodb:UpdateItem
                 - dynamodb:DeleteItem
-                - dynamodb:TransactWriteItems
                 - dynamodb:BatchWriteItem
               Resource: !GetAtt BuildTable.Arn
             - Effect: Allow
               Action:
                 - dynamodb:Query
               Resource: !Sub "${BuildTable.Arn}/index/BuildRefIndex"
-            # Profile writes touch both tables in one TransactWriteItems, so
-            # both get the transaction set; the profile item itself is also
-            # mutated in place via UpdateItem (same-username Update, avatar
-            # path), hence dynamodb:UpdateItem on ProfileTable only.
             - Effect: Allow
               Action:
                 - dynamodb:Query
@@ -999,14 +980,12 @@ Resources:
                 - dynamodb:PutItem
                 - dynamodb:UpdateItem
                 - dynamodb:DeleteItem
-                - dynamodb:TransactWriteItems
               Resource: !GetAtt ProfileTable.Arn
             - Effect: Allow
               Action:
                 - dynamodb:GetItem
                 - dynamodb:PutItem
                 - dynamodb:DeleteItem
-                - dynamodb:TransactWriteItems
               Resource: !GetAtt ProfileUsernameTable.Arn
             - Effect: Allow
               Action:

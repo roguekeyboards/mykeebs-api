@@ -19,7 +19,7 @@ Deploying uses two logins: an AWS one (see [AWS accounts](#aws-accounts)), and a
 mise run lint             # golangci-lint + actionlint + shellcheck
 mise run test             # unit tests
 mise run build            # sam build
-mise run gen              # regenerate mocks, OpenAPI types, API Gateway routes, and go.mod/go.sum after changing an interface, api/openapi.yaml or brand/
+mise run gen              # regenerate mocks, OpenAPI types, API Gateway routes, and go.mod/go.sum after changing an interface or api/openapi.yaml
 mise run check-generated  # run gen and fail if it changed anything (what CI runs)
 ```
 
@@ -35,7 +35,6 @@ sam validate --lint
 
 ```sh
 mise run func-setup    # deploys template.yaml to floci + generates local OIDC signing material
-# export the MYKEEBS_* vars func-setup prints, then:
 mise run func-test     # runs the functional test suite against it
 mise run func-teardown # tears it all down
 ```
@@ -204,5 +203,5 @@ Functional tests run no auth server. [`oidc-testkit`](https://github.com/rogueke
 
 - **Commit messages and PR titles** follow [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): subject` (e.g. `fix(ci): scope IAM permissions to account/region`). Common types: `feat`, `fix`, `chore`, `docs`, `test`, `ci`, `refactor`.
 - **Changes to deployed behavior use `fix(...)` or `feat(...)`, never `chore(...)`.** Only commits that cut a release reach prod, and `chore` doesn't. That includes hand-written changes to `template.yaml`. Renovate follows the same rule: Dockerfile image and Go toolchain bumps are `fix(deps)`, while CI actions, dev tools and lock file maintenance stay `chore(deps)`.
-- **Mise tasks live in `scripts/`**, one `.sh` file per task, referenced from `mise.toml` via `file = "scripts/<name>.sh"` — even one-liners. Add a new task the same way.
+- **Mise task logic lives in `scripts/`**, referenced from `mise.toml` via `file = "scripts/<name>.sh"`, or `run = "scripts/<name>.sh <subcommand>"` when related tasks share one script (`moderation-*`). A task that only runs a single tool command (`cf-login`) can be an inline `run`.
 - Package layout, mocking patterns, and other code-level conventions are documented in `CLAUDE.md`.

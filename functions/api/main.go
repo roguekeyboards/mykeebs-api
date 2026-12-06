@@ -40,9 +40,7 @@ import (
 // Defaults to "dev" when built without that flag (e.g. `go build` directly).
 var Version = "dev"
 
-// port must match AWS_LWA_PORT in template.yaml; not 8080 since sam local
-// start-api's Runtime Interface Emulator already binds that port in-container
-// (github.com/aws/aws-lambda-web-adapter#125).
+// port must match AWS_LWA_PORT in template.yaml.
 const port = "8000"
 
 func main() {
@@ -62,11 +60,7 @@ func main() {
 		log.Fatalf("loading AWS config: %v", err)
 	}
 
-	dynamoClient := dynamodb.NewFromConfig(awsCfg, func(o *dynamodb.Options) {
-		if cfg.DynamoDBEndpointURL != "" {
-			o.BaseEndpoint = &cfg.DynamoDBEndpointURL
-		}
-	})
+	dynamoClient := dynamodb.NewFromConfig(awsCfg)
 	switchRepo := dynamo.NewSwitchRepository(dynamoClient, cfg.SwitchTableName)
 	ecPartRepo := dynamo.NewECPartRepository(dynamoClient, cfg.ECPartTableName)
 	deskmatRepo := dynamo.NewDeskmatRepository(dynamoClient, cfg.DeskmatTableName)
@@ -77,16 +71,7 @@ func main() {
 	profileRepo := dynamo.NewProfileRepository(dynamoClient, cfg.ProfileTableName, cfg.ProfileUsernameTableName)
 	uploads := uploadlimit.New(dynamo.NewUploadCounter(dynamoClient, cfg.UploadCounterTableName), cfg.DailyUploadLimit)
 
-	s3Client := s3.NewFromConfig(awsCfg, func(o *s3.Options) {
-		if cfg.S3EndpointURL != "" {
-			o.BaseEndpoint = &cfg.S3EndpointURL
-			// A local emulator needs path-style addressing
-			// (bucket.s3.amazonaws.com virtual-hosted-style doesn't resolve
-			// against a non-AWS endpoint); real S3 doesn't.
-			o.UsePathStyle = true
-		}
-	})
-	// All entities' images currently live in the same bucket.
+	s3Client := s3.NewFromConfig(awsCfg)
 	presignClient := s3.NewPresignClient(s3Client)
 
 	keyID, key, err := loadImageSigningKey(ctx, ssm.NewFromConfig(awsCfg), cfg.ImagesSigningKeyParam, cfg.ImagesSigningKeyIDParam)
