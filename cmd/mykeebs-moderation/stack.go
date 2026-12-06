@@ -30,7 +30,7 @@ type stack struct {
 	cdn      *cloudfront.Invalidator
 	images   *moderation.Images
 
-	// expiryDays is the stack's RejectedImageExpirationDays.
+	// expiryDays is the stack's UploadExpirationDays.
 	expiryDays int
 }
 
@@ -85,22 +85,22 @@ func resolveStack(ctx context.Context, cfg aws.Config, name string) (*stack, err
 	}, nil
 }
 
-// expiryDays reads the stack's RejectedImageExpirationDays parameter.
+// expiryDays reads the stack's UploadExpirationDays parameter.
 func expiryDays(ctx context.Context, cfn *cloudformation.Client, name string) (int, error) {
 	out, err := cfn.DescribeStacks(ctx, &cloudformation.DescribeStacksInput{StackName: &name})
 	if err != nil {
 		return 0, fmt.Errorf("describing stack %s: %w", name, err)
 	}
 	for _, p := range out.Stacks[0].Parameters {
-		if aws.ToString(p.ParameterKey) == "RejectedImageExpirationDays" {
+		if aws.ToString(p.ParameterKey) == "UploadExpirationDays" {
 			days, err := strconv.Atoi(aws.ToString(p.ParameterValue))
 			if err != nil {
-				return 0, fmt.Errorf("stack %s's RejectedImageExpirationDays: %w", name, err)
+				return 0, fmt.Errorf("stack %s's UploadExpirationDays: %w", name, err)
 			}
 			return days, nil
 		}
 	}
-	return 0, fmt.Errorf("stack %s has no RejectedImageExpirationDays parameter", name)
+	return 0, fmt.Errorf("stack %s has no UploadExpirationDays parameter", name)
 }
 
 func (st *stack) dlq() *moderation.DLQ {

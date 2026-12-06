@@ -127,12 +127,12 @@ Test is for dev/personal stacks only — never point a dev stack at a live/produ
 
 A comma-separated list of browser origins (each scheme + host + port) allowed to call your stack's `HttpApi` cross-origin, e.g. `http://localhost:5173,https://jay.mykeebs.dev` to cover both a local frontend dev server and its deployed counterpart. Without this, browser preflight (`OPTIONS`) requests 404 before the authorizer is ever reached — API Gateway auto-generates CORS `OPTIONS` routes and exempts them from the JWT authorizer only when `HttpApi.Properties.CorsConfiguration` is set.
 
-### Custom domains (`<your-name>.api.mykeebs.dev`, `<your-name>.images.mykeebs.dev`)
+### Custom domains (`<your-name>.api.mykeebs.dev`, `<your-name>.images.mykeebs.dev`, `<your-name>.uploads.mykeebs.dev`)
 
-Optional. They give your stack stable domains instead of its default `execute-api.amazonaws.com` and `*.cloudfront.net` ones, which a web app's CSP can name. There's nothing to request per developer: two wildcard certificates in the `mykeebs-api-dev` account cover everyone. `*.api.mykeebs.dev` is in `us-east-2`, for API Gateway. `*.images.mykeebs.dev` is in `us-east-1`, because CloudFront only takes certificates from there. Their ARNs are in `[dev-jay.deploy.parameters]`.
+Optional. They give your stack stable domains instead of its default `execute-api.amazonaws.com` and `*.cloudfront.net` ones, which a web app's CSP can name. There's nothing to request per developer: three wildcard certificates in the `mykeebs-api-dev` account cover everyone. `*.api.mykeebs.dev` is in `us-east-2`, for API Gateway. `*.images.mykeebs.dev` and `*.uploads.mykeebs.dev` are in `us-east-1`, because CloudFront only takes certificates from there. Their ARNs are in `[dev-jay.deploy.parameters]`.
 
-1. **Add `CustomDomainName=<your-name>.api.mykeebs.dev`, `ImagesDomainName=<your-name>.images.mykeebs.dev` and the two certificate ARNs** to your section's `parameter_overrides`.
-2. **Run `mise run setup`** (or `mise run dns` if the stack already exists). After deploying, it creates the DNS-only `<your-name>.api` and `<your-name>.images` CNAMEs in the `mykeebs.dev` Cloudflare zone, pointed at the stack's `ApiCustomDomainTarget` and `ImagesDomainTarget` outputs. It needs a Cloudflare login: `mise run cf-login` once (see [Setup](#setup)).
+1. **Add `CustomDomainName=<your-name>.api.mykeebs.dev`, `ImagesDomainName=<your-name>.images.mykeebs.dev`, `UploadsDomainName=<your-name>.uploads.mykeebs.dev` and the three certificate ARNs** to your section's `parameter_overrides`.
+2. **Run `mise run setup`** (or `mise run dns` if the stack already exists). After deploying, it creates the DNS-only `<your-name>.api`, `<your-name>.images` and `<your-name>.uploads` CNAMEs in the `mykeebs.dev` Cloudflare zone, pointed at the stack's `ApiCustomDomainTarget`, `ImagesDomainTarget` and `UploadsDomainTarget` outputs. It needs a Cloudflare login: `mise run cf-login` once (see [Setup](#setup)).
 
 DNS for `mykeebs.dev` is on Cloudflare, not Route53. The wildcard certificates were validated once with CNAMEs there, and renew on their own as long as those records stay. The zone's CAA records include `issuewild "amazon.com"`, without which ACM can't issue them.
 
@@ -178,9 +178,9 @@ CI and the prod deploy both run `mise run bootstrap-check`, which stops them whe
 After `mise run bootstrap prod`:
 
 1. **Raise the Lambda concurrency quota.** A new account's limit of 10 is below the API's `ApiReservedConcurrency` of 15. Request 1000 in Service Quotas (Lambda → Concurrent executions).
-2. **Certificates for `api.mykeebs.info` (in `us-east-2`) and `images.mykeebs.info` (in `us-east-1`).** Request each in ACM with DNS validation, add its validation CNAME to the `mykeebs.info` Cloudflare zone (DNS only, for example with `cf dns records create`), and wait for it to be issued. Their ARNs go in `CustomDomainCertificateArn` and `ImagesDomainCertificateArn`.
+2. **Certificates for `api.mykeebs.info` (in `us-east-2`), `images.mykeebs.info` and `uploads.mykeebs.info` (both in `us-east-1`).** Request each in ACM with DNS validation, add its validation CNAME to the `mykeebs.info` Cloudflare zone (DNS only, for example with `cf dns records create`), and wait for it to be issued. Their ARNs go in `CustomDomainCertificateArn`, `ImagesDomainCertificateArn` and `UploadsDomainCertificateArn`.
 3. **Fill in the `[prod]` section of `samconfig.toml`.**
-4. **First deploy, by hand:** `AWS_PROFILE=mykeebs-api-prod-admin mise run setup prod`. It also points `api.mykeebs.info` and `images.mykeebs.info` at the stack.
+4. **First deploy, by hand:** `AWS_PROFILE=mykeebs-api-prod-admin mise run setup prod`. It also points `api.mykeebs.info`, `images.mykeebs.info` and `uploads.mykeebs.info` at the stack.
 5. **Confirm the alarm email subscription.**
 
 #### ECR repos

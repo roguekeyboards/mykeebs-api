@@ -41,7 +41,7 @@ type CLI struct {
 
 // RejectionsCmd lists rejections from the moderation function's logs.
 type RejectionsCmd struct {
-	Since string `help:"How far back to look: a number of days (7d) or a Go duration (12h). Defaults to the stack's RejectedImageExpirationDays plus a day, which covers every rejected file not yet deleted."`
+	Since string `help:"How far back to look: a number of days (7d) or a Go duration (12h). Defaults to the stack's UploadExpirationDays plus a day, which covers every rejected file not yet deleted."`
 	All   bool   `help:"Also list reviewed rejections and takedowns, with how each was reviewed."`
 }
 

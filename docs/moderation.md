@@ -6,7 +6,7 @@ How to review what the moderation function rejected, take down an image someone 
 
 1. A user uploads an image. It starts as **pending**: the owner sees it with a "pending review" badge, and nobody else sees it.
 2. The moderation function sends it to Amazon Rekognition and marks it **approved** (visible to everyone) or **rejected** (the owner sees a placeholder with the rejection reason, and nobody else sees anything).
-3. A rejected image's file is tagged `moderation=rejected`. The bucket's lifecycle rule deletes tagged files 30 days after **upload** (`RejectedImageExpirationDays`). The database entry stays, so the owner keeps seeing the placeholder.
+3. A rejected image's file is tagged `moderation=rejected`. The bucket's lifecycle rule deletes tagged files 30 days after **upload** (`UploadExpirationDays`). The database entry stays, so the owner keeps seeing the placeholder.
 
 Your job is to look at each rejection before its file is deleted: **uphold** it if it's right, **approve** it if it's a false positive. You can also **reject** (take down) an approved image after a report.
 

@@ -36,6 +36,8 @@ parameter_overrides = """\
   CustomDomainCertificateArn=arn:aws:acm:us-east-2:992234857260:certificate/9779ae75-a23b-4a33-8619-e26b7125f237 \
   ImagesDomainName=jay.images.mykeebs.dev \
   ImagesDomainCertificateArn=arn:aws:acm:us-east-1:992234857260:certificate/88553c3c-cb56-4fa1-a8cf-15fd5ee48a32 \
+  UploadsDomainName=jay.uploads.mykeebs.dev \
+  UploadsDomainCertificateArn=arn:aws:acm:us-east-1:992234857260:certificate/54105abc-7ffd-4ca1-ad14-48577c32a533 \
   AlarmEmail=mykeebs-alerts-dev@mykeebs.com\
   """
 
@@ -59,6 +61,8 @@ parameter_overrides = """\
   CustomDomainCertificateArn=arn:aws:acm:us-east-2:416860882648:certificate/f5ba7297-6386-4221-b101-4687ef89f0d0 \
   ImagesDomainName=images.mykeebs.info \
   ImagesDomainCertificateArn=arn:aws:acm:us-east-1:416860882648:certificate/d883cae9-b0f0-4dd7-92a1-29b79d86222e \
+  UploadsDomainName=uploads.mykeebs.info \
+  UploadsDomainCertificateArn=arn:aws:acm:us-east-1:416860882648:certificate/f446b588-45f3-419d-ab22-a5195dc77f41 \
   ProtectData=true \
   ThrottleRateLimit=5 \
   ThrottleBurstLimit=50 \
