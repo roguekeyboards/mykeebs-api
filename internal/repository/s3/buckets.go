@@ -17,10 +17,9 @@ type Buckets struct {
 	Uploads string
 }
 
-// deleteImage deletes key from both buckets. A failed invalidation is
-// logged, not returned.
+// deleteImage logs a failed invalidation rather than returning it.
 func deleteImage(ctx context.Context, client s3API, cdn invalidator, buckets Buckets, key string) error {
-	for _, bucket := range []string{buckets.Images, buckets.Uploads} {
+	for _, bucket := range []string{buckets.Uploads, buckets.Images} {
 		_, err := client.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: aws.String(bucket), Key: aws.String(key)})
 		if err != nil {
 			return fmt.Errorf("deleting s3://%s/%s: %w", bucket, key, err)

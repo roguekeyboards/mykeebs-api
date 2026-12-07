@@ -55,8 +55,6 @@ func (s *OwnerImageStore) DeleteAll(ctx context.Context) error {
 	return nil
 }
 
-// deleteAll returns the prefixes it deleted objects under, as invalidation
-// paths.
 func (s *OwnerImageStore) deleteAll(ctx context.Context, bucket, ownerID string) ([]string, error) {
 	var deleted []string
 	for _, prefix := range repository.OwnerImagePrefixes(ownerID) {

@@ -75,16 +75,16 @@ func (s *ProfileImageStoreSuite) TestPresignPut_Succeeds() {
 }
 
 func (s *ProfileImageStoreSuite) TestDelete_Succeeds() {
+	deletedUpload := s.mockClient.EXPECT().
+		DeleteObject(mock.Anything, mock.MatchedBy(func(in *s3.DeleteObjectInput) bool {
+			return *in.Bucket == "uploads-bucket" && *in.Key == "profiles/user-alice/avatar/up1"
+		})).
+		Return(&s3.DeleteObjectOutput{}, nil).Call
 	s.mockClient.EXPECT().
 		DeleteObject(mock.Anything, mock.MatchedBy(func(in *s3.DeleteObjectInput) bool {
 			return *in.Bucket == "images-bucket" && *in.Key == "profiles/user-alice/avatar/up1"
 		})).
-		Return(&s3.DeleteObjectOutput{}, nil)
-	s.mockClient.EXPECT().
-		DeleteObject(mock.Anything, mock.MatchedBy(func(in *s3.DeleteObjectInput) bool {
-			return *in.Bucket == "uploads-bucket" && *in.Key == "profiles/user-alice/avatar/up1"
-		})).
-		Return(&s3.DeleteObjectOutput{}, nil)
+		Return(&s3.DeleteObjectOutput{}, nil).NotBefore(deletedUpload)
 	s.mockCDN.EXPECT().Invalidate(mock.Anything, []string{"/profiles/user-alice/avatar/up1"}).Return(nil)
 
 	s.Require().NoError(s.store.Delete(s.T().Context(), "profiles/user-alice/avatar/up1"))

@@ -84,16 +84,16 @@ func (s *BuildImageStoreSuite) TestPresignPut_SDKError_Propagates() {
 }
 
 func (s *BuildImageStoreSuite) TestDelete_Succeeds() {
+	deletedUpload := s.mockClient.EXPECT().
+		DeleteObject(mock.Anything, mock.MatchedBy(func(in *s3.DeleteObjectInput) bool {
+			return *in.Bucket == "uploads-bucket" && *in.Key == "builds/alice/b1/images/img1"
+		})).
+		Return(&s3.DeleteObjectOutput{}, nil).Call
 	s.mockClient.EXPECT().
 		DeleteObject(mock.Anything, mock.MatchedBy(func(in *s3.DeleteObjectInput) bool {
 			return *in.Bucket == "images-bucket" && *in.Key == "builds/alice/b1/images/img1"
 		})).
-		Return(&s3.DeleteObjectOutput{}, nil)
-	s.mockClient.EXPECT().
-		DeleteObject(mock.Anything, mock.MatchedBy(func(in *s3.DeleteObjectInput) bool {
-			return *in.Bucket == "uploads-bucket" && *in.Key == "builds/alice/b1/images/img1"
-		})).
-		Return(&s3.DeleteObjectOutput{}, nil)
+		Return(&s3.DeleteObjectOutput{}, nil).NotBefore(deletedUpload)
 
 	s.mockCDN.EXPECT().Invalidate(mock.Anything, []string{"/builds/alice/b1/images/img1"}).Return(nil)
 

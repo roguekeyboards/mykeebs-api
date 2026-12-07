@@ -84,16 +84,16 @@ func (s *KeycapKitImageStoreSuite) TestPresignPut_SDKError_Propagates() {
 }
 
 func (s *KeycapKitImageStoreSuite) TestDelete_Succeeds() {
+	deletedUpload := s.mockClient.EXPECT().
+		DeleteObject(mock.Anything, mock.MatchedBy(func(in *s3.DeleteObjectInput) bool {
+			return *in.Bucket == "uploads-bucket" && *in.Key == "keycap-sets/alice/ks1/kits/kit1/image/up1"
+		})).
+		Return(&s3.DeleteObjectOutput{}, nil).Call
 	s.mockClient.EXPECT().
 		DeleteObject(mock.Anything, mock.MatchedBy(func(in *s3.DeleteObjectInput) bool {
 			return *in.Bucket == "images-bucket" && *in.Key == "keycap-sets/alice/ks1/kits/kit1/image/up1"
 		})).
-		Return(&s3.DeleteObjectOutput{}, nil)
-	s.mockClient.EXPECT().
-		DeleteObject(mock.Anything, mock.MatchedBy(func(in *s3.DeleteObjectInput) bool {
-			return *in.Bucket == "uploads-bucket" && *in.Key == "keycap-sets/alice/ks1/kits/kit1/image/up1"
-		})).
-		Return(&s3.DeleteObjectOutput{}, nil)
+		Return(&s3.DeleteObjectOutput{}, nil).NotBefore(deletedUpload)
 
 	s.mockCDN.EXPECT().Invalidate(mock.Anything, []string{"/keycap-sets/alice/ks1/kits/kit1/image/up1"}).Return(nil)
 
