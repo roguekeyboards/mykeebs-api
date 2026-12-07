@@ -18,16 +18,16 @@ import (
 
 // OwnerImageStore is the S3-backed repository.OwnerImageStore.
 type OwnerImageStore struct {
-	client s3API
-	bucket string
-	cdn    invalidator
+	client  s3API
+	buckets Buckets
+	cdn     invalidator
 }
 
 var _ repository.OwnerImageStore = (*OwnerImageStore)(nil)
 
 // NewOwnerImageStore returns an OwnerImageStore backed by client.
-func NewOwnerImageStore(client *s3.Client, bucket string, cdn *cloudfront.Invalidator) *OwnerImageStore {
-	return &OwnerImageStore{client: client, bucket: bucket, cdn: cdn}
+func NewOwnerImageStore(client *s3.Client, buckets Buckets, cdn *cloudfront.Invalidator) *OwnerImageStore {
+	return &OwnerImageStore{client: client, buckets: buckets, cdn: cdn}
 }
 
 // DeleteAll implements repository.OwnerImageStore.
@@ -37,27 +37,12 @@ func (s *OwnerImageStore) DeleteAll(ctx context.Context) error {
 		return fmt.Errorf("deleting all images: %w", repository.ErrNoUserID)
 	}
 
-	var deleted []string
-	for _, prefix := range repository.OwnerImagePrefixes(ownerID) {
-		pages := s3.NewListObjectsV2Paginator(s.client, &s3.ListObjectsV2Input{
-			Bucket: aws.String(s.bucket),
-			Prefix: aws.String(prefix),
-		})
-		for pages.HasMorePages() {
-			page, err := pages.NextPage(ctx)
-			if err != nil {
-				return fmt.Errorf("listing s3://%s/%s: %w", s.bucket, prefix, err)
-			}
-			if len(page.Contents) == 0 {
-				continue
-			}
-			if err := s.deleteObjects(ctx, page.Contents); err != nil {
-				return fmt.Errorf("deleting under s3://%s/%s: %w", s.bucket, prefix, err)
-			}
-			if !slices.Contains(deleted, "/"+prefix+"*") {
-				deleted = append(deleted, "/"+prefix+"*")
-			}
-		}
+	if _, err := s.deleteAll(ctx, s.buckets.Uploads, ownerID); err != nil {
+		return err
+	}
+	deleted, err := s.deleteAll(ctx, s.buckets.Images, ownerID)
+	if err != nil {
+		return err
 	}
 
 	if len(deleted) == 0 {
@@ -70,13 +55,41 @@ func (s *OwnerImageStore) DeleteAll(ctx context.Context) error {
 	return nil
 }
 
-func (s *OwnerImageStore) deleteObjects(ctx context.Context, objects []types.Object) error {
+// deleteAll returns the prefixes it deleted objects under, as invalidation
+// paths.
+func (s *OwnerImageStore) deleteAll(ctx context.Context, bucket, ownerID string) ([]string, error) {
+	var deleted []string
+	for _, prefix := range repository.OwnerImagePrefixes(ownerID) {
+		pages := s3.NewListObjectsV2Paginator(s.client, &s3.ListObjectsV2Input{
+			Bucket: aws.String(bucket),
+			Prefix: aws.String(prefix),
+		})
+		for pages.HasMorePages() {
+			page, err := pages.NextPage(ctx)
+			if err != nil {
+				return nil, fmt.Errorf("listing s3://%s/%s: %w", bucket, prefix, err)
+			}
+			if len(page.Contents) == 0 {
+				continue
+			}
+			if err := s.deleteObjects(ctx, bucket, page.Contents); err != nil {
+				return nil, fmt.Errorf("deleting under s3://%s/%s: %w", bucket, prefix, err)
+			}
+			if !slices.Contains(deleted, "/"+prefix+"*") {
+				deleted = append(deleted, "/"+prefix+"*")
+			}
+		}
+	}
+	return deleted, nil
+}
+
+func (s *OwnerImageStore) deleteObjects(ctx context.Context, bucket string, objects []types.Object) error {
 	ids := make([]types.ObjectIdentifier, 0, len(objects))
 	for _, o := range objects {
 		ids = append(ids, types.ObjectIdentifier{Key: o.Key})
 	}
 	out, err := s.client.DeleteObjects(ctx, &s3.DeleteObjectsInput{
-		Bucket: aws.String(s.bucket),
+		Bucket: aws.String(bucket),
 		Delete: &types.Delete{Objects: ids, Quiet: aws.Bool(true)},
 	})
 	if err != nil {

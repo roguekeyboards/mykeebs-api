@@ -32,15 +32,15 @@ func TestOwnerImageStoreSuite(t *testing.T) {
 func (s *OwnerImageStoreSuite) SetupTest() {
 	s.mockClient = mocks.NewMockS3API(s.T())
 	s.mockCDN = mocks.NewMockInvalidator(s.T())
-	s.store = &OwnerImageStore{client: s.mockClient, bucket: "images-bucket", cdn: s.mockCDN}
+	s.store = &OwnerImageStore{client: s.mockClient, buckets: Buckets{Images: "images-bucket", Uploads: "uploads-bucket"}, cdn: s.mockCDN}
 	s.ctx = apictx.WithUserID(s.T().Context(), "alice")
 }
 
-func (s *OwnerImageStoreSuite) TestDeletesEveryObjectUnderEachPrefix() {
+func (s *OwnerImageStoreSuite) TestDeletesEveryObjectUnderEachPrefixInBothBuckets() {
 	var listed []string
 	s.mockClient.EXPECT().ListObjectsV2(mock.Anything, mock.Anything, mock.Anything).
 		RunAndReturn(func(_ context.Context, in *s3.ListObjectsV2Input, _ ...func(*s3.Options)) (*s3.ListObjectsV2Output, error) {
-			listed = append(listed, *in.Prefix)
+			listed = append(listed, *in.Bucket+"/"+*in.Prefix)
 			if *in.Prefix == "keyboards/alice/" {
 				return &s3.ListObjectsV2Output{Contents: []types.Object{
 					{Key: aws.String("keyboards/alice/k1/images/i1")},
@@ -49,29 +49,50 @@ func (s *OwnerImageStoreSuite) TestDeletesEveryObjectUnderEachPrefix() {
 			}
 			return &s3.ListObjectsV2Output{}, nil
 		})
-	s.mockClient.EXPECT().
-		DeleteObjects(mock.Anything, mock.MatchedBy(func(in *s3.DeleteObjectsInput) bool {
-			return *in.Bucket == "images-bucket" && len(in.Delete.Objects) == 2 &&
-				*in.Delete.Objects[0].Key == "keyboards/alice/k1/images/i1"
-		})).
-		Return(&s3.DeleteObjectsOutput{}, nil).Once()
+	for _, bucket := range []string{"uploads-bucket", "images-bucket"} {
+		s.mockClient.EXPECT().
+			DeleteObjects(mock.Anything, mock.MatchedBy(func(in *s3.DeleteObjectsInput) bool {
+				return *in.Bucket == bucket && len(in.Delete.Objects) == 2 &&
+					*in.Delete.Objects[0].Key == "keyboards/alice/k1/images/i1"
+			})).
+			Return(&s3.DeleteObjectsOutput{}, nil).Once()
+	}
 	s.mockCDN.EXPECT().Invalidate(mock.Anything, []string{"/keyboards/alice/*"}).Return(nil)
 
 	s.Require().NoError(s.store.DeleteAll(s.ctx))
-	s.Equal(repository.OwnerImagePrefixes("alice"), listed)
+	var want []string
+	for _, bucket := range []string{"uploads-bucket", "images-bucket"} {
+		for _, prefix := range repository.OwnerImagePrefixes("alice") {
+			want = append(want, bucket+"/"+prefix)
+		}
+	}
+	s.Equal(want, listed)
 }
 
-func (s *OwnerImageStoreSuite) TestInvalidatesOnlyPrefixesThatHadObjects() {
+func (s *OwnerImageStoreSuite) TestInvalidatesOnlyImagesBucketPrefixesThatHadObjects() {
 	s.mockClient.EXPECT().ListObjectsV2(mock.Anything, mock.Anything, mock.Anything).
 		RunAndReturn(func(_ context.Context, in *s3.ListObjectsV2Input, _ ...func(*s3.Options)) (*s3.ListObjectsV2Output, error) {
-			switch *in.Prefix {
-			case "builds/alice/", "profiles/alice/":
+			switch *in.Bucket + "/" + *in.Prefix {
+			case "images-bucket/builds/alice/", "images-bucket/profiles/alice/", "uploads-bucket/keyboards/alice/":
 				return &s3.ListObjectsV2Output{Contents: []types.Object{{Key: aws.String(*in.Prefix + "x")}}}, nil
 			}
 			return &s3.ListObjectsV2Output{}, nil
 		})
-	s.mockClient.EXPECT().DeleteObjects(mock.Anything, mock.Anything).Return(&s3.DeleteObjectsOutput{}, nil).Times(2)
+	s.mockClient.EXPECT().DeleteObjects(mock.Anything, mock.Anything).Return(&s3.DeleteObjectsOutput{}, nil).Times(3)
 	s.mockCDN.EXPECT().Invalidate(mock.Anything, []string{"/builds/alice/*", "/profiles/alice/*"}).Return(nil)
+
+	s.Require().NoError(s.store.DeleteAll(s.ctx))
+}
+
+func (s *OwnerImageStoreSuite) TestOnlyUploadsDeleted_InvalidatesNothing() {
+	s.mockClient.EXPECT().ListObjectsV2(mock.Anything, mock.Anything, mock.Anything).
+		RunAndReturn(func(_ context.Context, in *s3.ListObjectsV2Input, _ ...func(*s3.Options)) (*s3.ListObjectsV2Output, error) {
+			if *in.Bucket == "uploads-bucket" && *in.Prefix == "builds/alice/" {
+				return &s3.ListObjectsV2Output{Contents: []types.Object{{Key: aws.String("builds/alice/b1/images/i1")}}}, nil
+			}
+			return &s3.ListObjectsV2Output{}, nil
+		})
+	s.mockClient.EXPECT().DeleteObjects(mock.Anything, mock.Anything).Return(&s3.DeleteObjectsOutput{}, nil).Once()
 
 	s.Require().NoError(s.store.DeleteAll(s.ctx))
 }

@@ -34,7 +34,7 @@ func (s *KeycapKitImageStoreSuite) SetupTest() {
 	s.store = &KeycapKitImageStore{
 		client:  s.mockClient,
 		presign: s.mockPresign,
-		bucket:  "images-bucket",
+		buckets: Buckets{Images: "images-bucket", Uploads: "uploads-bucket"},
 		get:     s.mockSigner,
 		cdn:     s.mockCDN,
 	}
@@ -87,6 +87,11 @@ func (s *KeycapKitImageStoreSuite) TestDelete_Succeeds() {
 	s.mockClient.EXPECT().
 		DeleteObject(mock.Anything, mock.MatchedBy(func(in *s3.DeleteObjectInput) bool {
 			return *in.Bucket == "images-bucket" && *in.Key == "keycap-sets/alice/ks1/kits/kit1/image/up1"
+		})).
+		Return(&s3.DeleteObjectOutput{}, nil)
+	s.mockClient.EXPECT().
+		DeleteObject(mock.Anything, mock.MatchedBy(func(in *s3.DeleteObjectInput) bool {
+			return *in.Bucket == "uploads-bucket" && *in.Key == "keycap-sets/alice/ks1/kits/kit1/image/up1"
 		})).
 		Return(&s3.DeleteObjectOutput{}, nil)
 

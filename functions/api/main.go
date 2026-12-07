@@ -81,15 +81,16 @@ func main() {
 	getSigner := cloudfront.NewGetSigner(cfg.ImagesBaseURL, keyID, key)
 	cdn := cloudfront.NewInvalidator(awscloudfront.NewFromConfig(awsCfg), cfg.ImagesDistributionID)
 
-	keycapKitImageStore := imagestore.NewKeycapKitImageStore(s3Client, presignClient, cfg.ImagesBucketName, getSigner, cdn)
-	buildImageStore := imagestore.NewBuildImageStore(s3Client, presignClient, cfg.ImagesBucketName, getSigner, cdn)
-	keyboardImageStore := imagestore.NewKeyboardImageStore(s3Client, presignClient, cfg.ImagesBucketName, getSigner, cdn)
-	switchImageStore := imagestore.NewSwitchImageStore(s3Client, presignClient, cfg.ImagesBucketName, getSigner, cdn)
-	ecPartImageStore := imagestore.NewECPartImageStore(s3Client, presignClient, cfg.ImagesBucketName, getSigner, cdn)
-	deskmatImageStore := imagestore.NewDeskmatImageStore(s3Client, presignClient, cfg.ImagesBucketName, getSigner, cdn)
-	artisanImageStore := imagestore.NewArtisanImageStore(s3Client, presignClient, cfg.ImagesBucketName, getSigner, cdn)
-	profileImageStore := imagestore.NewProfileImageStore(s3Client, presignClient, cfg.ImagesBucketName, getSigner, cdn)
-	ownerImageStore := imagestore.NewOwnerImageStore(s3Client, cfg.ImagesBucketName, cdn)
+	buckets := imagestore.Buckets{Images: cfg.ImagesBucketName, Uploads: cfg.UploadsBucketName}
+	keycapKitImageStore := imagestore.NewKeycapKitImageStore(s3Client, presignClient, buckets, getSigner, cdn)
+	buildImageStore := imagestore.NewBuildImageStore(s3Client, presignClient, buckets, getSigner, cdn)
+	keyboardImageStore := imagestore.NewKeyboardImageStore(s3Client, presignClient, buckets, getSigner, cdn)
+	switchImageStore := imagestore.NewSwitchImageStore(s3Client, presignClient, buckets, getSigner, cdn)
+	ecPartImageStore := imagestore.NewECPartImageStore(s3Client, presignClient, buckets, getSigner, cdn)
+	deskmatImageStore := imagestore.NewDeskmatImageStore(s3Client, presignClient, buckets, getSigner, cdn)
+	artisanImageStore := imagestore.NewArtisanImageStore(s3Client, presignClient, buckets, getSigner, cdn)
+	profileImageStore := imagestore.NewProfileImageStore(s3Client, presignClient, buckets, getSigner, cdn)
+	ownerImageStore := imagestore.NewOwnerImageStore(s3Client, buckets, cdn)
 
 	var deleteNotices accountdelete.Notifier
 	if cfg.AccountDeleteTopicARN != "" {

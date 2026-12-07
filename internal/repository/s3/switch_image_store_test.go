@@ -34,7 +34,7 @@ func (s *SwitchImageStoreSuite) SetupTest() {
 	s.store = &SwitchImageStore{
 		client:  s.mockClient,
 		presign: s.mockPresign,
-		bucket:  "images-bucket",
+		buckets: Buckets{Images: "images-bucket", Uploads: "uploads-bucket"},
 		get:     s.mockSigner,
 		cdn:     s.mockCDN,
 	}
@@ -87,6 +87,11 @@ func (s *SwitchImageStoreSuite) TestDelete_Succeeds() {
 	s.mockClient.EXPECT().
 		DeleteObject(mock.Anything, mock.MatchedBy(func(in *s3.DeleteObjectInput) bool {
 			return *in.Bucket == "images-bucket" && *in.Key == "switches/alice/sw1/image/up1"
+		})).
+		Return(&s3.DeleteObjectOutput{}, nil)
+	s.mockClient.EXPECT().
+		DeleteObject(mock.Anything, mock.MatchedBy(func(in *s3.DeleteObjectInput) bool {
+			return *in.Bucket == "uploads-bucket" && *in.Key == "switches/alice/sw1/image/up1"
 		})).
 		Return(&s3.DeleteObjectOutput{}, nil)
 

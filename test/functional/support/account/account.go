@@ -23,14 +23,15 @@ import (
 type Items struct {
 	KeyboardID, SwitchID, ECPartID, KeycapSetID, DeskmatID, ArtisanID, BuildID string
 
-	// StrayImageKeys are objects under the owner's prefixes that no record
-	// points to, so the moderation function skips them.
+	// StrayImageKeys are objects under the owner's prefixes, in both the
+	// images and uploads buckets, that no record points to, so the
+	// moderation function skips them.
 	StrayImageKeys []string
 }
 
 // Seed creates a keyboard, a switch, a deskmat and an artisan with images,
 // an EC part, a keycap set with a kit, a build referencing the keyboard, and
-// five stray image objects.
+// five stray image objects in each bucket.
 func Seed(ctx context.Context, ownerID string) (Items, error) {
 	items := Items{
 		KeyboardID:  uuid.NewString(),
@@ -66,13 +67,15 @@ func Seed(ctx context.Context, ownerID string) (Items, error) {
 	if err != nil {
 		return items, err
 	}
-	for _, key := range items.StrayImageKeys {
-		if _, err := client.PutObject(ctx, &s3.PutObjectInput{
-			Bucket: aws.String(support.ImagesBucketName()),
-			Key:    aws.String(key),
-			Body:   strings.NewReader("stray"),
-		}); err != nil {
-			return items, err
+	for _, bucket := range buckets() {
+		for _, key := range items.StrayImageKeys {
+			if _, err := client.PutObject(ctx, &s3.PutObjectInput{
+				Bucket: aws.String(bucket),
+				Key:    aws.String(key),
+				Body:   strings.NewReader("stray"),
+			}); err != nil {
+				return items, err
+			}
 		}
 	}
 	return items, nil
@@ -89,36 +92,45 @@ func (i Items) CleanUp(ctx context.Context, ownerID string) {
 	_ = db.DeleteDeskmat(ctx, ownerID, i.DeskmatID)
 	_ = db.DeleteArtisan(ctx, ownerID, i.ArtisanID)
 	if client, err := s3Client(ctx); err == nil {
-		for _, key := range i.StrayImageKeys {
-			_, _ = client.DeleteObject(ctx, &s3.DeleteObjectInput{
-				Bucket: aws.String(support.ImagesBucketName()),
-				Key:    aws.String(key),
-			})
+		for _, bucket := range buckets() {
+			for _, key := range i.StrayImageKeys {
+				_, _ = client.DeleteObject(ctx, &s3.DeleteObjectInput{
+					Bucket: aws.String(bucket),
+					Key:    aws.String(key),
+				})
+			}
 		}
 	}
 }
 
-// RemainingStrayImages returns the stray image keys still in the bucket.
+// RemainingStrayImages returns the stray images still in either bucket, as
+// bucket/key.
 func (i Items) RemainingStrayImages(ctx context.Context) ([]string, error) {
 	client, err := s3Client(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var remaining []string
-	for _, key := range i.StrayImageKeys {
-		_, err := client.HeadObject(ctx, &s3.HeadObjectInput{
-			Bucket: aws.String(support.ImagesBucketName()),
-			Key:    aws.String(key),
-		})
-		if _, ok := errors.AsType[*s3types.NotFound](err); ok {
-			continue
+	for _, bucket := range buckets() {
+		for _, key := range i.StrayImageKeys {
+			_, err := client.HeadObject(ctx, &s3.HeadObjectInput{
+				Bucket: aws.String(bucket),
+				Key:    aws.String(key),
+			})
+			if _, ok := errors.AsType[*s3types.NotFound](err); ok {
+				continue
+			}
+			if err != nil {
+				return nil, err
+			}
+			remaining = append(remaining, bucket+"/"+key)
 		}
-		if err != nil {
-			return nil, err
-		}
-		remaining = append(remaining, key)
 	}
 	return remaining, nil
+}
+
+func buckets() []string {
+	return []string{support.ImagesBucketName(), support.UploadsBucketName()}
 }
 
 func s3Client(ctx context.Context) (*s3.Client, error) {

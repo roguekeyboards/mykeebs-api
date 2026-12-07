@@ -7,7 +7,6 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 
-	"github.com/roguekeyboards/mykeebs-api/internal/log"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository/cloudfront"
 )
@@ -16,7 +15,7 @@ import (
 type KeycapKitImageStore struct {
 	client  s3API
 	presign s3PresignAPI
-	bucket  string
+	buckets Buckets
 	get     getSigner
 	cdn     invalidator
 }
@@ -24,11 +23,11 @@ type KeycapKitImageStore struct {
 var _ repository.KeycapKitImageStore = (*KeycapKitImageStore)(nil)
 
 // NewKeycapKitImageStore returns a KeycapKitImageStore backed by client.
-func NewKeycapKitImageStore(client *s3.Client, presign *s3.PresignClient, bucket string, get *cloudfront.GetSigner, cdn *cloudfront.Invalidator) *KeycapKitImageStore {
+func NewKeycapKitImageStore(client *s3.Client, presign *s3.PresignClient, buckets Buckets, get *cloudfront.GetSigner, cdn *cloudfront.Invalidator) *KeycapKitImageStore {
 	return &KeycapKitImageStore{
 		client:  client,
 		presign: presign,
-		bucket:  bucket,
+		buckets: buckets,
 		get:     get,
 		cdn:     cdn,
 	}
@@ -42,14 +41,14 @@ func (s *KeycapKitImageStore) SignGet(_ context.Context, key repository.KeycapKi
 // PresignPut implements repository.KeycapKitImageStore.
 func (s *KeycapKitImageStore) PresignPut(ctx context.Context, key repository.KeycapKitImageKey, contentType string, size int64) (string, error) {
 	req, err := s.presign.PresignPutObject(ctx, &s3.PutObjectInput{
-		Bucket:        aws.String(s.bucket),
+		Bucket:        aws.String(s.buckets.Images),
 		Key:           aws.String(string(key)),
 		ContentType:   aws.String(contentType),
 		ContentLength: aws.Int64(size),
 		IfNoneMatch:   aws.String("*"),
 	})
 	if err != nil {
-		return "", fmt.Errorf("presigning PUT s3://%s/%s (content-type %q, %d bytes): %w", s.bucket, key, contentType, size, err)
+		return "", fmt.Errorf("presigning PUT s3://%s/%s (content-type %q, %d bytes): %w", s.buckets.Images, key, contentType, size, err)
 	}
 
 	return req.URL, nil
@@ -57,17 +56,5 @@ func (s *KeycapKitImageStore) PresignPut(ctx context.Context, key repository.Key
 
 // Delete implements repository.KeycapKitImageStore.
 func (s *KeycapKitImageStore) Delete(ctx context.Context, key repository.KeycapKitImageKey) error {
-	_, err := s.client.DeleteObject(ctx, &s3.DeleteObjectInput{
-		Bucket: aws.String(s.bucket),
-		Key:    aws.String(string(key)),
-	})
-	if err != nil {
-		return fmt.Errorf("deleting s3://%s/%s: %w", s.bucket, key, err)
-	}
-
-	if err := s.cdn.Invalidate(ctx, "/"+string(key)); err != nil {
-		log.FromContext(ctx).Error("invalidating a deleted image", log.Error, err)
-	}
-
-	return nil
+	return deleteImage(ctx, s.client, s.cdn, s.buckets, string(key))
 }
