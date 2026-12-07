@@ -170,8 +170,6 @@ func (c *ViewCmd) Run(ctx context.Context, st *stack) error {
 	return nil
 }
 
-// fileBucket returns the bucket holding key's file: the images bucket, or
-// the uploads bucket for a rejected upload.
 func fileBucket(ctx context.Context, client *s3.Client, buckets moderation.Buckets, key string) (string, error) {
 	for _, bucket := range []string{buckets.Images, buckets.Uploads} {
 		_, err := client.HeadObject(ctx, &s3.HeadObjectInput{Bucket: &bucket, Key: &key})

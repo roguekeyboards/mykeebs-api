@@ -209,8 +209,6 @@ func (m *Moderator) dropCopy(ctx context.Context, log *slog.Logger, ref imagekey
 	return deleteObject(ctx, m.s3, m.buckets.Images, key)
 }
 
-// copyUpload copies key's upload to the images bucket, marked so the
-// images bucket's event doesn't moderate it again.
 func copyUpload(ctx context.Context, client s3API, buckets Buckets, key string) error {
 	_, err := client.CopyObject(ctx, &s3.CopyObjectInput{
 		Bucket:            &buckets.Images,

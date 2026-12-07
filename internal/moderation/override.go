@@ -60,17 +60,14 @@ func (o *Overrides) Uphold(ctx context.Context, key string) error {
 }
 
 // Approve marks a rejected image approved and puts its file back where
-// it's served. A file in the uploads bucket is copied to the images bucket
-// and then deleted; one still in the images bucket has the tag that would
-// expire it removed. already reports an image that was already approved,
-// and restored whether its file was put back.
+// it's served: a file in the uploads bucket is copied to the images bucket
+// and then deleted, and one in the images bucket loses the tag that would
+// expire it. already reports an image that was already approved, and
+// restored whether its file was put back.
 //
 // The status is read first, so a key no item holds is reported as such
-// rather than as an expired file, and a file that isn't a current rejected
-// or approved image is left alone. The file is put back before the status
-// write, the moderation function's order: if the write fails, the image is
-// left rejected but no longer expiring, rather than approved with no file
-// to serve.
+// rather than as an expired file. The file is put back before the status
+// write, so the image is never approved with no file to serve.
 func (o *Overrides) Approve(ctx context.Context, key string) (already, restored bool, err error) {
 	ref, err := imagekey.Parse(key)
 	if err != nil {
@@ -107,8 +104,8 @@ func (o *Overrides) Approve(ctx context.Context, key string) (already, restored 
 	return already, restored, o.reviews.Record(ctx, key, ActionApproved, "")
 }
 
-// restoreUpload copies key's upload to the images bucket, unless the image
-// is already approved: its copy was made before its status was written.
+// restoreUpload skips the copy for an approved image, whose copy was made
+// before its status was written.
 func (o *Overrides) restoreUpload(ctx context.Context, key string, upload *s3.HeadObjectOutput, approved bool) (bool, error) {
 	if err := o.checkNotExpired(key, upload); err != nil {
 		return false, err
@@ -119,8 +116,6 @@ func (o *Overrides) restoreUpload(ctx context.Context, key string, upload *s3.He
 	return true, copyUpload(ctx, o.s3, o.buckets, key)
 }
 
-// restoreTagged removes the rejected tag from key's file in the images
-// bucket.
 func (o *Overrides) restoreTagged(ctx context.Context, key string) (bool, error) {
 	head, found, err := o.head(ctx, o.buckets.Images, key)
 	if err != nil {
@@ -135,7 +130,6 @@ func (o *Overrides) restoreTagged(ctx context.Context, key string) (bool, error)
 	return o.untagRejected(ctx, key)
 }
 
-// head returns key's metadata in bucket. found is false if it isn't there.
 func (o *Overrides) head(ctx context.Context, bucket, key string) (out *s3.HeadObjectOutput, found bool, err error) {
 	out, err = o.s3.HeadObject(ctx, &s3.HeadObjectInput{Bucket: &bucket, Key: &key})
 	if _, ok := errors.AsType[*s3types.NotFound](err); ok {
@@ -149,8 +143,7 @@ func (o *Overrides) head(ctx context.Context, bucket, key string) (out *s3.HeadO
 
 // checkNotExpired fails when head's file is past the expiry date S3
 // reports for it: the lifecycle rule deletes in the background, so an
-// expired file can still exist for up to a day, and putting it back then
-// doesn't save it.
+// expired file can still exist for up to a day.
 func (o *Overrides) checkNotExpired(key string, head *s3.HeadObjectOutput) error {
 	if expiry, ok := expiryDate(aws.ToString(head.Expiration)); ok && !expiry.After(o.now()) {
 		return fmt.Errorf("%w on %s: %q", ErrImageGone, expiry.Format(time.DateOnly), key)
