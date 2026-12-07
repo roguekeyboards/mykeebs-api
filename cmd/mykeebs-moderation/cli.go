@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -16,6 +17,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs"
 	"github.com/aws/aws-sdk-go-v2/service/lambda"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
 
 	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
 	"github.com/roguekeyboards/mykeebs-api/internal/moderation"
@@ -148,16 +150,17 @@ type ViewCmd struct {
 }
 
 func (c *ViewCmd) Run(ctx context.Context, st *stack) error {
-	key, err := keyArg(c.Key, st.bucket)
+	key, err := keyArg(c.Key, st.buckets.Images)
 	if err != nil {
 		return err
 	}
 	client := s3.NewFromConfig(st.cfg)
-	if _, err := client.HeadObject(ctx, &s3.HeadObjectInput{Bucket: &st.bucket, Key: &key}); err != nil {
-		return fmt.Errorf("reading %q: %w", key, err)
+	bucket, err := fileBucket(ctx, client, st.buckets, key)
+	if err != nil {
+		return err
 	}
 	req, err := s3.NewPresignClient(client).PresignGetObject(ctx,
-		&s3.GetObjectInput{Bucket: &st.bucket, Key: &key},
+		&s3.GetObjectInput{Bucket: &bucket, Key: &key},
 		s3.WithPresignExpires(viewURLLifetime))
 	if err != nil {
 		return fmt.Errorf("presigning %q: %w", key, err)
@@ -167,13 +170,27 @@ func (c *ViewCmd) Run(ctx context.Context, st *stack) error {
 	return nil
 }
 
+func fileBucket(ctx context.Context, client *s3.Client, buckets moderation.Buckets, key string) (string, error) {
+	for _, bucket := range []string{buckets.Images, buckets.Uploads} {
+		_, err := client.HeadObject(ctx, &s3.HeadObjectInput{Bucket: &bucket, Key: &key})
+		if _, ok := errors.AsType[*s3types.NotFound](err); ok {
+			continue
+		}
+		if err != nil {
+			return "", fmt.Errorf("reading %q in %s: %w", key, bucket, err)
+		}
+		return bucket, nil
+	}
+	return "", fmt.Errorf("%q is in neither bucket", key)
+}
+
 // UpholdCmd records that a rejection stands.
 type UpholdCmd struct {
 	Key string `arg:"" help:"The rejected image's object key, or any link to it."`
 }
 
 func (c *UpholdCmd) Run(ctx context.Context, st *stack) error {
-	key, err := keyArg(c.Key, st.bucket)
+	key, err := keyArg(c.Key, st.buckets.Images)
 	if err != nil {
 		return err
 	}
@@ -190,17 +207,17 @@ type ApproveCmd struct {
 }
 
 func (c *ApproveCmd) Run(ctx context.Context, st *stack) error {
-	key, err := keyArg(c.Key, st.bucket)
+	key, err := keyArg(c.Key, st.buckets.Images)
 	if err != nil {
 		return err
 	}
-	already, untagged, err := st.overrides().Approve(ctx, key)
+	already, restored, err := st.overrides().Approve(ctx, key)
 	if err != nil {
 		return err
 	}
 	switch {
-	case already && untagged:
-		fmt.Printf("%s was already approved; removed its rejected tag.\n", key)
+	case already && restored:
+		fmt.Printf("%s was already approved; put its file back.\n", key)
 		return nil
 	case already:
 		fmt.Printf("%s was already approved; nothing changed.\n", key)
@@ -217,7 +234,7 @@ type RejectCmd struct {
 }
 
 func (c *RejectCmd) Run(ctx context.Context, st *stack) error {
-	key, err := keyArg(c.Key, st.bucket)
+	key, err := keyArg(c.Key, st.buckets.Images)
 	if err != nil {
 		return err
 	}
@@ -329,7 +346,7 @@ func (c *RedriveCmd) Run(ctx context.Context, st *stack) error {
 	key := ""
 	if c.Key != "" {
 		var err error
-		if key, err = keyArg(c.Key, st.bucket); err != nil {
+		if key, err = keyArg(c.Key, st.buckets.Images); err != nil {
 			return err
 		}
 	}

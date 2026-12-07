@@ -34,15 +34,15 @@ type Overrides struct {
 	s3      s3API
 	images  *Images
 	reviews *ReviewLog
-	bucket  string
+	buckets Buckets
 	cdn     invalidator
 	now     func() time.Time
 }
 
-// NewOverrides returns Overrides for the images in bucket, served through
+// NewOverrides returns Overrides for the images in buckets, served through
 // the distribution cdn invalidates.
-func NewOverrides(s3Client *s3.Client, images *Images, reviews *ReviewLog, bucket string, cdn *cloudfront.Invalidator) *Overrides {
-	return &Overrides{s3: s3Client, images: images, reviews: reviews, bucket: bucket, cdn: cdn, now: time.Now}
+func NewOverrides(s3Client *s3.Client, images *Images, reviews *ReviewLog, buckets Buckets, cdn *cloudfront.Invalidator) *Overrides {
+	return &Overrides{s3: s3Client, images: images, reviews: reviews, buckets: buckets, cdn: cdn, now: time.Now}
 }
 
 // Uphold records that a rejection was reviewed and stands. It changes
@@ -59,17 +59,16 @@ func (o *Overrides) Uphold(ctx context.Context, key string) error {
 	return o.reviews.Record(ctx, key, ActionUpheld, "")
 }
 
-// Approve marks a rejected image approved and removes the tag that would
+// Approve marks a rejected image approved and puts its file back where
+// it's served: a file in the uploads bucket is copied to the images bucket
+// and then deleted, and one in the images bucket loses the tag that would
 // expire it. already reports an image that was already approved, and
-// untagged whether a tag was removed.
+// restored whether its file was put back.
 //
 // The status is read first, so a key no item holds is reported as such
-// rather than as an expired file, and the tag stays on a file that isn't
-// a current rejected or approved image. The tag then goes before the status
-// write, the mirror of the moderation function's order: if the write
-// fails, the image is left rejected but no longer expiring, rather than
-// approved with its file about to be deleted.
-func (o *Overrides) Approve(ctx context.Context, key string) (already, untagged bool, err error) {
+// rather than as an expired file. The file is put back before the status
+// write, so the image is never approved with no file to serve.
+func (o *Overrides) Approve(ctx context.Context, key string) (already, restored bool, err error) {
 	ref, err := imagekey.Parse(key)
 	if err != nil {
 		return false, false, err
@@ -79,33 +78,73 @@ func (o *Overrides) Approve(ctx context.Context, key string) (already, untagged 
 	if err != nil {
 		return false, false, err
 	}
-	if err := o.checkNotExpired(ctx, key); err != nil {
-		return false, false, err
-	}
-	if untagged, err = o.untagRejected(ctx, key); err != nil {
-		return false, false, err
-	}
 	already = status == to
+	upload, uploaded, err := o.head(ctx, o.buckets.Uploads, key)
+	if err != nil {
+		return false, false, err
+	}
+	if uploaded {
+		restored, err = o.restoreUpload(ctx, key, upload, already)
+	} else {
+		restored, err = o.restoreTagged(ctx, key)
+	}
+	if err != nil {
+		return false, false, err
+	}
 	if !already {
 		if already, err = o.override(ctx, ref, key, from, to, nil); err != nil {
 			return false, false, err
 		}
 	}
-	return already, untagged, o.reviews.Record(ctx, key, ActionApproved, "")
+	if uploaded {
+		if err := deleteObject(ctx, o.s3, o.buckets.Uploads, key); err != nil {
+			return false, false, err
+		}
+	}
+	return already, restored, o.reviews.Record(ctx, key, ActionApproved, "")
 }
 
-// checkNotExpired fails when key's file is gone or past the expiry date S3
-// reports for it: the lifecycle rule deletes in the background, so an
-// expired file can still exist for up to a day, and removing its tag then
-// doesn't save it.
-func (o *Overrides) checkNotExpired(ctx context.Context, key string) error {
-	head, err := o.s3.HeadObject(ctx, &s3.HeadObjectInput{Bucket: &o.bucket, Key: &key})
-	if err != nil {
-		if _, ok := errors.AsType[*s3types.NotFound](err); ok {
-			return fmt.Errorf("%w: %q", ErrImageGone, key)
-		}
-		return fmt.Errorf("reading %q's metadata: %w", key, err)
+// restoreUpload skips the copy for an approved image, whose copy was made
+// before its status was written.
+func (o *Overrides) restoreUpload(ctx context.Context, key string, upload *s3.HeadObjectOutput, approved bool) (bool, error) {
+	if err := o.checkNotExpired(key, upload); err != nil {
+		return false, err
 	}
+	if approved {
+		return false, nil
+	}
+	return true, copyUpload(ctx, o.s3, o.buckets, key)
+}
+
+func (o *Overrides) restoreTagged(ctx context.Context, key string) (bool, error) {
+	head, found, err := o.head(ctx, o.buckets.Images, key)
+	if err != nil {
+		return false, err
+	}
+	if !found {
+		return false, fmt.Errorf("%w: %q", ErrImageGone, key)
+	}
+	if err := o.checkNotExpired(key, head); err != nil {
+		return false, err
+	}
+	return o.untagRejected(ctx, key)
+}
+
+func (o *Overrides) head(ctx context.Context, bucket, key string) (out *s3.HeadObjectOutput, found bool, err error) {
+	out, err = o.s3.HeadObject(ctx, &s3.HeadObjectInput{Bucket: &bucket, Key: &key})
+	if _, ok := errors.AsType[*s3types.NotFound](err); ok {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("reading %q's metadata in %s: %w", key, bucket, err)
+	}
+	return out, true, nil
+}
+
+// checkNotExpired fails when head's file is past the expiry date S3
+// reports for it: the lifecycle rule deletes in the background, so an
+// expired file can still exist for up to a day.
+func (o *Overrides) checkNotExpired(key string, head *s3.HeadObjectOutput) error {
 	if expiry, ok := expiryDate(aws.ToString(head.Expiration)); ok && !expiry.After(o.now()) {
 		return fmt.Errorf("%w on %s: %q", ErrImageGone, expiry.Format(time.DateOnly), key)
 	}
@@ -186,7 +225,7 @@ func (o *Overrides) RejectCopies(ctx context.Context, key, reason string) ([]str
 		return nil, nil
 	}
 
-	head, err := o.s3.HeadObject(ctx, &s3.HeadObjectInput{Bucket: &o.bucket, Key: &key})
+	head, err := o.s3.HeadObject(ctx, &s3.HeadObjectInput{Bucket: &o.buckets.Images, Key: &key})
 	if _, ok := errors.AsType[*s3types.NotFound](err); ok {
 		return nil, nil
 	}
@@ -196,7 +235,7 @@ func (o *Overrides) RejectCopies(ctx context.Context, key, reason string) ([]str
 
 	var copies []string
 	paginator := s3.NewListObjectsV2Paginator(o.s3, &s3.ListObjectsV2Input{
-		Bucket: &o.bucket,
+		Bucket: &o.buckets.Images,
 		Prefix: aws.String(fmt.Sprintf("switches/%s/", ref.OwnerID)),
 	})
 	for paginator.HasMorePages() {
@@ -242,7 +281,7 @@ func (o *Overrides) rejectIfApproved(ctx context.Context, key, reason string) (b
 // addRejectedTag adds the rejected tag to key's tags. added reports that
 // it wasn't there already, gone that the file no longer exists.
 func (o *Overrides) addRejectedTag(ctx context.Context, key string) (added, gone bool, err error) {
-	out, err := o.s3.GetObjectTagging(ctx, &s3.GetObjectTaggingInput{Bucket: &o.bucket, Key: &key})
+	out, err := o.s3.GetObjectTagging(ctx, &s3.GetObjectTaggingInput{Bucket: &o.buckets.Images, Key: &key})
 	if isNoSuchKey(err) {
 		return false, true, nil
 	}
@@ -257,7 +296,7 @@ func (o *Overrides) addRejectedTag(ctx context.Context, key string) (added, gone
 	}
 	tags = slices.DeleteFunc(tags, func(t s3types.Tag) bool { return aws.ToString(t.Key) == rejectedTagKey })
 	tags = append(tags, s3types.Tag{Key: aws.String(rejectedTagKey), Value: aws.String(rejectedTagValue)})
-	_, err = o.s3.PutObjectTagging(ctx, &s3.PutObjectTaggingInput{Bucket: &o.bucket, Key: &key, Tagging: &s3types.Tagging{TagSet: tags}})
+	_, err = o.s3.PutObjectTagging(ctx, &s3.PutObjectTaggingInput{Bucket: &o.buckets.Images, Key: &key, Tagging: &s3types.Tagging{TagSet: tags}})
 	if isNoSuchKey(err) {
 		return false, true, nil
 	}
@@ -275,9 +314,9 @@ func isNoSuchKey(err error) bool {
 
 // untagRejected removes the rejected tag from key, keeping any others.
 // untagged is false when there was none. A file the lifecycle rule
-// deleted since checkNotExpired is ErrImageGone.
+// deleted since it was checked is ErrImageGone.
 func (o *Overrides) untagRejected(ctx context.Context, key string) (untagged bool, err error) {
-	out, err := o.s3.GetObjectTagging(ctx, &s3.GetObjectTaggingInput{Bucket: &o.bucket, Key: &key})
+	out, err := o.s3.GetObjectTagging(ctx, &s3.GetObjectTaggingInput{Bucket: &o.buckets.Images, Key: &key})
 	if isNoSuchKey(err) {
 		return false, fmt.Errorf("%w: %q", ErrImageGone, key)
 	}
@@ -289,9 +328,9 @@ func (o *Overrides) untagRejected(ctx context.Context, key string) (untagged boo
 		return false, nil
 	}
 	if len(kept) == 0 {
-		_, err = o.s3.DeleteObjectTagging(ctx, &s3.DeleteObjectTaggingInput{Bucket: &o.bucket, Key: &key})
+		_, err = o.s3.DeleteObjectTagging(ctx, &s3.DeleteObjectTaggingInput{Bucket: &o.buckets.Images, Key: &key})
 	} else {
-		_, err = o.s3.PutObjectTagging(ctx, &s3.PutObjectTaggingInput{Bucket: &o.bucket, Key: &key, Tagging: &s3types.Tagging{TagSet: kept}})
+		_, err = o.s3.PutObjectTagging(ctx, &s3.PutObjectTaggingInput{Bucket: &o.buckets.Images, Key: &key, Tagging: &s3types.Tagging{TagSet: kept}})
 	}
 	if isNoSuchKey(err) {
 		return false, fmt.Errorf("%w: %q", ErrImageGone, key)

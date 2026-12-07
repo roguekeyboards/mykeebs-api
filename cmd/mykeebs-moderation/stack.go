@@ -23,7 +23,7 @@ import (
 // template.yaml.
 type stack struct {
 	cfg      aws.Config
-	bucket   string
+	buckets  moderation.Buckets
 	logGroup string
 	function string
 	dlqURL   string
@@ -54,7 +54,7 @@ func resolveStack(ctx context.Context, cfg aws.Config, name string) (*stack, err
 		}
 	}
 	for _, logical := range []string{
-		"ImagesBucket", "ModerateFunctionLogGroup", "SwitchTable", "ECPartTable", "DeskmatTable", "ArtisanTable", "KeyboardTable",
+		"ImagesBucket", "UploadsBucket", "ModerateFunctionLogGroup", "SwitchTable", "ECPartTable", "DeskmatTable", "ArtisanTable", "KeyboardTable",
 		"KeycapSetTable", "BuildTable", "ProfileTable", "ProfileUsernameTable",
 		"ModerateFunction", "ModerationDLQ", "ImagesDistribution",
 	} {
@@ -67,7 +67,7 @@ func resolveStack(ctx context.Context, cfg aws.Config, name string) (*stack, err
 	return &stack{
 		cfg:        cfg,
 		expiryDays: expiryDays,
-		bucket:     ids["ImagesBucket"],
+		buckets:    moderation.Buckets{Images: ids["ImagesBucket"], Uploads: ids["UploadsBucket"]},
 		logGroup:   ids["ModerateFunctionLogGroup"],
 		function:   ids["ModerateFunction"],
 		dlqURL:     ids["ModerationDLQ"],
@@ -109,5 +109,5 @@ func (st *stack) dlq() *moderation.DLQ {
 
 func (st *stack) overrides() *moderation.Overrides {
 	reviews := moderation.NewReviewLog(cloudwatchlogs.NewFromConfig(st.cfg), st.logGroup)
-	return moderation.NewOverrides(s3.NewFromConfig(st.cfg), st.images, reviews, st.bucket, st.cdn)
+	return moderation.NewOverrides(s3.NewFromConfig(st.cfg), st.images, reviews, st.buckets, st.cdn)
 }

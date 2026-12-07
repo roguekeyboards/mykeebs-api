@@ -51,7 +51,7 @@ type rekognitionAPI interface {
 	DetectModerationLabels(ctx context.Context, in *rekognition.DetectModerationLabelsInput, opts ...func(*rekognition.Options)) (*rekognition.DetectModerationLabelsOutput, error)
 }
 
-// Buckets names the buckets a [Moderator] reads and writes.
+// Buckets names the images and uploads buckets.
 type Buckets struct {
 	Images  string
 	Uploads string
@@ -172,7 +172,7 @@ func (m *Moderator) moderate(ctx context.Context, bucket, key string) error {
 // without a file to serve, and the upload is deleted after.
 func (m *Moderator) ingest(ctx context.Context, log *slog.Logger, ref imagekey.Ref, key string, to repository.ImageStatus, reason *string) error {
 	if to == repository.ImageStatusApproved {
-		if err := m.copyToImages(ctx, key); err != nil {
+		if err := copyUpload(ctx, m.s3, m.buckets, key); err != nil {
 			return err
 		}
 	}
@@ -190,7 +190,7 @@ func (m *Moderator) ingest(ctx context.Context, log *slog.Logger, ref imagekey.R
 	if !ok {
 		return m.dropCopy(ctx, log, ref, key)
 	}
-	return m.delete(ctx, m.buckets.Uploads, key)
+	return deleteObject(ctx, m.s3, m.buckets.Uploads, key)
 }
 
 // dropCopy deletes the images-bucket copy of an upload whose approval
@@ -203,17 +203,17 @@ func (m *Moderator) dropCopy(ctx context.Context, log *slog.Logger, ref imagekey
 	}
 	if current && status == repository.ImageStatusApproved {
 		log.Info("the upload was already approved")
-		return m.delete(ctx, m.buckets.Uploads, key)
+		return deleteObject(ctx, m.s3, m.buckets.Uploads, key)
 	}
 	log.Info("dropping the decision: the image changed while it was moderated")
-	return m.delete(ctx, m.buckets.Images, key)
+	return deleteObject(ctx, m.s3, m.buckets.Images, key)
 }
 
-func (m *Moderator) copyToImages(ctx context.Context, key string) error {
-	_, err := m.s3.CopyObject(ctx, &s3.CopyObjectInput{
-		Bucket:            &m.buckets.Images,
+func copyUpload(ctx context.Context, client s3API, buckets Buckets, key string) error {
+	_, err := client.CopyObject(ctx, &s3.CopyObjectInput{
+		Bucket:            &buckets.Images,
 		Key:               &key,
-		CopySource:        aws.String(m.buckets.Uploads + "/" + url.PathEscape(key)),
+		CopySource:        aws.String(buckets.Uploads + "/" + url.PathEscape(key)),
 		ContentType:       aws.String("image/webp"),
 		Metadata:          map[string]string{ingestedKey: "true"},
 		MetadataDirective: s3types.MetadataDirectiveReplace,
@@ -224,8 +224,8 @@ func (m *Moderator) copyToImages(ctx context.Context, key string) error {
 	return nil
 }
 
-func (m *Moderator) delete(ctx context.Context, bucket, key string) error {
-	if _, err := m.s3.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: &bucket, Key: &key}); err != nil {
+func deleteObject(ctx context.Context, client s3API, bucket, key string) error {
+	if _, err := client.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: &bucket, Key: &key}); err != nil {
 		return fmt.Errorf("deleting %q from %s: %w", key, bucket, err)
 	}
 	return nil
