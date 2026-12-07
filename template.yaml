@@ -746,6 +746,9 @@ Resources:
           PROFILE_TABLE_NAME: !Ref ProfileTable
           PROFILE_USERNAME_TABLE_NAME: !Ref ProfileUsernameTable
           MODERATION_CALIBRATION: !Ref ModerationCalibration
+          # By name, like the policy below.
+          IMAGES_BUCKET_NAME: !Sub mykeebs-images-${AWS::AccountId}-${AWS::StackName}
+          UPLOADS_BUCKET_NAME: !Sub mykeebs-uploads-${AWS::AccountId}-${AWS::StackName}
       # The buckets are named by string, not !GetAtt: both already depend on
       # this function through their notifications.
       Policies:
@@ -756,6 +759,7 @@ Resources:
                 - s3:GetObject
                 - s3:PutObject
                 - s3:PutObjectTagging
+                - s3:DeleteObject
               Resource: !Sub "arn:aws:s3:::mykeebs-images-${AWS::AccountId}-${AWS::StackName}/*"
             - Effect: Allow
               Action:
