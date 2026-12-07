@@ -6,6 +6,7 @@ type Config struct {
 	OIDCAudience             string `env:"OIDC_AUDIENCE" required:""`
 	IDPConsentPublicToken    string `env:"IDP_CONSENT_PUBLIC_TOKEN" required:"" help:"IdP browser-SDK public token for the GET /authorize consent page."`
 	ImagesBucketName         string `env:"IMAGES_BUCKET_NAME" required:""`
+	UploadsBucketName        string `env:"UPLOADS_BUCKET_NAME" required:""`
 	ImagesBaseURL            string `env:"IMAGES_BASE_URL" required:"" help:"Base of image GET URLs, e.g. https://images.mykeebs.info."`
 	ImagesSigningKeyParam    string `env:"IMAGES_SIGNING_KEY_PARAM" required:"" help:"SSM parameter holding the image URL signing private key."`
 	ImagesSigningKeyIDParam  string `env:"IMAGES_SIGNING_KEY_ID_PARAM" required:"" help:"SSM parameter holding the signing key's CloudFront public key ID."`

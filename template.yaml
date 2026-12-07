@@ -954,6 +954,7 @@ Resources:
           OIDC_AUDIENCE: !Ref OidcAudience
           IDP_CONSENT_PUBLIC_TOKEN: !Ref IdpConsentPublicToken
           IMAGES_BUCKET_NAME: !Ref ImagesBucket
+          UPLOADS_BUCKET_NAME: !Ref UploadsBucket
           IMAGES_BASE_URL: !If
             - HasImagesBaseUrl
             - !Ref ImagesBaseUrl
@@ -981,7 +982,8 @@ Resources:
       # Hand-written, not SAM's S3CrudPolicy/DynamoDBReadPolicy (those grant
       # extra actions we don't need). Presigned upload URLs inherit this
       # role's permissions, hence PutObject; downloads go through
-      # ImagesDistribution instead. Delete is for the DELETE-image endpoints.
+      # ImagesDistribution instead. Delete is for the DELETE-image endpoints,
+      # which also delete a pending or rejected file from UploadsBucket.
       # GetObject is CopyObject's read of the source, when a switch split
       # copies the switch's image.
       # ListBucket and BatchWriteItem are for an account delete
@@ -997,8 +999,13 @@ Resources:
                 - s3:DeleteObject
               Resource: !Sub "${ImagesBucket.Arn}/*"
             - Effect: Allow
+              Action: s3:DeleteObject
+              Resource: !Sub "${UploadsBucket.Arn}/*"
+            - Effect: Allow
               Action: s3:ListBucket
-              Resource: !GetAtt ImagesBucket.Arn
+              Resource:
+                - !GetAtt ImagesBucket.Arn
+                - !GetAtt UploadsBucket.Arn
             - Effect: Allow
               Action: ssm:GetParameters
               Resource:
