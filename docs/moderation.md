@@ -6,7 +6,7 @@ How to review what the moderation function rejected, take down an image someone 
 
 1. A user uploads an image. It starts as **pending**: the owner sees it with a "pending review" badge, and nobody else sees it.
 2. The moderation function sends it to Amazon Rekognition and marks it **approved** (visible to everyone) or **rejected** (the owner sees a placeholder with the rejection reason, and nobody else sees anything).
-3. A rejected image's file is tagged `moderation=rejected`. The bucket's lifecycle rule deletes tagged files 30 days after **upload** (`UploadExpirationDays`). The database entry stays, so the owner keeps seeing the placeholder.
+3. A rejected upload's file stays in the uploads bucket, which deletes every file 30 days after **upload** (`UploadExpirationDays`). An approved one moves to the images bucket, where it's served from. A rejected file in the images bucket (a takedown, or an image uploaded straight there) is tagged `moderation=rejected` instead, and deleted on the same schedule. Either way the database entry stays, so the owner keeps seeing the placeholder.
 
 Your job is to look at each rejection before its file is deleted: **uphold** it if it's right, **approve** it if it's a false positive. You can also **reject** (take down) an approved image after a report.
 
@@ -41,7 +41,7 @@ For each row:
 1. **Look at it:** `mise run moderation-view [env] <key>` opens the image in your browser through a 5-minute link. This works even though the site won't show a rejected image.
 2. **Decide:**
    - The rejection is right: `mise run moderation-uphold [env] <key>`. Nothing changes for the image; the row just leaves your queue. The file is still deleted on schedule.
-   - It's a false positive: `mise run moderation-approve [env] <key>`. The image becomes visible to everyone and its file no longer expires.
+   - It's a false positive: `mise run moderation-approve [env] <key>`. The image becomes visible to everyone and its file moves to the images bucket, or loses its tag there, so it no longer expires.
 
 The queue is empty when the list says `No rejections awaiting review in the last 31d.` Rows also drop off by themselves when the owner deletes or replaces the image, since there's nothing left to decide.
 
