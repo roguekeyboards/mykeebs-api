@@ -126,9 +126,6 @@ if [[ -z "$IMAGES_CERT" || "$IMAGES_CERT" == None ]]; then
     --query CertificateArn --output text)
 fi
 
-# ApiReservedConcurrency is set only because floci can't deploy its empty
-# default: it resolves the AWS::NoValue to "" and fails to parse it as an
-# integer. Drop it once floci omits the property instead.
 sam deploy \
   --stack-name "$STACK" \
   --no-confirm-changeset --no-fail-on-empty-changeset \
@@ -144,8 +141,7 @@ sam deploy \
     "DailyUploadLimit=1000000" \
     "ImagesDomainName=$IMAGES_DOMAIN" \
     "ImagesDomainCertificateArn=$IMAGES_CERT" \
-    "ImagesBaseUrl=https://images.$ENDPOINT_HOST" \
-    "ApiReservedConcurrency=50"
+    "ImagesBaseUrl=https://images.$ENDPOINT_HOST"
 
 scripts/docker-cleanup.sh
 
