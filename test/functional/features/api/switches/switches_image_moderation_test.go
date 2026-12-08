@@ -14,7 +14,7 @@ import (
 
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support/api"
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support/db"
-	"github.com/roguekeyboards/mykeebs-api/test/functional/support/moderation"
+	"github.com/roguekeyboards/mykeebs-api/test/functional/support/images"
 )
 
 type switchImage struct {
@@ -102,11 +102,11 @@ var _ = Describe("Moderating an uploaded switch image", func() {
 		Context("given nothing has been uploaded to it yet", func() {
 			Context("given the caller is the owner", func() {
 				When("getting the switch", func() {
-					It("shows the image as pending, with a URL", func(ctx SpecContext) {
+					It("shows the image as pending, with no URL", func(ctx SpecContext) {
 						img := getImage(ctx, ownerToken)
 						Expect(img).NotTo(BeNil())
 						Expect(img.Status).To(HaveValue(Equal("pending")))
-						Expect(img.URL).NotTo(BeNil())
+						Expect(img.URL).To(BeNil())
 						Expect(img.RejectionReason).To(BeNil())
 					})
 				})
@@ -171,12 +171,12 @@ var _ = Describe("Moderating an uploaded switch image", func() {
 					put(ctx, "image/webp", data)
 				})
 
-				It("rejects it as too_large, and tags the file to expire", func(ctx SpecContext) {
+				It("rejects it as too_large, and leaves the file in the uploads bucket to expire", func(ctx SpecContext) {
 					By("rejecting it as too_large")
 					awaitStatus(ctx, HaveField("Status", "rejected"), HaveField("RejectionReason", "too_large"))
 
-					By("tagging the file for the bucket's expiry rule")
-					Expect(moderation.ObjectTags(ctx, key)).To(HaveKeyWithValue("moderation", "rejected"))
+					By("leaving the file in the uploads bucket")
+					Expect(images.UploadExists(ctx, key)).To(BeTrue())
 				})
 			})
 		})
@@ -191,12 +191,12 @@ var _ = Describe("Moderating an uploaded switch image", func() {
 					put(ctx, "image/webp", api.TestJPEG)
 				})
 
-				It("rejects it as not_webp, and tags the file to expire", func(ctx SpecContext) {
+				It("rejects it as not_webp, and leaves the file in the uploads bucket to expire", func(ctx SpecContext) {
 					By("rejecting it as not_webp")
 					awaitStatus(ctx, HaveField("Status", "rejected"), HaveField("RejectionReason", "not_webp"))
 
-					By("tagging the file for the bucket's expiry rule")
-					Expect(moderation.ObjectTags(ctx, key)).To(HaveKeyWithValue("moderation", "rejected"))
+					By("leaving the file in the uploads bucket")
+					Expect(images.UploadExists(ctx, key)).To(BeTrue())
 				})
 			})
 		})

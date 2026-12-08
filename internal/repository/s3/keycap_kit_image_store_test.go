@@ -61,7 +61,7 @@ func (s *KeycapKitImageStoreSuite) TestSignGet_SignerError_Propagates() {
 func (s *KeycapKitImageStoreSuite) TestPresignPut_Succeeds() {
 	s.mockPresign.EXPECT().
 		PresignPutObject(mock.Anything, mock.MatchedBy(func(in *s3.PutObjectInput) bool {
-			return *in.Bucket == "images-bucket" && *in.Key == "keycap-sets/alice/ks1/kits/kit1/image/up1" && *in.ContentType == "image/png" &&
+			return *in.Bucket == "uploads-bucket" && *in.Key == "keycap-sets/alice/ks1/kits/kit1/image/up1" && *in.ContentType == "image/png" &&
 				*in.ContentLength == 1234 && *in.IfNoneMatch == "*"
 		})).
 		Return(&v4.PresignedHTTPRequest{URL: "https://example.com/presigned-put"}, nil)

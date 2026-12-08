@@ -27,8 +27,9 @@ func (s ImageStatus) VisibleTo(isOwner bool) bool {
 	return isOwner || s.Effective() == ImageStatusApproved
 }
 
-// Downloadable reports whether an image with status s may be served: a
-// rejected image never is, even to its owner.
+// Downloadable reports whether an image with status s may be served: only
+// an approved one is, even to its owner, since a pending one isn't in the
+// images bucket yet.
 func (s ImageStatus) Downloadable() bool {
-	return s.Effective() != ImageStatusRejected
+	return s.Effective() == ImageStatusApproved
 }

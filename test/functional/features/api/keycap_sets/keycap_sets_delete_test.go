@@ -95,20 +95,7 @@ var _ = Describe("Deleting a keycap set", func() {
 				Expect(err).NotTo(HaveOccurred())
 				Expect(putResp.StatusCode).To(Equal(http.StatusOK))
 
-				getResp, err := client.Get(ctx, ownerID, keycapSetID, ownerToken)
-				Expect(err).NotTo(HaveOccurred())
-
-				var set struct {
-					Kits []struct {
-						Image *struct {
-							URL string `json:"url"`
-						} `json:"image"`
-					} `json:"kits"`
-				}
-				Expect(json.NewDecoder(getResp.Body).Decode(&set)).To(Succeed())
-				Expect(set.Kits).To(HaveLen(1))
-				Expect(set.Kits[0].Image).NotTo(BeNil())
-				imageGetURL = set.Kits[0].Image.URL
+				imageGetURL = awaitKitImageURL(ctx, client, ownerID, keycapSetID, created.KitID, ownerToken)
 			})
 
 			When("deleting the keycap set", func() {

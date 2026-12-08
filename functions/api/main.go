@@ -72,7 +72,10 @@ func main() {
 	uploads := uploadlimit.New(dynamo.NewUploadCounter(dynamoClient, cfg.UploadCounterTableName), cfg.DailyUploadLimit)
 
 	s3Client := s3.NewFromConfig(awsCfg)
-	presignClient := s3.NewPresignClient(s3Client)
+	uploadPresigner, err := imagestore.NewUploadPresigner(awsCfg, cfg.UploadsBaseURL)
+	if err != nil {
+		log.Fatalf("configuring image uploads: %v", err)
+	}
 
 	keyID, key, err := loadImageSigningKey(ctx, ssm.NewFromConfig(awsCfg), cfg.ImagesSigningKeyParam, cfg.ImagesSigningKeyIDParam)
 	if err != nil {
@@ -82,14 +85,14 @@ func main() {
 	cdn := cloudfront.NewInvalidator(awscloudfront.NewFromConfig(awsCfg), cfg.ImagesDistributionID)
 
 	buckets := imagestore.Buckets{Images: cfg.ImagesBucketName, Uploads: cfg.UploadsBucketName}
-	keycapKitImageStore := imagestore.NewKeycapKitImageStore(s3Client, presignClient, buckets, getSigner, cdn)
-	buildImageStore := imagestore.NewBuildImageStore(s3Client, presignClient, buckets, getSigner, cdn)
-	keyboardImageStore := imagestore.NewKeyboardImageStore(s3Client, presignClient, buckets, getSigner, cdn)
-	switchImageStore := imagestore.NewSwitchImageStore(s3Client, presignClient, buckets, getSigner, cdn)
-	ecPartImageStore := imagestore.NewECPartImageStore(s3Client, presignClient, buckets, getSigner, cdn)
-	deskmatImageStore := imagestore.NewDeskmatImageStore(s3Client, presignClient, buckets, getSigner, cdn)
-	artisanImageStore := imagestore.NewArtisanImageStore(s3Client, presignClient, buckets, getSigner, cdn)
-	profileImageStore := imagestore.NewProfileImageStore(s3Client, presignClient, buckets, getSigner, cdn)
+	keycapKitImageStore := imagestore.NewKeycapKitImageStore(s3Client, uploadPresigner, buckets, getSigner, cdn)
+	buildImageStore := imagestore.NewBuildImageStore(s3Client, uploadPresigner, buckets, getSigner, cdn)
+	keyboardImageStore := imagestore.NewKeyboardImageStore(s3Client, uploadPresigner, buckets, getSigner, cdn)
+	switchImageStore := imagestore.NewSwitchImageStore(s3Client, uploadPresigner, buckets, getSigner, cdn)
+	ecPartImageStore := imagestore.NewECPartImageStore(s3Client, uploadPresigner, buckets, getSigner, cdn)
+	deskmatImageStore := imagestore.NewDeskmatImageStore(s3Client, uploadPresigner, buckets, getSigner, cdn)
+	artisanImageStore := imagestore.NewArtisanImageStore(s3Client, uploadPresigner, buckets, getSigner, cdn)
+	profileImageStore := imagestore.NewProfileImageStore(s3Client, uploadPresigner, buckets, getSigner, cdn)
 	ownerImageStore := imagestore.NewOwnerImageStore(s3Client, buckets, cdn)
 
 	var deleteNotices accountdelete.Notifier

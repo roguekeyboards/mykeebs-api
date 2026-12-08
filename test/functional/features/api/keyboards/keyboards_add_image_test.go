@@ -99,20 +99,21 @@ var _ = Describe("Adding an image to a keyboard", func() {
 						Expect(err).NotTo(HaveOccurred())
 						Expect(putResp.StatusCode).To(Equal(http.StatusOK))
 
-						By("showing the image, as a signed image URL, embedded in a follow-up GetKeyboard")
-						getResp, err := client.Get(ctx, ownerID, keyboardID, ownerToken)
-						Expect(err).NotTo(HaveOccurred())
-
+						By("showing the image, once approved, as a signed image URL embedded in a follow-up GetKeyboard")
 						var keyboard struct {
 							Images []struct {
 								ImageID string `json:"image_id"`
 								URL     string `json:"url"`
 							} `json:"images"`
 						}
-						Expect(json.NewDecoder(getResp.Body).Decode(&keyboard)).To(Succeed())
-						Expect(keyboard.Images).To(HaveLen(1))
+						Eventually(func(g Gomega) {
+							getResp, err := client.Get(ctx, ownerID, keyboardID, ownerToken)
+							g.Expect(err).NotTo(HaveOccurred())
+							g.Expect(json.NewDecoder(getResp.Body).Decode(&keyboard)).To(Succeed())
+							g.Expect(keyboard.Images).To(HaveLen(1))
+							g.Expect(keyboard.Images[0].URL).NotTo(BeEmpty())
+						}).WithTimeout(90 * time.Second).WithPolling(time.Second).Should(Succeed())
 						Expect(keyboard.Images[0].ImageID).To(Equal(created.ImageID))
-						Expect(keyboard.Images[0].URL).NotTo(BeEmpty())
 
 						By("fetching the signed image URL and getting back the exact bytes that were uploaded")
 						getImageResp, err := api.DoBlob(ctx, http.MethodGet, keyboard.Images[0].URL, "", nil)

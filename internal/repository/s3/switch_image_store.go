@@ -24,7 +24,7 @@ type SwitchImageStore struct {
 var _ repository.SwitchImageStore = (*SwitchImageStore)(nil)
 
 // NewSwitchImageStore returns a SwitchImageStore backed by client.
-func NewSwitchImageStore(client *s3.Client, presign *s3.PresignClient, buckets Buckets, get *cloudfront.GetSigner, cdn *cloudfront.Invalidator) *SwitchImageStore {
+func NewSwitchImageStore(client *s3.Client, presign *UploadPresigner, buckets Buckets, get *cloudfront.GetSigner, cdn *cloudfront.Invalidator) *SwitchImageStore {
 	return &SwitchImageStore{
 		client:  client,
 		presign: presign,
@@ -42,14 +42,14 @@ func (s *SwitchImageStore) SignGet(_ context.Context, key repository.SwitchImage
 // PresignPut implements repository.SwitchImageStore.
 func (s *SwitchImageStore) PresignPut(ctx context.Context, key repository.SwitchImageKey, contentType string, size int64) (string, error) {
 	req, err := s.presign.PresignPutObject(ctx, &s3.PutObjectInput{
-		Bucket:        aws.String(s.buckets.Images),
+		Bucket:        aws.String(s.buckets.Uploads),
 		Key:           aws.String(string(key)),
 		ContentType:   aws.String(contentType),
 		ContentLength: aws.Int64(size),
 		IfNoneMatch:   aws.String("*"),
 	})
 	if err != nil {
-		return "", fmt.Errorf("presigning PUT s3://%s/%s (content-type %q, %d bytes): %w", s.buckets.Images, key, contentType, size, err)
+		return "", fmt.Errorf("presigning PUT s3://%s/%s (content-type %q, %d bytes): %w", s.buckets.Uploads, key, contentType, size, err)
 	}
 
 	return req.URL, nil

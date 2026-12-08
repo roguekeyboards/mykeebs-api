@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
+	"time"
 
 	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
@@ -13,16 +14,22 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support/db"
 )
 
-func getAvatarURL(ctx SpecContext, client *api.ProfilesClient, identifier, token string) string {
-	resp, err := client.Get(ctx, identifier, token)
-	Expect(err).NotTo(HaveOccurred())
-	defer func() { _ = resp.Body.Close() }()
-	Expect(resp.StatusCode).To(Equal(http.StatusOK))
+func awaitAvatarURL(ctx SpecContext, client *api.ProfilesClient, identifier, token string) string {
+	GinkgoHelper()
+	var avatarURL string
+	Eventually(func(g Gomega) {
+		resp, err := client.Get(ctx, identifier, token)
+		g.Expect(err).NotTo(HaveOccurred())
+		defer func() { _ = resp.Body.Close() }()
+		g.Expect(resp.StatusCode).To(Equal(http.StatusOK))
 
-	var got profileBody
-	Expect(json.NewDecoder(resp.Body).Decode(&got)).To(Succeed())
-	Expect(got.Avatar).NotTo(BeNil())
-	return got.Avatar.URL
+		var got profileBody
+		g.Expect(json.NewDecoder(resp.Body).Decode(&got)).To(Succeed())
+		g.Expect(got.Avatar).NotTo(BeNil())
+		g.Expect(got.Avatar.URL).NotTo(BeEmpty())
+		avatarURL = got.Avatar.URL
+	}).WithTimeout(90 * time.Second).WithPolling(time.Second).Should(Succeed())
+	return avatarURL
 }
 
 var _ = Describe("A profile's avatar URL", func() {
@@ -69,8 +76,8 @@ var _ = Describe("A profile's avatar URL", func() {
 			var firstURL, secondURL string
 
 			BeforeEach(func(ctx SpecContext) {
-				firstURL = getAvatarURL(ctx, client, ownerID, ownerToken)
-				secondURL = getAvatarURL(ctx, client, ownerID, ownerToken)
+				firstURL = awaitAvatarURL(ctx, client, ownerID, ownerToken)
+				secondURL = awaitAvatarURL(ctx, client, ownerID, ownerToken)
 			})
 
 			It("returns the same avatar URL both times", func() {

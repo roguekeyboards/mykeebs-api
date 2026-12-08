@@ -113,18 +113,25 @@ aws s3 cp "$OIDC_DIR/jwks.json" \
 scripts/bootstrap.sh floci >/dev/null
 
 # floci serves a distribution's aliases on its own port, which the
-# distribution's domain can't carry, so ImagesBaseUrl adds it. floci's ACM
-# issues the alias's certificate at once, with no validation, and the test CA
-# above already covers the name.
+# distribution's domain can't carry, so ImagesBaseUrl and UploadsBaseUrl add
+# it. floci's ACM issues each alias's certificate at once, with no
+# validation, and the test CA above already covers the names.
 ENDPOINT_HOST=${ENDPOINT#*://}
+cert() {
+  local arn
+  arn=$(aws acm list-certificates --region us-east-1 \
+    --query "CertificateSummaryList[?DomainName=='$1'].CertificateArn | [0]" --output text)
+  if [[ -z "$arn" || "$arn" == None ]]; then
+    arn=$(aws acm request-certificate --region us-east-1 \
+      --domain-name "$1" --validation-method DNS \
+      --query CertificateArn --output text)
+  fi
+  echo "$arn"
+}
 IMAGES_DOMAIN="images.${ENDPOINT_HOST%%:*}"
-IMAGES_CERT=$(aws acm list-certificates --region us-east-1 \
-  --query "CertificateSummaryList[?DomainName=='$IMAGES_DOMAIN'].CertificateArn | [0]" --output text)
-if [[ -z "$IMAGES_CERT" || "$IMAGES_CERT" == None ]]; then
-  IMAGES_CERT=$(aws acm request-certificate --region us-east-1 \
-    --domain-name "$IMAGES_DOMAIN" --validation-method DNS \
-    --query CertificateArn --output text)
-fi
+UPLOADS_DOMAIN="uploads.${ENDPOINT_HOST%%:*}"
+IMAGES_CERT=$(cert "$IMAGES_DOMAIN")
+UPLOADS_CERT=$(cert "$UPLOADS_DOMAIN")
 
 sam deploy \
   --stack-name "$STACK" \
@@ -141,7 +148,10 @@ sam deploy \
     "DailyUploadLimit=1000000" \
     "ImagesDomainName=$IMAGES_DOMAIN" \
     "ImagesDomainCertificateArn=$IMAGES_CERT" \
-    "ImagesBaseUrl=https://images.$ENDPOINT_HOST"
+    "ImagesBaseUrl=https://images.$ENDPOINT_HOST" \
+    "UploadsDomainName=$UPLOADS_DOMAIN" \
+    "UploadsDomainCertificateArn=$UPLOADS_CERT" \
+    "UploadsBaseUrl=https://uploads.$ENDPOINT_HOST"
 
 scripts/docker-cleanup.sh
 
@@ -174,6 +184,7 @@ export MYKEEBS_UPLOAD_COUNTER_TABLE_NAME=$(out UploadCounterTableName)
 export MYKEEBS_IMAGES_BUCKET_NAME=$IMAGES_BUCKET
 export MYKEEBS_UPLOADS_BUCKET_NAME=$(out UploadsBucketName)
 export MYKEEBS_IMAGES_DOMAIN=$(out ImagesDomain)
+export MYKEEBS_UPLOADS_DOMAIN=$(out UploadsDomain)
 export MYKEEBS_IMAGES_DISTRIBUTION_ID=$(out ImagesDistributionId)
 export MYKEEBS_IMAGES_INVALIDATION=true
 export MYKEEBS_ALARM_TOPIC_ARN=$(out AlarmTopicArn)

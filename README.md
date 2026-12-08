@@ -8,7 +8,7 @@ It exposes two first-class APIs — REST and an MCP server, so you can manage yo
 
 **A single Lambda function serves everything** — every REST route and the MCP endpoint, across every entity. REST and MCP share one service/repository layer, one auth path, one logging setup: a fix or a new capability lands in both interfaces at once, with nothing to keep in sync by hand.
 
-**Uploaded images are moderated by a second, event-driven Lambda function.** Each upload to the images bucket invokes it; it sends the image to Amazon Rekognition and marks it approved or rejected. It shares the repository layer with the API function but nothing else: it serves no routes and runs only when an image arrives.
+**Uploaded images are moderated by a second, event-driven Lambda function.** Each upload lands in a staging uploads bucket, through its own CloudFront distribution, and invokes it; it checks the file, sends it to Amazon Rekognition, and marks it approved or rejected, copying an approved one into the images bucket it's served from. It shares the repository layer with the API function but nothing else: it serves no routes and runs only when an image arrives.
 
 **The Lambda ships as a container image running a plain `net/http` server**, via [`aws-lambda-web-adapter`](https://github.com/awslabs/aws-lambda-web-adapter). The Go application itself has zero AWS/Lambda SDK imports — the entrypoint just calls `http.ListenAndServe`. The same binary runs unmodified behind any other HTTP-speaking host, not just Lambda.
 

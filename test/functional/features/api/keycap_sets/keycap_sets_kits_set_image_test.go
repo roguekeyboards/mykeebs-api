@@ -81,26 +81,11 @@ var _ = Describe("Setting a keycap kit's image", func() {
 						Expect(err).NotTo(HaveOccurred())
 						Expect(putResp.StatusCode).To(Equal(http.StatusOK))
 
-						By("showing the kit's image, as a signed image URL, embedded in a follow-up GetKeycapSet")
-						getResp, err := client.Get(ctx, ownerID, keycapSetID, ownerToken)
-						Expect(err).NotTo(HaveOccurred())
-
-						var set struct {
-							Kits []struct {
-								KitID string `json:"kit_id"`
-								Image *struct {
-									URL string `json:"url"`
-								} `json:"image"`
-							} `json:"kits"`
-						}
-						Expect(json.NewDecoder(getResp.Body).Decode(&set)).To(Succeed())
-						Expect(set.Kits).To(HaveLen(1))
-						Expect(set.Kits[0].KitID).To(Equal(kitID))
-						Expect(set.Kits[0].Image).NotTo(BeNil())
-						Expect(set.Kits[0].Image.URL).NotTo(BeEmpty())
+						By("showing the kit's image, once approved, as a signed image URL embedded in a follow-up GetKeycapSet")
+						imageURL := awaitKitImageURL(ctx, client, ownerID, keycapSetID, kitID, ownerToken)
 
 						By("fetching the signed image URL and getting back the exact bytes that were uploaded")
-						getImageResp, err := api.DoBlob(ctx, http.MethodGet, set.Kits[0].Image.URL, "", nil)
+						getImageResp, err := api.DoBlob(ctx, http.MethodGet, imageURL, "", nil)
 						Expect(err).NotTo(HaveOccurred())
 						Expect(getImageResp.StatusCode).To(Equal(http.StatusOK))
 

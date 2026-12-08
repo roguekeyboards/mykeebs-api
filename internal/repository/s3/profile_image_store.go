@@ -23,7 +23,7 @@ type ProfileImageStore struct {
 var _ repository.ProfileImageStore = (*ProfileImageStore)(nil)
 
 // NewProfileImageStore returns a ProfileImageStore backed by client.
-func NewProfileImageStore(client *s3.Client, presign *s3.PresignClient, buckets Buckets, get *cloudfront.GetSigner, cdn *cloudfront.Invalidator) *ProfileImageStore {
+func NewProfileImageStore(client *s3.Client, presign *UploadPresigner, buckets Buckets, get *cloudfront.GetSigner, cdn *cloudfront.Invalidator) *ProfileImageStore {
 	return &ProfileImageStore{
 		client:  client,
 		presign: presign,
@@ -41,14 +41,14 @@ func (s *ProfileImageStore) SignGet(_ context.Context, key repository.ProfileIma
 // PresignPut implements repository.ProfileImageStore.
 func (s *ProfileImageStore) PresignPut(ctx context.Context, key repository.ProfileImageKey, contentType string, size int64) (string, error) {
 	req, err := s.presign.PresignPutObject(ctx, &s3.PutObjectInput{
-		Bucket:        aws.String(s.buckets.Images),
+		Bucket:        aws.String(s.buckets.Uploads),
 		Key:           aws.String(string(key)),
 		ContentType:   aws.String(contentType),
 		ContentLength: aws.Int64(size),
 		IfNoneMatch:   aws.String("*"),
 	})
 	if err != nil {
-		return "", fmt.Errorf("presigning PUT s3://%s/%s (content-type %q, %d bytes): %w", s.buckets.Images, key, contentType, size, err)
+		return "", fmt.Errorf("presigning PUT s3://%s/%s (content-type %q, %d bytes): %w", s.buckets.Uploads, key, contentType, size, err)
 	}
 
 	return req.URL, nil

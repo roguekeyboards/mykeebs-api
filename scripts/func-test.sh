@@ -26,6 +26,7 @@ fi
 : "${MYKEEBS_OIDC_AUDIENCE:?run scripts/func-setup.sh first}"
 : "${MYKEEBS_OIDC_SIGNING_KEY_PATH:?run scripts/func-setup.sh first}"
 : "${MYKEEBS_IMAGES_DOMAIN:?run scripts/func-setup.sh first}"
+: "${MYKEEBS_UPLOADS_DOMAIN:?run scripts/func-setup.sh first}"
 export AWS_ACCESS_KEY_ID="${AWS_ACCESS_KEY_ID:-test}"
 export AWS_SECRET_ACCESS_KEY="${AWS_SECRET_ACCESS_KEY:-test}"
 export AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-us-east-2}"
