@@ -293,11 +293,7 @@ Resources:
         PriceClass: PriceClass_100
         HttpVersion: http2and3
         IPV6Enabled: true
-        # A list around the !If, not an !If returning a list: floci's
-        # provisioner drops Aliases given as any intrinsic. With no domain the
-        # NoValue leaves an empty list, which CloudFront treats as no aliases.
-        Aliases:
-          - !If [HasImagesDomain, !Ref ImagesDomainName, !Ref AWS::NoValue]
+        Aliases: !If [HasImagesDomain, [!Ref ImagesDomainName], !Ref AWS::NoValue]
         ViewerCertificate: !If
           - HasImagesDomain
           - AcmCertificateArn: !Ref ImagesDomainCertificateArn
@@ -396,8 +392,7 @@ Resources:
         PriceClass: PriceClass_100
         HttpVersion: http2and3
         IPV6Enabled: true
-        Aliases:
-          - !If [HasUploadsDomain, !Ref UploadsDomainName, !Ref AWS::NoValue]
+        Aliases: !If [HasUploadsDomain, [!Ref UploadsDomainName], !Ref AWS::NoValue]
         ViewerCertificate: !If
           - HasUploadsDomain
           - AcmCertificateArn: !Ref UploadsDomainCertificateArn
