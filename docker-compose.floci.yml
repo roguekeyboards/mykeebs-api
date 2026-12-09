@@ -31,6 +31,8 @@ services:
       # Check SigV4 signatures, so a presigned PUT whose body length differs
       # from the signed Content-Length is refused here as it is on AWS.
       - FLOCI_AUTH_VALIDATE_SIGNATURES=true
+      # Enforce bucket policies and public access blocks, as S3 does.
+      - FLOCI_SERVICES_S3_ENFORCE_AUTH=true
       # floci revokes a Lambda's execution-role credentials when it stops the
       # container, and it stops surplus containers as soon as the per-function
       # warm pool is full. Under parallel Ginkgo runs that kills presigned PUT

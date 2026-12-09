@@ -137,8 +137,8 @@ Parameters:
     Default: 30
     MinValue: 1
     Description: >-
-      Days before a lifecycle rule deletes a file left in the uploads bucket,
-      or a rejected image in the images bucket.
+      Days before a lifecycle rule deletes a file left in the uploads bucket:
+      a rejected or abandoned upload, or a taken-down image.
   ModerationCalibration:
     Type: String
     Default: 'false'
@@ -240,8 +240,6 @@ Resources:
   # Stack-scoped (no per-bucket cost, keeps environments isolated).
   ImagesBucket:
     Type: AWS::S3::Bucket
-    # S3 checks it may invoke the function when the notification is set.
-    DependsOn: ModerateFunctionS3Permission
     Properties:
       # AccountId+StackName suffix: S3 bucket names are globally unique, and
       # multiple mykeebs-api-pr-<N> stacks share the mykeebs-api-ci account.
@@ -255,28 +253,6 @@ Resources:
         ServerSideEncryptionConfiguration:
           - ServerSideEncryptionByDefault:
               SSEAlgorithm: AES256
-      # Lets browsers preflight the presigned-URL PUT upload. Authz is the
-      # presigned URL itself, not CORS.
-      CorsConfiguration:
-        CorsRules:
-          - AllowedOrigins: ["*"]
-            AllowedMethods: [PUT]
-            AllowedHeaders: ["*"]
-            ExposedHeaders: [ETag]
-            MaxAge: 3000
-      NotificationConfiguration:
-        LambdaConfigurations:
-          - Event: s3:ObjectCreated:*
-            Function: !GetAtt ModerateFunction.Arn
-      # The moderation function tags each image it rejects.
-      LifecycleConfiguration:
-        Rules:
-          - Id: expire-rejected-images
-            Status: Enabled
-            TagFilters:
-              - Key: moderation
-                Value: rejected
-            ExpirationInDays: !Ref UploadExpirationDays
 
   ImagesOriginAccessControl:
     Type: AWS::CloudFront::OriginAccessControl
@@ -325,9 +301,6 @@ Resources:
           TrustedKeyGroups:
             - !Ref ImagesKeyGroupId
 
-  # The moderation function tags each image it rejects, and a takedown tags
-  # an approved one, so the distribution can't fetch either from the bucket.
-  # Copies already at the edge stay until they're invalidated or expire.
   ImagesBucketPolicy:
     Type: AWS::S3::BucketPolicy
     Properties:
@@ -344,15 +317,6 @@ Resources:
             Condition:
               StringEquals:
                 AWS:SourceArn: !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${ImagesDistribution}
-          - Sid: NoRejectedImages
-            Effect: Deny
-            Principal:
-              Service: cloudfront.amazonaws.com
-            Action: s3:GetObject
-            Resource: !Sub "${ImagesBucket.Arn}/*"
-            Condition:
-              StringEquals:
-                s3:ExistingObjectTag/moderation: rejected
 
   # Staging for image uploads, which reach it through UploadsDistribution.
   UploadsBucket:
@@ -720,9 +684,9 @@ Resources:
     Properties:
       MessageRetentionPeriod: 1209600
 
-  # Invoked by ImagesBucket and UploadsBucket for every uploaded image;
-  # marks it approved or rejected - see internal/moderation. Packaged as a
-  # container image like ApiFunction, without the web adapter. No
+  # Invoked by UploadsBucket for every uploaded image; marks it approved or
+  # rejected - see internal/moderation. Packaged as a container image like
+  # ApiFunction, without the web adapter. No
   # ReservedConcurrentExecutions: setting it to 0 by hand is the pause
   # switch, and a deploy mustn't undo a pause.
   ModerateFunction:
@@ -750,16 +714,14 @@ Resources:
           # By name, like the policy below.
           IMAGES_BUCKET_NAME: !Sub mykeebs-images-${AWS::AccountId}-${AWS::StackName}
           UPLOADS_BUCKET_NAME: !Sub mykeebs-uploads-${AWS::AccountId}-${AWS::StackName}
-      # The buckets are named by string, not !GetAtt: both already depend on
-      # this function through their notifications.
+      # The buckets are named by string, not !GetAtt: UploadsBucket already
+      # depends on this function through its notification.
       Policies:
         - Version: "2012-10-17"
           Statement:
             - Effect: Allow
               Action:
-                - s3:GetObject
                 - s3:PutObject
-                - s3:PutObjectTagging
                 - s3:DeleteObject
               Resource: !Sub "arn:aws:s3:::mykeebs-images-${AWS::AccountId}-${AWS::StackName}/*"
             - Effect: Allow
@@ -796,15 +758,6 @@ Resources:
       Dockerfile: functions/moderate/Dockerfile
       DockerContext: .
       DockerTag: latest
-
-  ModerateFunctionS3Permission:
-    Type: AWS::Lambda::Permission
-    Properties:
-      Action: lambda:InvokeFunction
-      FunctionName: !GetAtt ModerateFunction.Arn
-      Principal: s3.amazonaws.com
-      SourceAccount: !Ref AWS::AccountId
-      SourceArn: !Sub "arn:aws:s3:::mykeebs-images-${AWS::AccountId}-${AWS::StackName}"
 
   ModerateFunctionUploadsPermission:
     Type: AWS::Lambda::Permission

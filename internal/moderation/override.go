@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 
@@ -60,10 +60,9 @@ func (o *Overrides) Uphold(ctx context.Context, key string) error {
 }
 
 // Approve marks a rejected image approved and puts its file back where
-// it's served: a file in the uploads bucket is copied to the images bucket
-// and then deleted, and one in the images bucket loses the tag that would
-// expire it. already reports an image that was already approved, and
-// restored whether its file was put back.
+// it's served: it's copied from the uploads bucket to the images bucket,
+// then deleted from the uploads bucket. already reports an image that was
+// already approved, and restored whether its file was put back.
 //
 // The status is read first, so a key no item holds is reported as such
 // rather than as an expired file. The file is put back before the status
@@ -83,13 +82,13 @@ func (o *Overrides) Approve(ctx context.Context, key string) (already, restored 
 	if err != nil {
 		return false, false, err
 	}
-	if uploaded {
-		restored, err = o.restoreUpload(ctx, key, upload, already)
-	} else {
-		restored, err = o.restoreTagged(ctx, key)
-	}
-	if err != nil {
-		return false, false, err
+	switch {
+	case uploaded:
+		if restored, err = o.restoreUpload(ctx, key, upload, already); err != nil {
+			return false, false, err
+		}
+	case !already:
+		return false, false, fmt.Errorf("%w: %q", ErrImageGone, key)
 	}
 	if !already {
 		if already, err = o.override(ctx, ref, key, from, to, nil); err != nil {
@@ -116,20 +115,6 @@ func (o *Overrides) restoreUpload(ctx context.Context, key string, upload *s3.He
 	return true, copyUpload(ctx, o.s3, o.buckets, key)
 }
 
-func (o *Overrides) restoreTagged(ctx context.Context, key string) (bool, error) {
-	head, found, err := o.head(ctx, o.buckets.Images, key)
-	if err != nil {
-		return false, err
-	}
-	if !found {
-		return false, fmt.Errorf("%w: %q", ErrImageGone, key)
-	}
-	if err := o.checkNotExpired(key, head); err != nil {
-		return false, err
-	}
-	return o.untagRejected(ctx, key)
-}
-
 func (o *Overrides) head(ctx context.Context, bucket, key string) (out *s3.HeadObjectOutput, found bool, err error) {
 	out, err = o.s3.HeadObject(ctx, &s3.HeadObjectInput{Bucket: &bucket, Key: &key})
 	if _, ok := errors.AsType[*s3types.NotFound](err); ok {
@@ -152,7 +137,7 @@ func (o *Overrides) checkNotExpired(key string, head *s3.HeadObjectOutput) error
 }
 
 // expiryDate reads the expiry-date out of an x-amz-expiration header, e.g.
-// expiry-date="Fri, 23 Dec 2012 00:00:00 GMT", rule-id="expire-rejected-images".
+// expiry-date="Fri, 23 Dec 2012 00:00:00 GMT", rule-id="expire-uploads".
 func expiryDate(header string) (time.Time, bool) {
 	m := expiryDatePattern.FindStringSubmatch(header)
 	if m == nil {
@@ -165,23 +150,22 @@ func expiryDate(header string) (time.Time, bool) {
 var expiryDatePattern = regexp.MustCompile(`expiry-date="([^"]+)"`)
 
 // Reject takes down an approved image: it marks it rejected with reason
-// and tags it to expire like any other rejection, keeping any other tags.
-// The lifecycle rule counts from upload, so an older image is deleted at
-// its next run: a takedown is a decision already reviewed. gone reports a
-// file already deleted, which needs no tag.
+// and moves its file to the uploads bucket, whose lifecycle rule expires it
+// like any other rejection, counting from the takedown. gone reports a file
+// already deleted, which has nothing to move.
 //
-// The status is written before the tag, so a pending image is never
-// tagged. An already rejected image that still lacks the tag can only be
-// a takedown interrupted before tagging, since the moderation function
-// tags before it writes, so the rerun tags it and records the takedown,
-// completing it. already reports one that was rejected and tagged: a
-// rejection awaiting review, or a finished takedown. Its reason is left as
-// it was and nothing is recorded, so a queued rejection isn't cleared by
-// mistake (Uphold is for that).
+// The status is written before the file moves, so a pending image's file
+// is never moved. An already rejected image whose file is still in the
+// images bucket can only be a takedown interrupted before the move, so the
+// rerun moves it and records the takedown, completing it. already reports
+// one that was rejected with no file in the images bucket: a rejection
+// awaiting review, or a finished takedown. Its reason is left as it was and
+// nothing is recorded, so a queued rejection isn't cleared by mistake
+// (Uphold is for that).
 //
-// Every run invalidates the key's cached copies last, after the tag that
-// stops S3 serving the file and after the review is recorded, so a run
-// whose invalidation failed is completed by running it again.
+// Every run invalidates the key's cached copies last, after the move that
+// stops the distribution serving the file and after the review is recorded,
+// so a run whose invalidation failed is completed by running it again.
 func (o *Overrides) Reject(ctx context.Context, key, reason string) (already, gone bool, err error) {
 	if strings.TrimSpace(reason) == "" {
 		return false, false, errors.New("a rejection reason can't be blank")
@@ -194,11 +178,11 @@ func (o *Overrides) Reject(ctx context.Context, key, reason string) (already, go
 	if err != nil {
 		return false, false, err
 	}
-	added, gone, err := o.addRejectedTag(ctx, key)
+	moved, gone, err := o.moveToUploads(ctx, key)
 	if err != nil {
 		return false, false, err
 	}
-	already = already && !added
+	already = already && !moved
 	if !already {
 		if err := o.reviews.Record(ctx, key, ActionRejected, reason); err != nil {
 			return false, false, err
@@ -210,12 +194,36 @@ func (o *Overrides) Reject(ctx context.Context, key, reason string) (already, go
 	return already, gone, nil
 }
 
+// moveToUploads copies key's file from the images bucket to the uploads
+// bucket, then deletes it from the images bucket. moved is false for a
+// file not in the images bucket, and gone reports one in neither bucket.
+func (o *Overrides) moveToUploads(ctx context.Context, key string) (moved, gone bool, err error) {
+	_, found, err := o.head(ctx, o.buckets.Images, key)
+	if err != nil {
+		return false, false, err
+	}
+	if !found {
+		_, uploaded, err := o.head(ctx, o.buckets.Uploads, key)
+		return false, !uploaded, err
+	}
+	_, err = o.s3.CopyObject(ctx, &s3.CopyObjectInput{
+		Bucket:     &o.buckets.Uploads,
+		Key:        &key,
+		CopySource: aws.String(o.buckets.Images + "/" + url.PathEscape(key)),
+	})
+	if err != nil {
+		return false, false, fmt.Errorf("copying %q to the uploads bucket: %w", key, err)
+	}
+	return true, false, deleteObject(ctx, o.s3, o.buckets.Images, key)
+}
+
 // RejectCopies takes down, with reason, every approved image of the same
 // owner's switches whose file is identical to key's, and returns their
 // keys. A switch split copies its approved image to the new switch, and
 // the copy keeps the file's ETag, so taking down one image would otherwise
-// leave its copies served. It does nothing for a key that isn't a switch
-// image, or whose file is already gone.
+// leave its copies served. key's file is looked for in the images bucket,
+// then in the uploads bucket a takedown moves it to. It does nothing for a
+// key that isn't a switch image, or whose file is in neither bucket.
 func (o *Overrides) RejectCopies(ctx context.Context, key, reason string) ([]string, error) {
 	ref, err := imagekey.Parse(key)
 	if err != nil {
@@ -225,12 +233,12 @@ func (o *Overrides) RejectCopies(ctx context.Context, key, reason string) ([]str
 		return nil, nil
 	}
 
-	head, err := o.s3.HeadObject(ctx, &s3.HeadObjectInput{Bucket: &o.buckets.Images, Key: &key})
-	if _, ok := errors.AsType[*s3types.NotFound](err); ok {
-		return nil, nil
+	head, found, err := o.head(ctx, o.buckets.Images, key)
+	if err == nil && !found {
+		head, found, err = o.head(ctx, o.buckets.Uploads, key)
 	}
-	if err != nil {
-		return nil, fmt.Errorf("reading %q's metadata: %w", key, err)
+	if err != nil || !found {
+		return nil, err
 	}
 
 	var copies []string
@@ -274,69 +282,6 @@ func (o *Overrides) rejectIfApproved(ctx context.Context, key, reason string) (b
 	}
 	if _, _, err := o.Reject(ctx, key, reason); err != nil {
 		return false, fmt.Errorf("taking down copy %q: %w", key, err)
-	}
-	return true, nil
-}
-
-// addRejectedTag adds the rejected tag to key's tags. added reports that
-// it wasn't there already, gone that the file no longer exists.
-func (o *Overrides) addRejectedTag(ctx context.Context, key string) (added, gone bool, err error) {
-	out, err := o.s3.GetObjectTagging(ctx, &s3.GetObjectTaggingInput{Bucket: &o.buckets.Images, Key: &key})
-	if isNoSuchKey(err) {
-		return false, true, nil
-	}
-	if err != nil {
-		return false, false, fmt.Errorf("reading %q's tags: %w", key, err)
-	}
-	tags := slices.DeleteFunc(slices.Clone(out.TagSet), func(t s3types.Tag) bool {
-		return aws.ToString(t.Key) == rejectedTagKey && aws.ToString(t.Value) == rejectedTagValue
-	})
-	if len(tags) < len(out.TagSet) {
-		return false, false, nil
-	}
-	tags = slices.DeleteFunc(tags, func(t s3types.Tag) bool { return aws.ToString(t.Key) == rejectedTagKey })
-	tags = append(tags, s3types.Tag{Key: aws.String(rejectedTagKey), Value: aws.String(rejectedTagValue)})
-	_, err = o.s3.PutObjectTagging(ctx, &s3.PutObjectTaggingInput{Bucket: &o.buckets.Images, Key: &key, Tagging: &s3types.Tagging{TagSet: tags}})
-	if isNoSuchKey(err) {
-		return false, true, nil
-	}
-	if err != nil {
-		return false, false, fmt.Errorf("tagging %q rejected: %w", key, err)
-	}
-	return true, false, nil
-}
-
-// isNoSuchKey reports S3's NoSuchKey, which the object tagging calls
-// return as a plain API error rather than *s3types.NoSuchKey.
-func isNoSuchKey(err error) bool {
-	return isAPIError(err, "NoSuchKey")
-}
-
-// untagRejected removes the rejected tag from key, keeping any others.
-// untagged is false when there was none. A file the lifecycle rule
-// deleted since it was checked is ErrImageGone.
-func (o *Overrides) untagRejected(ctx context.Context, key string) (untagged bool, err error) {
-	out, err := o.s3.GetObjectTagging(ctx, &s3.GetObjectTaggingInput{Bucket: &o.buckets.Images, Key: &key})
-	if isNoSuchKey(err) {
-		return false, fmt.Errorf("%w: %q", ErrImageGone, key)
-	}
-	if err != nil {
-		return false, fmt.Errorf("reading %q's tags: %w", key, err)
-	}
-	kept := slices.DeleteFunc(slices.Clone(out.TagSet), func(t s3types.Tag) bool { return aws.ToString(t.Key) == rejectedTagKey })
-	if len(kept) == len(out.TagSet) {
-		return false, nil
-	}
-	if len(kept) == 0 {
-		_, err = o.s3.DeleteObjectTagging(ctx, &s3.DeleteObjectTaggingInput{Bucket: &o.buckets.Images, Key: &key})
-	} else {
-		_, err = o.s3.PutObjectTagging(ctx, &s3.PutObjectTaggingInput{Bucket: &o.buckets.Images, Key: &key, Tagging: &s3types.Tagging{TagSet: kept}})
-	}
-	if isNoSuchKey(err) {
-		return false, fmt.Errorf("%w: %q", ErrImageGone, key)
-	}
-	if err != nil {
-		return false, fmt.Errorf("removing the rejected tag from %q: %w", key, err)
 	}
 	return true, nil
 }

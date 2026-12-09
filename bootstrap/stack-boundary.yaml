@@ -37,7 +37,6 @@ Resources:
               - s3:GetObject
               - s3:PutObject
               - s3:DeleteObject
-              - s3:PutObjectTagging
             Resource: !Sub arn:aws:s3:::mykeebs-images-${AWS::AccountId}-*/*
           - Sid: Uploads
             Effect: Allow

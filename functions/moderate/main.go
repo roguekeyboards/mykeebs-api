@@ -1,5 +1,5 @@
 // Command moderate is the moderation function: S3 invokes it for each
-// image uploaded to the images or uploads bucket. See internal/moderation.
+// image uploaded to the uploads bucket. See internal/moderation.
 package main
 
 import (

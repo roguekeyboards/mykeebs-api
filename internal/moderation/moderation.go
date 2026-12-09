@@ -35,9 +35,6 @@ type s3API interface {
 	GetObject(ctx context.Context, in *s3.GetObjectInput, opts ...func(*s3.Options)) (*s3.GetObjectOutput, error)
 	CopyObject(ctx context.Context, in *s3.CopyObjectInput, opts ...func(*s3.Options)) (*s3.CopyObjectOutput, error)
 	DeleteObject(ctx context.Context, in *s3.DeleteObjectInput, opts ...func(*s3.Options)) (*s3.DeleteObjectOutput, error)
-	PutObjectTagging(ctx context.Context, in *s3.PutObjectTaggingInput, opts ...func(*s3.Options)) (*s3.PutObjectTaggingOutput, error)
-	GetObjectTagging(ctx context.Context, in *s3.GetObjectTaggingInput, opts ...func(*s3.Options)) (*s3.GetObjectTaggingOutput, error)
-	DeleteObjectTagging(ctx context.Context, in *s3.DeleteObjectTaggingInput, opts ...func(*s3.Options)) (*s3.DeleteObjectTaggingOutput, error)
 	ListObjectsV2(ctx context.Context, in *s3.ListObjectsV2Input, opts ...func(*s3.Options)) (*s3.ListObjectsV2Output, error)
 }
 
@@ -57,7 +54,7 @@ type Buckets struct {
 	Uploads string
 }
 
-// Moderator handles the images and uploads buckets' ObjectCreated events.
+// Moderator handles the uploads bucket's ObjectCreated events.
 type Moderator struct {
 	s3          s3API
 	rekognition rekognitionAPI
@@ -73,29 +70,26 @@ func New(s3Client *s3.Client, rekognitionClient *rekognition.Client, images *Ima
 	return &Moderator{s3: s3Client, rekognition: rekognitionClient, images: images, buckets: buckets, calibration: calibration}
 }
 
-// Handle moderates every object in event. An approved upload is copied to
+// Handle moderates every upload in event. An approved upload is copied to
 // the images bucket under the same key and then deleted; a rejected one is
-// left for the uploads bucket's lifecycle rule. An image uploaded straight
-// to the images bucket is tagged if rejected. An error means a temporary
+// left for the uploads bucket's lifecycle rule. An error means a temporary
 // failure, so Lambda retries the whole event; images already decided are
 // skipped on the retry.
 func (m *Moderator) Handle(ctx context.Context, event events.S3Event) error {
 	for _, rec := range event.Records {
-		if err := m.moderate(ctx, rec.S3.Bucket.Name, rec.S3.Object.URLDecodedKey); err != nil {
+		if bucket := rec.S3.Bucket.Name; bucket != m.buckets.Uploads {
+			slog.Warn("ignoring an object outside the uploads bucket", "bucket", bucket, "key", rec.S3.Object.URLDecodedKey)
+			continue
+		}
+		if err := m.moderate(ctx, rec.S3.Object.URLDecodedKey); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// ingestedKey marks the images-bucket copy of an approved upload, whose own
-// ObjectCreated event must not moderate it again. A presigned PUT can't set
-// it: S3 refuses x-amz-meta headers the URL didn't sign.
-const ingestedKey = "ingested"
-
-func (m *Moderator) moderate(ctx context.Context, bucket, key string) error {
-	log := slog.With("key", key, "bucket", bucket)
-	upload := bucket == m.buckets.Uploads
+func (m *Moderator) moderate(ctx context.Context, key string) error {
+	log := slog.With("key", key)
 
 	ref, err := imagekey.Parse(key)
 	if err != nil {
@@ -114,13 +108,9 @@ func (m *Moderator) moderate(ctx context.Context, bucket, key string) error {
 		return nil
 	}
 
-	data, meta, err := m.read(ctx, bucket, key)
+	data, err := m.read(ctx, key)
 	if err != nil {
 		return err
-	}
-	if !upload && meta[ingestedKey] != "" {
-		log.Info("skipping an approved upload's copy")
-		return nil
 	}
 
 	to, reason := repository.ImageStatusApproved, (*string)(nil)
@@ -144,27 +134,7 @@ func (m *Moderator) moderate(ctx context.Context, bucket, key string) error {
 			"content_types", loggedContentTypes(out.ContentTypes))
 	}
 
-	if upload {
-		return m.ingest(ctx, log, ref, key, to, reason)
-	}
-
-	// Tagged before the status write, so a failed write's retry finds the
-	// image still pending and tags it again rather than leaving it
-	// untagged.
-	if to == repository.ImageStatusRejected {
-		if err := m.tagRejected(ctx, bucket, key); err != nil {
-			return err
-		}
-	}
-
-	ok, err := m.images.SetStatus(ctx, ref, key, repository.ImageStatusPending, to, reason)
-	if err != nil {
-		return fmt.Errorf("writing the status of %q: %w", key, err)
-	}
-	if !ok {
-		log.Info("dropping the decision: the image changed while it was moderated")
-	}
-	return nil
+	return m.ingest(ctx, log, ref, key, to, reason)
 }
 
 // ingest records the decision on an upload. An approved one is copied to
@@ -215,7 +185,6 @@ func copyUpload(ctx context.Context, client s3API, buckets Buckets, key string) 
 		Key:               &key,
 		CopySource:        aws.String(buckets.Uploads + "/" + url.PathEscape(key)),
 		ContentType:       aws.String("image/webp"),
-		Metadata:          map[string]string{ingestedKey: "true"},
 		MetadataDirective: s3types.MetadataDirectiveReplace,
 	})
 	if err != nil {
@@ -270,17 +239,17 @@ func unmoderatableReason(err error) string {
 	}
 }
 
-func (m *Moderator) read(ctx context.Context, bucket, key string) ([]byte, map[string]string, error) {
-	obj, err := m.s3.GetObject(ctx, &s3.GetObjectInput{Bucket: &bucket, Key: &key})
+func (m *Moderator) read(ctx context.Context, key string) ([]byte, error) {
+	obj, err := m.s3.GetObject(ctx, &s3.GetObjectInput{Bucket: &m.buckets.Uploads, Key: &key})
 	if err != nil {
-		return nil, nil, fmt.Errorf("reading %q: %w", key, err)
+		return nil, fmt.Errorf("reading %q: %w", key, err)
 	}
 	defer func() { _ = obj.Body.Close() }()
 	data, err := io.ReadAll(obj.Body)
 	if err != nil {
-		return nil, nil, fmt.Errorf("reading %q: %w", key, err)
+		return nil, fmt.Errorf("reading %q: %w", key, err)
 	}
-	return data, obj.Metadata, nil
+	return data, nil
 }
 
 // permanent reports whether Rekognition refused the image itself, so a
@@ -290,29 +259,6 @@ func permanent(err error) bool {
 	var tooLarge *rektypes.ImageTooLargeException
 	var invalid *rektypes.InvalidParameterException
 	return errors.As(err, &format) || errors.As(err, &tooLarge) || errors.As(err, &invalid)
-}
-
-// The tag the moderation function puts on a rejected image, which the
-// bucket's expire-rejected-images lifecycle rule in template.yaml filters on.
-const (
-	rejectedTagKey   = "moderation"
-	rejectedTagValue = "rejected"
-)
-
-// tagRejected marks the object for the bucket's lifecycle rule, which
-// expires rejected images.
-func (m *Moderator) tagRejected(ctx context.Context, bucket, key string) error {
-	_, err := m.s3.PutObjectTagging(ctx, &s3.PutObjectTaggingInput{
-		Bucket: &bucket,
-		Key:    &key,
-		Tagging: &s3types.Tagging{TagSet: []s3types.Tag{
-			{Key: aws.String(rejectedTagKey), Value: aws.String(rejectedTagValue)},
-		}},
-	})
-	if err != nil {
-		return fmt.Errorf("tagging %q rejected: %w", key, err)
-	}
-	return nil
 }
 
 type loggedLabel struct {

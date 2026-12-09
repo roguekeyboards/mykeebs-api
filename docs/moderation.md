@@ -6,7 +6,7 @@ How to review what the moderation function rejected, take down an image someone 
 
 1. A user uploads an image. It starts as **pending**: the owner sees it with a "pending review" badge, and nobody else sees it.
 2. The moderation function sends it to Amazon Rekognition and marks it **approved** (visible to everyone) or **rejected** (the owner sees a placeholder with the rejection reason, and nobody else sees anything).
-3. A rejected upload's file stays in the uploads bucket, which deletes every file 30 days after **upload** (`UploadExpirationDays`). An approved one moves to the images bucket, where it's served from. A rejected file in the images bucket (a takedown, or an image uploaded straight there) is tagged `moderation=rejected` instead, and deleted on the same schedule. Either way the database entry stays, so the owner keeps seeing the placeholder.
+3. A rejected upload's file stays in the uploads bucket, which deletes every file 30 days after it arrives there (`UploadExpirationDays`). An approved one moves to the images bucket, where it's served from, so that bucket only ever holds approved files. A takedown moves the file back to the uploads bucket, which deletes it on the same schedule, counted from the takedown. Either way the database entry stays, so the owner keeps seeing the placeholder.
 
 Your job is to look at each rejection before its file is deleted: **uphold** it if it's right, **approve** it if it's a false positive. You can also **reject** (take down) an approved image after a report.
 
@@ -41,7 +41,7 @@ For each row:
 1. **Look at it:** `mise run moderation-view [env] <key>` opens the image in your browser through a 5-minute link. This works even though the site won't show a rejected image.
 2. **Decide:**
    - The rejection is right: `mise run moderation-uphold [env] <key>`. Nothing changes for the image; the row just leaves your queue. The file is still deleted on schedule.
-   - It's a false positive: `mise run moderation-approve [env] <key>`. The image becomes visible to everyone and its file moves to the images bucket, or loses its tag there, so it no longer expires.
+   - It's a false positive: `mise run moderation-approve [env] <key>`. The image becomes visible to everyone and its file moves to the images bucket, so it no longer expires.
 
 The queue is empty when the list says `No rejections awaiting review in the last 31d.` Rows also drop off by themselves when the owner deletes or replaces the image, since there's nothing left to decide.
 
@@ -54,11 +54,11 @@ When someone reports an image on the site:
 1. Right-click the image and copy its address.
 2. `mise run moderation-reject [env] '<the copied link>' [reason]`. Quote the link: it contains `&`.
 
-The image is rejected at once. The owner sees the placeholder with the reason you gave (`manual` if you gave none), and nobody else sees the image. Links the site already handed out stop working within seconds, except in a browser that has already loaded the image. If the command fails after rejecting, run it again: a rerun finishes the takedown.
+The image is rejected at once and its file moves to the uploads bucket. The owner sees the placeholder with the reason you gave (`manual` if you gave none), and nobody else sees the image. Links the site already handed out stop working within seconds, except in a browser that has already loaded the image. If the command fails after rejecting, run it again: a rerun finishes the takedown.
 
 Splitting a switch copies its approved image to the new switch. A takedown of a switch image also takes down every approved copy of it among the owner's switches, matched by file content, and prints each one: `Also rejected <key>, a copy made by splitting the switch.`
 
-A takedown is final once its file is deleted. The lifecycle rule counts from **upload**, so a takedown of an image older than 30 days is deleted at the rule's next nightly run (midnight UTC). If you might want to undo it, do so the same day.
+A takedown is final once its file is deleted, 30 days after the takedown.
 
 ## Undoing a decision
 
@@ -66,7 +66,7 @@ A takedown is final once its file is deleted. The lifecycle rule counts from **u
 |---|---|---|
 | uphold | `moderation-approve` | the file is deleted (30 days after upload) |
 | approve | `moderation-reject` | always |
-| reject (takedown) | `moderation-approve` | the file is deleted: 30 days after upload, or the next midnight UTC for an older image |
+| reject (takedown) | `moderation-approve` | the file is deleted (30 days after the takedown) |
 
 Approve refuses an image whose file is gone or past its expiry date (`the image's file has expired`). That image can't be brought back; the owner has to upload it again.
 
@@ -99,7 +99,7 @@ A few messages that look like errors but aren't:
 |---|---|
 | `… was already approved; nothing changed.` | a previous run already did it |
 | `… was already rejected, so nothing was recorded …` | the image is rejected already. For one still in your queue, use uphold instead. |
-| `Its file is already gone.` | the takedown worked; there was no file left to tag |
+| `Its file is already gone.` | the takedown worked; there was no file left to move |
 | `no item holds this image` | the owner deleted or replaced it, or the key or link is for another environment |
 | `… is pending, not rejected` | the moderation function hasn't decided yet; try again in a minute |
 
