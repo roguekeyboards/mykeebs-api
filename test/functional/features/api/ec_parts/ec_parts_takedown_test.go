@@ -14,6 +14,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support/api"
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support/cdn"
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support/db"
+	"github.com/roguekeyboards/mykeebs-api/test/functional/support/images"
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support/moderation"
 )
 
@@ -87,9 +88,15 @@ var _ = Describe("Taking down an EC part image", func() {
 				Expect(cdn.Invalidated(ctx, "/"+key)).To(BeTrue())
 			})
 
+			It("moves the file to the uploads bucket", func(ctx SpecContext) {
+				Expect(images.Exists(ctx, key)).To(BeFalse())
+				Expect(images.UploadExists(ctx, key)).To(BeTrue())
+			})
+
 			It("refuses the image's old URL", func(ctx SpecContext) {
+				refused := []int{http.StatusForbidden}
 				if !support.IsCI() {
-					Skip("floci's bucket policies aren't offered s3:ExistingObjectTag, so the rejected-image deny never applies")
+					refused = append(refused, http.StatusNotFound)
 				}
 				Eventually(func() (int, error) {
 					resp, err := api.DoBlob(ctx, http.MethodGet, imageURL, "", nil)
@@ -97,7 +104,7 @@ var _ = Describe("Taking down an EC part image", func() {
 						return 0, err
 					}
 					return resp.StatusCode, nil
-				}).WithTimeout(2 * time.Minute).WithPolling(5 * time.Second).Should(Equal(http.StatusForbidden))
+				}).WithTimeout(2 * time.Minute).WithPolling(5 * time.Second).Should(BeElementOf(refused))
 			})
 		})
 	})

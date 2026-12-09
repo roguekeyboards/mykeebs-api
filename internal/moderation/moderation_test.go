@@ -53,7 +53,7 @@ func (s *ModeratorSuite) SetupTest() {
 }
 
 func (s *ModeratorSuite) handle(key string) error {
-	return s.handleIn(testBucket, key)
+	return s.handleIn(testUploads, key)
 }
 
 func (s *ModeratorSuite) handleIn(bucket, key string) error {
@@ -98,31 +98,11 @@ func (s *ModeratorSuite) expectStatus(to repository.ImageStatus, reason *string)
 		Return(true, nil).Call
 }
 
-func (s *ModeratorSuite) expectTagged() *mock.Call {
-	return s.s3.EXPECT().
-		PutObjectTagging(mock.Anything, mock.MatchedBy(func(in *s3.PutObjectTaggingInput) bool {
-			tags := in.Tagging.TagSet
-			return aws.ToString(in.Key) == testKey && len(tags) == 1 &&
-				aws.ToString(tags[0].Key) == "moderation" && aws.ToString(tags[0].Value) == "rejected"
-		})).
-		Return(&s3.PutObjectTaggingOutput{}, nil).Call
-}
-
-func (s *ModeratorSuite) TestNoLabels_Approved() {
-	s.stored(testKey, repository.ImageStatusPending)
-	s.webp("testdata/half-transparent.webp")
-	s.labels()
-	s.expectStatus(repository.ImageStatusApproved, nil)
-
-	s.Require().NoError(s.handle(testKey))
-}
-
-func (s *ModeratorSuite) TestLabelOverThreshold_TaggedThenRejectedWithTheLabel() {
+func (s *ModeratorSuite) TestLabelOverThreshold_RejectedWithTheLabelWithoutCopying() {
 	s.stored(testKey, repository.ImageStatusPending)
 	s.webp("testdata/half-transparent.webp")
 	s.labels(label("Hate Symbols", "", 1, 95), label("Nazi Party", "Hate Symbols", 2, 95))
-	tagged := s.expectTagged()
-	s.expectStatus(repository.ImageStatusRejected, aws.String("Hate Symbols")).NotBefore(tagged)
+	s.expectStatus(repository.ImageStatusRejected, aws.String("Hate Symbols"))
 
 	s.Require().NoError(s.handle(testKey))
 }
@@ -138,7 +118,9 @@ func (s *ModeratorSuite) TestCalibration_RequestsEveryLabel() {
 		Return(&rekognition.DetectModerationLabelsOutput{ModerationLabels: []rektypes.ModerationLabel{
 			label("Violence", "", 1, 30),
 		}}, nil)
+	s.expectCopied()
 	s.expectStatus(repository.ImageStatusApproved, nil)
+	s.expectDeleted(testUploads)
 
 	s.Require().NoError(s.handle(testKey))
 }
@@ -170,8 +152,7 @@ func (s *ModeratorSuite) TestRekognitionRefusesImage_RejectedUnprocessable() {
 	s.webp("testdata/half-transparent.webp")
 	s.rekognition.EXPECT().DetectModerationLabels(mock.Anything, mock.Anything).
 		Return(nil, &rektypes.InvalidImageFormatException{Message: aws.String("bad")})
-	tagged := s.expectTagged()
-	s.expectStatus(repository.ImageStatusRejected, aws.String("unprocessable")).NotBefore(tagged)
+	s.expectStatus(repository.ImageStatusRejected, aws.String("unprocessable"))
 
 	s.Require().NoError(s.handle(testKey))
 }
@@ -179,28 +160,7 @@ func (s *ModeratorSuite) TestRekognitionRefusesImage_RejectedUnprocessable() {
 func (s *ModeratorSuite) TestUndecodableWebP_RejectedUnprocessable() {
 	s.stored(testKey, repository.ImageStatusPending)
 	s.object([]byte("RIFF\x10\x00\x00\x00WEBPVP8 not really"))
-	s.expectTagged()
 	s.expectStatus(repository.ImageStatusRejected, aws.String("unprocessable"))
-
-	s.Require().NoError(s.handle(testKey))
-}
-
-func (s *ModeratorSuite) TestNotWebP_RejectedNotWebP() {
-	var buf bytes.Buffer
-	s.Require().NoError(jpeg.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 10, 10)), nil))
-	s.stored(testKey, repository.ImageStatusPending)
-	s.object(buf.Bytes())
-	tagged := s.expectTagged()
-	s.expectStatus(repository.ImageStatusRejected, aws.String("not_webp")).NotBefore(tagged)
-
-	s.Require().NoError(s.handle(testKey))
-}
-
-func (s *ModeratorSuite) TestOverMaxEdge_RejectedTooLarge() {
-	s.stored(testKey, repository.ImageStatusPending)
-	s.webp("testdata/oversized.webp")
-	tagged := s.expectTagged()
-	s.expectStatus(repository.ImageStatusRejected, aws.String("too_large")).NotBefore(tagged)
 
 	s.Require().NoError(s.handle(testKey))
 }
@@ -214,21 +174,12 @@ func (s *ModeratorSuite) TestRekognitionTemporaryError_ReturnedForRetry() {
 	s.Require().Error(s.handle(testKey))
 }
 
-func (s *ModeratorSuite) TestTaggingError_ReturnedBeforeTheStatusWrite() {
+func (s *ModeratorSuite) TestRejectionStatusChangedMeanwhile_NotAnError() {
 	s.stored(testKey, repository.ImageStatusPending)
 	s.webp("testdata/half-transparent.webp")
 	s.labels(label("Explicit", "", 1, 99))
-	s.s3.EXPECT().PutObjectTagging(mock.Anything, mock.Anything).Return(nil, errors.New("s3 down"))
-
-	s.Require().Error(s.handle(testKey))
-}
-
-func (s *ModeratorSuite) TestStatusChangedMeanwhile_NotAnError() {
-	s.stored(testKey, repository.ImageStatusPending)
-	s.webp("testdata/half-transparent.webp")
-	s.labels()
 	s.switches.EXPECT().
-		SetImageStatus(mock.Anything, "alice", "sw1", repository.SwitchImageKey(testKey), repository.ImageStatusPending, repository.ImageStatusApproved, (*string)(nil)).
+		SetImageStatus(mock.Anything, "alice", "sw1", repository.SwitchImageKey(testKey), repository.ImageStatusPending, repository.ImageStatusRejected, aws.String("Explicit")).
 		Return(false, nil)
 
 	s.Require().NoError(s.handle(testKey))
@@ -238,6 +189,7 @@ func (s *ModeratorSuite) TestStatusWriteError_Returned() {
 	s.stored(testKey, repository.ImageStatusPending)
 	s.webp("testdata/half-transparent.webp")
 	s.labels()
+	s.expectCopied()
 	s.switches.EXPECT().
 		SetImageStatus(mock.Anything, "alice", "sw1", repository.SwitchImageKey(testKey), repository.ImageStatusPending, repository.ImageStatusApproved, (*string)(nil)).
 		Return(false, errors.New("dynamodb down"))
@@ -250,7 +202,7 @@ func (s *ModeratorSuite) expectCopied() *mock.Call {
 		CopyObject(mock.Anything, mock.MatchedBy(func(in *s3.CopyObjectInput) bool {
 			return aws.ToString(in.Bucket) == testBucket && aws.ToString(in.Key) == testKey &&
 				aws.ToString(in.CopySource) == testUploads+"/switches%2Falice%2Fsw1%2Fimage%2Fup1" &&
-				aws.ToString(in.ContentType) == "image/webp" && in.Metadata["ingested"] == "true"
+				aws.ToString(in.ContentType) == "image/webp"
 		})).
 		Return(&s3.CopyObjectOutput{}, nil).Call
 }
@@ -269,7 +221,7 @@ func (s *ModeratorSuite) expectStatusNotWritten() {
 		Return(false, nil)
 }
 
-func (s *ModeratorSuite) TestUpload_Approved_CopiedThenApprovedThenDeleted() {
+func (s *ModeratorSuite) TestApproved_CopiedThenApprovedThenDeleted() {
 	s.stored(testKey, repository.ImageStatusPending)
 	s.webp("testdata/half-transparent.webp")
 	s.labels()
@@ -277,54 +229,45 @@ func (s *ModeratorSuite) TestUpload_Approved_CopiedThenApprovedThenDeleted() {
 	approved := s.expectStatus(repository.ImageStatusApproved, nil).NotBefore(copied)
 	s.expectDeleted(testUploads).NotBefore(approved)
 
-	s.Require().NoError(s.handleIn(testUploads, testKey))
+	s.Require().NoError(s.handle(testKey))
 }
 
-func (s *ModeratorSuite) TestUpload_LabelOverThreshold_RejectedWithoutTagOrCopy() {
-	s.stored(testKey, repository.ImageStatusPending)
-	s.webp("testdata/half-transparent.webp")
-	s.labels(label("Explicit", "", 1, 99))
-	s.expectStatus(repository.ImageStatusRejected, aws.String("Explicit"))
-
-	s.Require().NoError(s.handleIn(testUploads, testKey))
-}
-
-func (s *ModeratorSuite) TestUpload_NotWebP_RejectedNotWebP() {
+func (s *ModeratorSuite) TestNotWebP_RejectedNotWebP() {
 	var buf bytes.Buffer
 	s.Require().NoError(jpeg.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 10, 10)), nil))
 	s.stored(testKey, repository.ImageStatusPending)
 	s.object(buf.Bytes())
 	s.expectStatus(repository.ImageStatusRejected, aws.String("not_webp"))
 
-	s.Require().NoError(s.handleIn(testUploads, testKey))
+	s.Require().NoError(s.handle(testKey))
 }
 
-func (s *ModeratorSuite) TestUpload_OverMaxEdge_RejectedTooLarge() {
+func (s *ModeratorSuite) TestOverMaxEdge_RejectedTooLarge() {
 	s.stored(testKey, repository.ImageStatusPending)
 	s.webp("testdata/oversized.webp")
 	s.expectStatus(repository.ImageStatusRejected, aws.String("too_large"))
 
-	s.Require().NoError(s.handleIn(testUploads, testKey))
+	s.Require().NoError(s.handle(testKey))
 }
 
-func (s *ModeratorSuite) TestUpload_OverMaxBytes_RejectedTooLarge() {
+func (s *ModeratorSuite) TestOverMaxBytes_RejectedTooLarge() {
 	s.stored(testKey, repository.ImageStatusPending)
 	s.object(make([]byte, repository.MaxImageSizeBytes+1))
 	s.expectStatus(repository.ImageStatusRejected, aws.String("too_large"))
 
-	s.Require().NoError(s.handleIn(testUploads, testKey))
+	s.Require().NoError(s.handle(testKey))
 }
 
-func (s *ModeratorSuite) TestUpload_CopyError_ReturnedBeforeTheStatusWrite() {
+func (s *ModeratorSuite) TestCopyError_ReturnedBeforeTheStatusWrite() {
 	s.stored(testKey, repository.ImageStatusPending)
 	s.webp("testdata/half-transparent.webp")
 	s.labels()
 	s.s3.EXPECT().CopyObject(mock.Anything, mock.Anything).Return(nil, errors.New("s3 down"))
 
-	s.Require().Error(s.handleIn(testUploads, testKey))
+	s.Require().Error(s.handle(testKey))
 }
 
-func (s *ModeratorSuite) TestUpload_ImageChangedMeanwhile_CopyDeleted() {
+func (s *ModeratorSuite) TestImageChangedMeanwhile_CopyDeleted() {
 	pending := repository.SwitchImageKey(testKey)
 	replaced := repository.SwitchImageKey("switches/alice/sw1/image/up2")
 	s.switches.EXPECT().Get(mock.Anything, "alice", "sw1").
@@ -337,10 +280,10 @@ func (s *ModeratorSuite) TestUpload_ImageChangedMeanwhile_CopyDeleted() {
 		Return(&repository.Switch{ID: "sw1", ImagePath: &replaced, ImageStatus: repository.ImageStatusPending}, nil).Once()
 	s.expectDeleted(testBucket)
 
-	s.Require().NoError(s.handleIn(testUploads, testKey))
+	s.Require().NoError(s.handle(testKey))
 }
 
-func (s *ModeratorSuite) TestUpload_ApprovedByADuplicateDelivery_CopyKept() {
+func (s *ModeratorSuite) TestApprovedByADuplicateDelivery_CopyKept() {
 	key := repository.SwitchImageKey(testKey)
 	s.switches.EXPECT().Get(mock.Anything, "alice", "sw1").
 		Return(&repository.Switch{ID: "sw1", ImagePath: &key, ImageStatus: repository.ImageStatusPending}, nil).Once()
@@ -352,13 +295,9 @@ func (s *ModeratorSuite) TestUpload_ApprovedByADuplicateDelivery_CopyKept() {
 		Return(&repository.Switch{ID: "sw1", ImagePath: &key, ImageStatus: repository.ImageStatusApproved}, nil).Once()
 	s.expectDeleted(testUploads)
 
-	s.Require().NoError(s.handleIn(testUploads, testKey))
+	s.Require().NoError(s.handle(testKey))
 }
 
-func (s *ModeratorSuite) TestImagesBucket_ApprovedUploadsCopy_Skipped() {
-	s.stored(testKey, repository.ImageStatusPending)
-	s.s3.EXPECT().GetObject(mock.Anything, mock.Anything).
-		Return(&s3.GetObjectOutput{Body: io.NopCloser(bytes.NewReader(nil)), Metadata: map[string]string{"ingested": "true"}}, nil)
-
-	s.Require().NoError(s.handle(testKey))
+func (s *ModeratorSuite) TestImagesBucketEvent_Ignored() {
+	s.Require().NoError(s.handleIn(testBucket, testKey))
 }

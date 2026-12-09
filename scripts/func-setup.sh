@@ -101,6 +101,20 @@ aws s3api create-bucket --bucket "$OIDC_BUCKET" \
   --region "$AWS_DEFAULT_REGION" \
   --create-bucket-configuration LocationConstraint="$AWS_DEFAULT_REGION" \
   >/dev/null 2>&1 || true
+# The authorizer reads the issuer anonymously, which floci's S3 enforce-auth
+# allows only through a public policy, like bootstrap/jwks-bucket.yaml's.
+aws s3api put-public-access-block --bucket "$OIDC_BUCKET" \
+  --public-access-block-configuration \
+  BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=false,RestrictPublicBuckets=false
+aws s3api put-bucket-policy --bucket "$OIDC_BUCKET" --policy "{
+  \"Version\": \"2012-10-17\",
+  \"Statement\": [{
+    \"Effect\": \"Allow\",
+    \"Principal\": \"*\",
+    \"Action\": \"s3:GetObject\",
+    \"Resource\": \"arn:aws:s3:::$OIDC_BUCKET/*\"
+  }]
+}"
 aws s3 cp "$OIDC_DIR/openid-configuration" \
   "s3://$OIDC_BUCKET/.well-known/openid-configuration" \
   --content-type application/json >/dev/null

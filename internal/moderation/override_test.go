@@ -3,7 +3,7 @@ package moderation
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
+	"net/url"
 	"testing"
 	"time"
 
@@ -11,7 +11,6 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
-	"github.com/aws/smithy-go"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
@@ -69,21 +68,29 @@ func (s *OverridesSuite) stored(path string, status repository.ImageStatus) {
 }
 
 func (s *OverridesSuite) head(bucket string, out *s3.HeadObjectOutput, err error) {
+	s.headKey(bucket, testKey, out, err)
+}
+
+func (s *OverridesSuite) headKey(bucket, key string, out *s3.HeadObjectOutput, err error) {
 	s.s3.EXPECT().HeadObject(mock.Anything, mock.MatchedBy(func(in *s3.HeadObjectInput) bool {
-		return aws.ToString(in.Bucket) == bucket && aws.ToString(in.Key) == testKey
+		return aws.ToString(in.Bucket) == bucket && aws.ToString(in.Key) == key
 	})).Return(out, err)
 }
 
-func (s *OverridesSuite) inImagesBucket() {
-	s.head(testUploads, nil, &s3types.NotFound{})
-	s.head(testBucket, &s3.HeadObjectOutput{}, nil)
+func (s *OverridesSuite) movedToUploads(key string) *mock.Call {
+	copied := s.s3.EXPECT().CopyObject(mock.Anything, mock.MatchedBy(func(in *s3.CopyObjectInput) bool {
+		return aws.ToString(in.Bucket) == testUploads && aws.ToString(in.Key) == key &&
+			aws.ToString(in.CopySource) == testBucket+"/"+url.PathEscape(key)
+	})).Return(&s3.CopyObjectOutput{}, nil).Call
+	return s.s3.EXPECT().DeleteObject(mock.Anything, mock.MatchedBy(func(in *s3.DeleteObjectInput) bool {
+		return aws.ToString(in.Bucket) == testBucket && aws.ToString(in.Key) == key
+	})).Return(&s3.DeleteObjectOutput{}, nil).NotBefore(copied)
 }
 
 func (s *OverridesSuite) copiedUpload() *mock.Call {
 	return s.s3.EXPECT().CopyObject(mock.Anything, mock.MatchedBy(func(in *s3.CopyObjectInput) bool {
 		return aws.ToString(in.Bucket) == testBucket && aws.ToString(in.Key) == testKey &&
-			aws.ToString(in.CopySource) == testUploads+"/switches%2Falice%2Fsw1%2Fimage%2Fup1" &&
-			in.Metadata[ingestedKey] == "true"
+			aws.ToString(in.CopySource) == testUploads+"/switches%2Falice%2Fsw1%2Fimage%2Fup1"
 	})).Return(&s3.CopyObjectOutput{}, nil).Call
 }
 
@@ -93,66 +100,15 @@ func (s *OverridesSuite) deletedUpload() *mock.Call {
 	})).Return(&s3.DeleteObjectOutput{}, nil).Call
 }
 
-func (s *OverridesSuite) tags(tags ...s3types.Tag) {
-	s.s3.EXPECT().GetObjectTagging(mock.Anything, mock.MatchedBy(func(in *s3.GetObjectTaggingInput) bool {
-		return aws.ToString(in.Bucket) == testBucket && aws.ToString(in.Key) == testKey
-	})).Return(&s3.GetObjectTaggingOutput{TagSet: tags}, nil)
-}
-
-func tag(k, v string) s3types.Tag {
-	return s3types.Tag{Key: aws.String(k), Value: aws.String(v)}
-}
-
-func (s *OverridesSuite) tagged() {
-	s.s3.EXPECT().PutObjectTagging(mock.Anything, mock.MatchedBy(func(in *s3.PutObjectTaggingInput) bool {
-		tags := in.Tagging.TagSet
-		return aws.ToString(in.Bucket) == testBucket && aws.ToString(in.Key) == testKey && len(tags) == 1 &&
-			aws.ToString(tags[0].Key) == "moderation" && aws.ToString(tags[0].Value) == "rejected"
-	})).Return(&s3.PutObjectTaggingOutput{}, nil)
-}
-
-func (s *OverridesSuite) untagged() {
-	s.tags(tag("moderation", "rejected"))
-	s.s3.EXPECT().DeleteObjectTagging(mock.Anything, mock.MatchedBy(func(in *s3.DeleteObjectTaggingInput) bool {
-		return aws.ToString(in.Bucket) == testBucket && aws.ToString(in.Key) == testKey
-	})).Return(&s3.DeleteObjectTaggingOutput{}, nil)
-}
-
-func (s *OverridesSuite) TestApprove_Rejected() {
-	s.inImagesBucket()
-	s.stored(testKey, repository.ImageStatusRejected)
-	s.untagged()
-	s.setStatus(repository.ImageStatusRejected, repository.ImageStatusApproved, nil, true)
-	s.recorded(ActionApproved, "")
-
-	already, restored, err := s.overrides.Approve(s.T().Context(), testKey)
-	s.Require().NoError(err)
-	s.False(already)
-	s.True(restored)
-}
-
 func (s *OverridesSuite) TestApprove_AlreadyApproved() {
-	s.inImagesBucket()
 	s.stored(testKey, repository.ImageStatusApproved)
-	s.tags()
+	s.head(testUploads, nil, &s3types.NotFound{})
 	s.recorded(ActionApproved, "")
 
 	already, restored, err := s.overrides.Approve(s.T().Context(), testKey)
 	s.Require().NoError(err)
 	s.True(already)
 	s.False(restored)
-}
-
-func (s *OverridesSuite) TestApprove_AlreadyApprovedStillTagged() {
-	s.inImagesBucket()
-	s.stored(testKey, repository.ImageStatusApproved)
-	s.untagged()
-	s.recorded(ActionApproved, "")
-
-	already, restored, err := s.overrides.Approve(s.T().Context(), testKey)
-	s.Require().NoError(err)
-	s.True(already)
-	s.True(restored)
 }
 
 func (s *OverridesSuite) TestApprove_Pending() {
@@ -170,40 +126,14 @@ func (s *OverridesSuite) TestApprove_Replaced() {
 }
 
 func (s *OverridesSuite) TestApprove_ChangedDuringUpdate() {
-	s.inImagesBucket()
 	s.stored(testKey, repository.ImageStatusRejected)
-	s.untagged()
+	s.head(testUploads, &s3.HeadObjectOutput{}, nil)
+	s.copiedUpload()
 	s.setStatus(repository.ImageStatusRejected, repository.ImageStatusApproved, nil, false)
 	s.stored("switches/alice/sw1/image/up2", repository.ImageStatusPending)
 
 	_, _, err := s.overrides.Approve(s.T().Context(), testKey)
 	s.Require().ErrorIs(err, ErrNotCurrent)
-}
-
-func (s *OverridesSuite) TestApprove_UntagFails() {
-	s.inImagesBucket()
-	s.stored(testKey, repository.ImageStatusRejected)
-	s.tags(tag("moderation", "rejected"))
-	s.s3.EXPECT().DeleteObjectTagging(mock.Anything, mock.Anything).Return(nil, errors.New("boom"))
-
-	_, _, err := s.overrides.Approve(s.T().Context(), testKey)
-	s.Require().ErrorContains(err, "boom")
-}
-
-func (s *OverridesSuite) TestApprove_KeepsOtherTags() {
-	s.inImagesBucket()
-	s.stored(testKey, repository.ImageStatusRejected)
-	s.tags(tag("team", "mykeebs-api"), tag("moderation", "rejected"))
-	s.s3.EXPECT().PutObjectTagging(mock.Anything, mock.MatchedBy(func(in *s3.PutObjectTaggingInput) bool {
-		tags := in.Tagging.TagSet
-		return aws.ToString(in.Key) == testKey && len(tags) == 1 && aws.ToString(tags[0].Key) == "team"
-	})).Return(&s3.PutObjectTaggingOutput{}, nil)
-	s.setStatus(repository.ImageStatusRejected, repository.ImageStatusApproved, nil, true)
-	s.recorded(ActionApproved, "")
-
-	_, restored, err := s.overrides.Approve(s.T().Context(), testKey)
-	s.Require().NoError(err)
-	s.True(restored)
 }
 
 func (s *OverridesSuite) TestApprove_FileDeleted() {
@@ -212,33 +142,6 @@ func (s *OverridesSuite) TestApprove_FileDeleted() {
 
 	_, _, err := s.overrides.Approve(s.T().Context(), testKey)
 	s.Require().ErrorIs(err, ErrImageGone)
-}
-
-func (s *OverridesSuite) TestApprove_TaggedFilePastExpiry() {
-	s.overrides.now = func() time.Time { return time.Date(2026, 10, 13, 12, 0, 0, 0, time.UTC) }
-	s.stored(testKey, repository.ImageStatusRejected)
-	s.head(testUploads, nil, &s3types.NotFound{})
-	s.head(testBucket, &s3.HeadObjectOutput{
-		Expiration: aws.String(`expiry-date="Tue, 13 Oct 2026 00:00:00 GMT", rule-id="expire-rejected-images"`),
-	}, nil)
-
-	_, _, err := s.overrides.Approve(s.T().Context(), testKey)
-	s.Require().ErrorIs(err, ErrImageGone)
-}
-
-func (s *OverridesSuite) TestApprove_TaggedFileExpiresLater() {
-	s.overrides.now = func() time.Time { return time.Date(2026, 10, 13, 12, 0, 0, 0, time.UTC) }
-	s.stored(testKey, repository.ImageStatusRejected)
-	s.head(testUploads, nil, &s3types.NotFound{})
-	s.head(testBucket, &s3.HeadObjectOutput{
-		Expiration: aws.String(`expiry-date="Wed, 14 Oct 2026 00:00:00 GMT", rule-id="expire-rejected-images"`),
-	}, nil)
-	s.untagged()
-	s.setStatus(repository.ImageStatusRejected, repository.ImageStatusApproved, nil, true)
-	s.recorded(ActionApproved, "")
-
-	_, _, err := s.overrides.Approve(s.T().Context(), testKey)
-	s.Require().NoError(err)
 }
 
 func (s *OverridesSuite) TestApprove_Upload_CopiedThenApprovedThenDeleted() {
@@ -289,6 +192,21 @@ func (s *OverridesSuite) TestApprove_Upload_PastExpiry() {
 	s.Require().ErrorIs(err, ErrImageGone)
 }
 
+func (s *OverridesSuite) TestApprove_Upload_ExpiresLater() {
+	s.overrides.now = func() time.Time { return time.Date(2026, 10, 13, 12, 0, 0, 0, time.UTC) }
+	s.stored(testKey, repository.ImageStatusRejected)
+	s.head(testUploads, &s3.HeadObjectOutput{
+		Expiration: aws.String(`expiry-date="Wed, 14 Oct 2026 00:00:00 GMT", rule-id="expire-uploads"`),
+	}, nil)
+	s.copiedUpload()
+	s.setStatus(repository.ImageStatusRejected, repository.ImageStatusApproved, nil, true)
+	s.deletedUpload()
+	s.recorded(ActionApproved, "")
+
+	_, _, err := s.overrides.Approve(s.T().Context(), testKey)
+	s.Require().NoError(err)
+}
+
 func (s *OverridesSuite) TestApprove_Upload_HeadFails() {
 	s.stored(testKey, repository.ImageStatusRejected)
 	s.head(testUploads, nil, errors.New("boom"))
@@ -302,16 +220,6 @@ func (s *OverridesSuite) TestApprove_NoItemNoFile() {
 
 	_, _, err := s.overrides.Approve(s.T().Context(), testKey)
 	s.Require().ErrorIs(err, ErrNotCurrent)
-}
-
-func (s *OverridesSuite) TestApprove_FileDeletedMidRun() {
-	s.inImagesBucket()
-	s.stored(testKey, repository.ImageStatusRejected)
-	s.s3.EXPECT().GetObjectTagging(mock.Anything, mock.Anything).
-		Return(nil, fmt.Errorf("operation error S3: GetObjectTagging: %w", &smithy.GenericAPIError{Code: "NoSuchKey"}))
-
-	_, _, err := s.overrides.Approve(s.T().Context(), testKey)
-	s.Require().ErrorIs(err, ErrImageGone)
 }
 
 func (s *OverridesSuite) TestApprove_UnknownKey() {
@@ -339,10 +247,11 @@ func (s *OverridesSuite) TestUphold_NotCurrent() {
 }
 
 func (s *OverridesSuite) TestApprove_RecordFails() {
-	s.inImagesBucket()
 	s.stored(testKey, repository.ImageStatusRejected)
-	s.untagged()
+	s.head(testUploads, &s3.HeadObjectOutput{}, nil)
+	s.copiedUpload()
 	s.setStatus(repository.ImageStatusRejected, repository.ImageStatusApproved, nil, true)
+	s.deletedUpload()
 	s.logs.EXPECT().CreateLogStream(mock.Anything, mock.Anything).Return(&cloudwatchlogs.CreateLogStreamOutput{}, nil)
 	s.logs.EXPECT().PutLogEvents(mock.Anything, mock.Anything).Return(nil, errors.New("boom"))
 
@@ -350,13 +259,15 @@ func (s *OverridesSuite) TestApprove_RecordFails() {
 	s.Require().ErrorContains(err, "recording the review")
 }
 
-func (s *OverridesSuite) TestReject_Approved() {
+func (s *OverridesSuite) TestReject_Approved_MovedThenRecordedThenInvalidated() {
 	reason := "manual"
 	s.setStatus(repository.ImageStatusApproved, repository.ImageStatusRejected, &reason, true)
-	s.tags()
-	s.tagged()
-	s.invalidated()
-	s.recorded(ActionRejected, "manual")
+	s.head(testBucket, &s3.HeadObjectOutput{}, nil)
+	moved := s.movedToUploads(testKey)
+	s.logs.EXPECT().CreateLogStream(mock.Anything, mock.Anything).Return(&cloudwatchlogs.CreateLogStreamOutput{}, nil)
+	recorded := s.logs.EXPECT().PutLogEvents(mock.Anything, mock.Anything).
+		Return(&cloudwatchlogs.PutLogEventsOutput{}, nil).NotBefore(moved)
+	s.cdn.EXPECT().Invalidate(mock.Anything, []string{"/" + testKey}).Return(nil).NotBefore(recorded)
 
 	already, gone, err := s.overrides.Reject(s.T().Context(), testKey, reason)
 	s.Require().NoError(err)
@@ -368,42 +279,28 @@ func (s *OverridesSuite) TestReject_AlreadyRejected() {
 	reason := "manual"
 	s.setStatus(repository.ImageStatusApproved, repository.ImageStatusRejected, &reason, false)
 	s.stored(testKey, repository.ImageStatusRejected)
-	s.tags(tag("moderation", "rejected"))
+	s.head(testBucket, nil, &s3types.NotFound{})
+	s.head(testUploads, &s3.HeadObjectOutput{}, nil)
 	s.invalidated()
 
-	already, _, err := s.overrides.Reject(s.T().Context(), testKey, reason)
+	already, gone, err := s.overrides.Reject(s.T().Context(), testKey, reason)
 	s.Require().NoError(err)
 	s.True(already)
+	s.False(gone)
 }
 
 func (s *OverridesSuite) TestReject_InterruptedTakedown() {
 	reason := "manual"
 	s.setStatus(repository.ImageStatusApproved, repository.ImageStatusRejected, &reason, false)
 	s.stored(testKey, repository.ImageStatusRejected)
-	s.tags()
-	s.tagged()
-	s.invalidated()
+	s.head(testBucket, &s3.HeadObjectOutput{}, nil)
+	s.movedToUploads(testKey)
 	s.recorded(ActionRejected, "manual")
+	s.invalidated()
 
 	already, _, err := s.overrides.Reject(s.T().Context(), testKey, reason)
 	s.Require().NoError(err)
 	s.False(already)
-}
-
-func (s *OverridesSuite) TestReject_KeepsOtherTags() {
-	reason := "manual"
-	s.setStatus(repository.ImageStatusApproved, repository.ImageStatusRejected, &reason, true)
-	s.tags(tag("team", "mykeebs-api"))
-	s.s3.EXPECT().PutObjectTagging(mock.Anything, mock.MatchedBy(func(in *s3.PutObjectTaggingInput) bool {
-		tags := in.Tagging.TagSet
-		return len(tags) == 2 && aws.ToString(tags[0].Key) == "team" &&
-			aws.ToString(tags[1].Key) == "moderation" && aws.ToString(tags[1].Value) == "rejected"
-	})).Return(&s3.PutObjectTaggingOutput{}, nil)
-	s.invalidated()
-	s.recorded(ActionRejected, "manual")
-
-	_, _, err := s.overrides.Reject(s.T().Context(), testKey, reason)
-	s.Require().NoError(err)
 }
 
 func (s *OverridesSuite) TestReject_Pending() {
@@ -415,11 +312,11 @@ func (s *OverridesSuite) TestReject_Pending() {
 	s.Require().ErrorContains(err, "is pending, not approved")
 }
 
-func (s *OverridesSuite) TestReject_TagFails() {
+func (s *OverridesSuite) TestReject_CopyFails_NotDeleted() {
 	reason := "manual"
 	s.setStatus(repository.ImageStatusApproved, repository.ImageStatusRejected, &reason, true)
-	s.tags()
-	s.s3.EXPECT().PutObjectTagging(mock.Anything, mock.Anything).Return(nil, errors.New("boom"))
+	s.head(testBucket, &s3.HeadObjectOutput{}, nil)
+	s.s3.EXPECT().CopyObject(mock.Anything, mock.Anything).Return(nil, errors.New("boom"))
 
 	_, _, err := s.overrides.Reject(s.T().Context(), testKey, reason)
 	s.Require().ErrorContains(err, "boom")
@@ -428,8 +325,8 @@ func (s *OverridesSuite) TestReject_TagFails() {
 func (s *OverridesSuite) TestReject_FileGone() {
 	reason := "manual"
 	s.setStatus(repository.ImageStatusApproved, repository.ImageStatusRejected, &reason, true)
-	s.s3.EXPECT().GetObjectTagging(mock.Anything, mock.Anything).
-		Return(nil, fmt.Errorf("operation error S3: GetObjectTagging: %w", &smithy.GenericAPIError{Code: "NoSuchKey"}))
+	s.head(testBucket, nil, &s3types.NotFound{})
+	s.head(testUploads, nil, &s3types.NotFound{})
 	s.recorded(ActionRejected, "manual")
 	s.invalidated()
 
@@ -441,8 +338,8 @@ func (s *OverridesSuite) TestReject_FileGone() {
 func (s *OverridesSuite) TestReject_InvalidationFails_RecordsThenErrors() {
 	reason := "manual"
 	s.setStatus(repository.ImageStatusApproved, repository.ImageStatusRejected, &reason, true)
-	s.tags()
-	s.tagged()
+	s.head(testBucket, &s3.HeadObjectOutput{}, nil)
+	s.movedToUploads(testKey)
 	s.recorded(ActionRejected, "manual")
 	s.cdn.EXPECT().Invalidate(mock.Anything, mock.Anything).Return(errors.New("cloudfront: throttled"))
 
@@ -477,9 +374,7 @@ func object(key, etag string) s3types.Object {
 }
 
 func (s *OverridesSuite) withETag(etag string) {
-	s.s3.EXPECT().HeadObject(mock.Anything, mock.MatchedBy(func(in *s3.HeadObjectInput) bool {
-		return aws.ToString(in.Key) == testKey
-	})).Return(&s3.HeadObjectOutput{ETag: aws.String(etag)}, nil)
+	s.head(testBucket, &s3.HeadObjectOutput{ETag: aws.String(etag)}, nil)
 }
 
 func (s *OverridesSuite) storedCopy(status repository.ImageStatus) {
@@ -492,12 +387,8 @@ func (s *OverridesSuite) copyTakenDown(reason string) {
 	s.switches.EXPECT().
 		SetImageStatus(mock.Anything, "alice", "sw2", repository.SwitchImageKey(copyKey), repository.ImageStatusApproved, repository.ImageStatusRejected, &reason).
 		Return(true, nil)
-	s.s3.EXPECT().GetObjectTagging(mock.Anything, mock.MatchedBy(func(in *s3.GetObjectTaggingInput) bool {
-		return aws.ToString(in.Key) == copyKey
-	})).Return(&s3.GetObjectTaggingOutput{}, nil)
-	s.s3.EXPECT().PutObjectTagging(mock.Anything, mock.MatchedBy(func(in *s3.PutObjectTaggingInput) bool {
-		return aws.ToString(in.Key) == copyKey
-	})).Return(&s3.PutObjectTaggingOutput{}, nil)
+	s.headKey(testBucket, copyKey, &s3.HeadObjectOutput{}, nil)
+	s.movedToUploads(copyKey)
 	s.logs.EXPECT().CreateLogStream(mock.Anything, mock.Anything).Return(&cloudwatchlogs.CreateLogStreamOutput{}, nil)
 	s.logs.EXPECT().PutLogEvents(mock.Anything, mock.MatchedBy(func(in *cloudwatchlogs.PutLogEventsInput) bool {
 		var r Review
@@ -510,6 +401,19 @@ func (s *OverridesSuite) copyTakenDown(reason string) {
 func (s *OverridesSuite) TestRejectCopies_TakesDownApprovedCopies() {
 	s.withETag(`"abc"`)
 	s.listed(object(testKey, `"abc"`), object(copyKey, `"abc"`), object("switches/alice/sw3/image/up3", `"other"`))
+	s.storedCopy(repository.ImageStatusApproved)
+	s.copyTakenDown("spam")
+
+	copies, err := s.overrides.RejectCopies(s.T().Context(), testKey, "spam")
+
+	s.Require().NoError(err)
+	s.Equal([]string{copyKey}, copies)
+}
+
+func (s *OverridesSuite) TestRejectCopies_OriginalAlreadyTakenDown_ETagReadFromUploads() {
+	s.head(testBucket, nil, &s3types.NotFound{})
+	s.head(testUploads, &s3.HeadObjectOutput{ETag: aws.String(`"abc"`)}, nil)
+	s.listed(object(copyKey, `"abc"`))
 	s.storedCopy(repository.ImageStatusApproved)
 	s.copyTakenDown("spam")
 

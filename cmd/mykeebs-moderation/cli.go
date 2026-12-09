@@ -38,7 +38,7 @@ type CLI struct {
 	Resume     ResumeCmd     `cmd:"" help:"Start moderating again, and report the dead-letter queue's size."`
 	DLQ        DLQCmd        `cmd:"" name:"dlq" help:"List the events the moderation function failed on, without removing them."`
 	Redrive    RedriveCmd    `cmd:"" help:"Rerun the moderation function on dead-lettered events, removing each one that succeeds. Stops at the first failure."`
-	Reject     RejectCmd     `cmd:"" help:"Take down an approved image: mark it rejected and tag it to expire. The expiry counts from upload, so an older image is deleted within a day."`
+	Reject     RejectCmd     `cmd:"" help:"Take down an approved image: mark it rejected and move its file to the uploads bucket, which deletes it after the stack's UploadExpirationDays."`
 }
 
 // RejectionsCmd lists rejections from the moderation function's logs.
