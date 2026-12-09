@@ -28,13 +28,23 @@ if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
 fi
 
 # CloudFormation won't deploy a change to only comments, formatting or
-# descriptions, so the live template can't pick one up.
-normalize() { yq 'del(.Description) | del(.Parameters[].Description) | ... comments=""'; }
+# descriptions, or to what this account's conditions switch off, so the live
+# template can't pick one up.
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+go build -o "$tmp/cfn-resolve" ./cmd/cfn-resolve
+normalize() {
+  "$tmp/cfn-resolve" ${params[@]+"${params[@]}"} | yq 'del(.Description) | del(.Parameters[].Description) | ... comments=""'
+}
 
 status=0
 for pair in "${stacks[@]}"; do
   stack=${pair%%=*}
   file=${pair#*=}
+  params=()
+  while IFS= read -r kv; do
+    params+=(-p "$kv")
+  done < <(yq ".stacks[] | select(.name == \"$stack\") | .parameters.\"$env\" // {} | to_entries | .[] | .key + \"=\" + .value" "$STACKS")
   if ! body=$(aws cloudformation get-template --stack-name "$stack" --template-stage Original \
     --query TemplateBody --output text 2>&1); then
     if [[ "$body" == *"does not exist"* ]]; then
@@ -54,7 +64,7 @@ for pair in "${stacks[@]}"; do
 
   deployed=
   for commit in $(git log --format=%H -- "$file"); do
-    if [ "$live" = "$(git show "$commit:$file" | normalize)" ]; then
+    if [ "$live" = "$(git show "$commit:$file" | normalize 2>/dev/null)" ]; then
       deployed=$commit
       break
     fi
