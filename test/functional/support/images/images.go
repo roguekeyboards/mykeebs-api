@@ -1,5 +1,6 @@
-// Package images puts, checks and removes objects in the images bucket
-// directly, for specs that need an image object behind a seeded record.
+// Package images puts, checks and removes image objects directly, for specs
+// that need an image object behind a seeded record or check where an
+// upload ended up.
 package images
 
 import (
@@ -30,14 +31,23 @@ func Put(ctx context.Context, key string) error {
 	return err
 }
 
-// Exists reports whether an object is at key.
+// Exists reports whether an object is at key in the images bucket.
 func Exists(ctx context.Context, key string) (bool, error) {
+	return exists(ctx, support.ImagesBucketName(), key)
+}
+
+// UploadExists reports whether an object is at key in the uploads bucket.
+func UploadExists(ctx context.Context, key string) (bool, error) {
+	return exists(ctx, support.UploadsBucketName(), key)
+}
+
+func exists(ctx context.Context, bucket, key string) (bool, error) {
 	client, err := s3Client(ctx)
 	if err != nil {
 		return false, err
 	}
 	_, err = client.HeadObject(ctx, &s3.HeadObjectInput{
-		Bucket: aws.String(support.ImagesBucketName()),
+		Bucket: aws.String(bucket),
 		Key:    aws.String(key),
 	})
 	if _, ok := errors.AsType[*s3types.NotFound](err); ok {

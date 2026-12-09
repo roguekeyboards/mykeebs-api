@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"time"
 
 	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
@@ -65,11 +66,15 @@ var _ = Describe("Managing a deskmat's images", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(putResp.StatusCode).To(Equal(http.StatusOK))
 
-					By("listing the image, with a signed URL, on the deskmat")
-					getResp, err := client.Get(ctx, ownerID, deskmatID, ownerToken)
-					Expect(err).NotTo(HaveOccurred())
-					got := decodeDeskmat(getResp)
-					Expect(got.Images).To(HaveLen(1))
+					By("listing the image, once approved, with a signed URL, on the deskmat")
+					var got deskmat
+					Eventually(func(g Gomega) {
+						getResp, err := client.Get(ctx, ownerID, deskmatID, ownerToken)
+						g.Expect(err).NotTo(HaveOccurred())
+						got = decodeDeskmat(getResp)
+						g.Expect(got.Images).To(HaveLen(1))
+						g.Expect(got.Images[0].URL).NotTo(BeEmpty())
+					}).WithTimeout(90 * time.Second).WithPolling(time.Second).Should(Succeed())
 					Expect(got.Images[0].ImageID).To(Equal(created.ImageID))
 
 					By("serving the uploaded bytes from that URL")

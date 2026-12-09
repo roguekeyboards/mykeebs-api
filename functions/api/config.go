@@ -8,6 +8,7 @@ type Config struct {
 	ImagesBucketName         string `env:"IMAGES_BUCKET_NAME" required:""`
 	UploadsBucketName        string `env:"UPLOADS_BUCKET_NAME" required:""`
 	ImagesBaseURL            string `env:"IMAGES_BASE_URL" required:"" help:"Base of image GET URLs, e.g. https://images.mykeebs.info."`
+	UploadsBaseURL           string `env:"UPLOADS_BASE_URL" required:"" help:"Base of image upload URLs, e.g. https://uploads.mykeebs.info."`
 	ImagesSigningKeyParam    string `env:"IMAGES_SIGNING_KEY_PARAM" required:"" help:"SSM parameter holding the image URL signing private key."`
 	ImagesSigningKeyIDParam  string `env:"IMAGES_SIGNING_KEY_ID_PARAM" required:"" help:"SSM parameter holding the signing key's CloudFront public key ID."`
 	ImagesDistributionID     string `env:"IMAGES_DISTRIBUTION_ID" help:"Images CloudFront distribution to invalidate on image delete. Empty invalidates nothing."`

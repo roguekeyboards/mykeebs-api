@@ -5,11 +5,14 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/url"
+	"time"
 
 	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/roguekeyboards/mykeebs-api/test/functional/support"
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support/api"
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support/db"
 )
@@ -62,38 +65,39 @@ var _ = Describe("Setting a switch's image", func() {
 						Expect(json.NewDecoder(resp.Body).Decode(&created)).To(Succeed())
 						Expect(created.UploadURL).NotTo(BeEmpty())
 
-						By("uploading a PNG to the presigned PUT URL")
+						By("pointing the upload URL at the stack's uploads host")
+						uploadURL, err := url.Parse(created.UploadURL)
+						Expect(err).NotTo(HaveOccurred())
+						Expect(uploadURL.Hostname()).To(Equal(support.UploadsDomain()))
+
+						By("uploading the image to the presigned PUT URL")
 						imageBytes := api.TestImageBytes
 						putResp, err := api.DoBlob(ctx, http.MethodPut, created.UploadURL, approvedImageContentType, bytes.NewReader(imageBytes))
 						Expect(err).NotTo(HaveOccurred())
 						Expect(putResp.StatusCode).To(Equal(http.StatusOK))
 
-						By("rejecting a second PUT to the same upload URL")
-						putResp, err = api.DoBlob(ctx, http.MethodPut, created.UploadURL, approvedImageContentType, bytes.NewReader(imageBytes))
-						Expect(err).NotTo(HaveOccurred())
-						Expect(putResp.StatusCode).To(Equal(http.StatusPreconditionFailed))
+						By("showing the image, once approved, as a signed image URL embedded in a follow-up GetSwitch")
+						imageURL := awaitImageURL(ctx, client, ownerID, switchID, ownerToken)
 
-						By("showing the image, as a signed image URL, embedded in a follow-up GetSwitch")
-						getResp, err := client.Get(ctx, ownerID, switchID, ownerToken)
-						Expect(err).NotTo(HaveOccurred())
-
-						var sw struct {
-							Image *struct {
-								URL string `json:"url"`
-							} `json:"image"`
+						served := func(g Gomega) []byte {
+							getImageResp, err := api.DoBlob(ctx, http.MethodGet, imageURL, "", nil)
+							g.Expect(err).NotTo(HaveOccurred())
+							g.Expect(getImageResp.StatusCode).To(Equal(http.StatusOK))
+							gotBytes, err := io.ReadAll(getImageResp.Body)
+							g.Expect(err).NotTo(HaveOccurred())
+							return gotBytes
 						}
-						Expect(json.NewDecoder(getResp.Body).Decode(&sw)).To(Succeed())
-						Expect(sw.Image).NotTo(BeNil())
-						Expect(sw.Image.URL).NotTo(BeEmpty())
 
 						By("fetching the signed image URL and getting back the exact bytes that were uploaded")
-						getImageResp, err := api.DoBlob(ctx, http.MethodGet, sw.Image.URL, "", nil)
-						Expect(err).NotTo(HaveOccurred())
-						Expect(getImageResp.StatusCode).To(Equal(http.StatusOK))
+						Expect(served(Default)).To(Equal(imageBytes))
 
-						gotBytes, err := io.ReadAll(getImageResp.Body)
+						By("not changing the image on a second PUT to the same upload URL")
+						other := bytes.Clone(imageBytes)
+						other[len(other)-1] ^= 0xff
+						putResp, err = api.DoBlob(ctx, http.MethodPut, created.UploadURL, approvedImageContentType, bytes.NewReader(other))
 						Expect(err).NotTo(HaveOccurred())
-						Expect(gotBytes).To(Equal(imageBytes))
+						Expect(putResp.StatusCode).To(BeElementOf(http.StatusOK, http.StatusPreconditionFailed))
+						Consistently(served).WithTimeout(5 * time.Second).WithPolling(time.Second).Should(Equal(imageBytes))
 					})
 				})
 			})
@@ -145,7 +149,7 @@ var _ = Describe("Setting a switch's image", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(putResp.StatusCode).To(Equal(http.StatusOK))
 
-					previousImageURL = getImageURL(ctx, client, ownerID, switchID, ownerToken)
+					previousImageURL = awaitImageURL(ctx, client, ownerID, switchID, ownerToken)
 				})
 
 				When("setting the switch's image again", func() {
@@ -171,7 +175,7 @@ var _ = Describe("Setting a switch's image", func() {
 						Expect(putResp.StatusCode).To(Equal(http.StatusOK))
 
 						By("serving the replacement bytes from a follow-up GetSwitch")
-						getImageResp, err := api.DoBlob(ctx, http.MethodGet, getImageURL(ctx, client, ownerID, switchID, ownerToken), "", nil)
+						getImageResp, err := api.DoBlob(ctx, http.MethodGet, awaitImageURL(ctx, client, ownerID, switchID, ownerToken), "", nil)
 						Expect(err).NotTo(HaveOccurred())
 						Expect(getImageResp.StatusCode).To(Equal(http.StatusOK))
 						gotBytes, err := io.ReadAll(getImageResp.Body)

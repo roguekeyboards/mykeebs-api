@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"time"
 
 	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
@@ -99,20 +100,21 @@ var _ = Describe("Adding an image to a build", func() {
 						Expect(err).NotTo(HaveOccurred())
 						Expect(putResp.StatusCode).To(Equal(http.StatusOK))
 
-						By("showing the image, as a signed image URL, embedded in a follow-up GetBuild")
-						getResp, err := client.Get(ctx, ownerID, buildID, ownerToken)
-						Expect(err).NotTo(HaveOccurred())
-
+						By("showing the image, once approved, as a signed image URL embedded in a follow-up GetBuild")
 						var build struct {
 							Images []struct {
 								ImageID string `json:"image_id"`
 								URL     string `json:"url"`
 							} `json:"images"`
 						}
-						Expect(json.NewDecoder(getResp.Body).Decode(&build)).To(Succeed())
-						Expect(build.Images).To(HaveLen(1))
+						Eventually(func(g Gomega) {
+							getResp, err := client.Get(ctx, ownerID, buildID, ownerToken)
+							g.Expect(err).NotTo(HaveOccurred())
+							g.Expect(json.NewDecoder(getResp.Body).Decode(&build)).To(Succeed())
+							g.Expect(build.Images).To(HaveLen(1))
+							g.Expect(build.Images[0].URL).NotTo(BeEmpty())
+						}).WithTimeout(90 * time.Second).WithPolling(time.Second).Should(Succeed())
 						Expect(build.Images[0].ImageID).To(Equal(created.ImageID))
-						Expect(build.Images[0].URL).NotTo(BeEmpty())
 
 						By("fetching the signed image URL and getting back the exact bytes that were uploaded")
 						getImageResp, err := api.DoBlob(ctx, http.MethodGet, build.Images[0].URL, "", nil)

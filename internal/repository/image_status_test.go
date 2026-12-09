@@ -20,6 +20,13 @@ func (s *ImageStatusSuite) TestEffective_MissingIsApproved() {
 	s.Equal(ImageStatusRejected, ImageStatusRejected.Effective())
 }
 
+func (s *ImageStatusSuite) TestDownloadable_ApprovedOnly() {
+	s.True(ImageStatus("").Downloadable())
+	s.True(ImageStatusApproved.Downloadable())
+	s.False(ImageStatusPending.Downloadable())
+	s.False(ImageStatusRejected.Downloadable())
+}
+
 func (s *ImageStatusSuite) TestSortedKeyboardImages_MissingStatusReadsAsApproved() {
 	images := SortedKeyboardImages(map[string]KeyboardImageEntry{
 		"img1": {Path: "keyboards/alice/kb1/images/img1"},

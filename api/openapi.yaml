@@ -417,7 +417,7 @@ paths:
         another user's keyboard always returns 404. Images are not
         settable via POST/PUT on the keyboard itself (see KeyboardInput)
         — this is the only way to attach one. Does not upload the image
-        itself: the response is a presigned S3 PUT URL the client
+        itself: the response is a presigned PUT URL the client
         uploads the actual image bytes to directly. The presigned URL
         requires the exact content_type given here on the upload. A keyboard holds at most 10
         images.
@@ -434,8 +434,8 @@ paths:
             upload_url (HTTP PUT, with a Content-Type header matching the
             content_type, an If-None-Match: * header, and a body of exactly
             size_bytes given in the request) to complete it. upload_url is
-            for one upload: another PUT to it fails with 412 Precondition
-            Failed while that image is stored.
+            for one upload: another PUT to it gets 412 Precondition
+            Failed, or is accepted and ignored once the image is approved.
           content:
             application/json:
               schema:
@@ -680,8 +680,8 @@ paths:
         userId must be the caller's own subject; setting a switch's image on
         another user's switch always returns 404. A switch has at most one
         image — calling this again replaces it, no need to delete first.
-        Does not upload the image itself: the response is a presigned S3
-        PUT URL the client uploads the actual image bytes to directly. The
+        Does not upload the image itself: the response is a presigned PUT
+        URL the client uploads the actual image bytes to directly. The
         presigned URL requires the exact content_type given here on the
         upload.
       requestBody:
@@ -697,8 +697,8 @@ paths:
             upload_url (HTTP PUT, with a Content-Type header matching the
             content_type, an If-None-Match: * header, and a body of exactly
             size_bytes given in the request) to complete it. upload_url is
-            for one upload: another PUT to it fails with 412 Precondition
-            Failed while that image is stored.
+            for one upload: another PUT to it gets 412 Precondition
+            Failed, or is accepted and ignored once the image is approved.
           content:
             application/json:
               schema:
@@ -880,7 +880,7 @@ paths:
         on another user's part always returns 404. An EC part has at most
         one image — calling this again replaces it, no need to delete
         first. Does not upload the image itself: the response is a
-        presigned S3 PUT URL the client uploads the actual image bytes to
+        presigned PUT URL the client uploads the actual image bytes to
         directly. The presigned URL requires the exact content_type given
         here on the upload.
       requestBody:
@@ -896,8 +896,8 @@ paths:
             upload_url (HTTP PUT, with a Content-Type header matching the
             content_type, an If-None-Match: * header, and a body of exactly
             size_bytes given in the request) to complete it. upload_url is
-            for one upload: another PUT to it fails with 412 Precondition
-            Failed while that image is stored.
+            for one upload: another PUT to it gets 412 Precondition
+            Failed, or is accepted and ignored once the image is approved.
           content:
             application/json:
               schema:
@@ -1126,7 +1126,7 @@ paths:
         setting an avatar for anyone else, or when the caller has no
         profile, always returns 404. A profile has at most one avatar —
         calling this again replaces it, no need to delete first. Does not
-        upload the image itself: the response is a presigned S3 PUT URL the
+        upload the image itself: the response is a presigned PUT URL the
         client uploads the actual image bytes to directly. The presigned URL
         requires the exact content_type given here on the upload.
       requestBody:
@@ -1142,8 +1142,8 @@ paths:
             upload_url (HTTP PUT, with a Content-Type header matching the
             content_type, an If-None-Match: * header, and a body of exactly
             size_bytes given in the request) to complete it. upload_url is
-            for one upload: another PUT to it fails with 412 Precondition
-            Failed while that image is stored.
+            for one upload: another PUT to it gets 412 Precondition
+            Failed, or is accepted and ignored once the image is approved.
           content:
             application/json:
               schema:
@@ -1444,8 +1444,8 @@ paths:
         userId must be the caller's own subject; setting a kit's image on
         another user's keycap set always returns 404. A kit has at most one
         image — calling this again replaces it, no need to delete first.
-        Does not upload the image itself: the response is a presigned S3
-        PUT URL the client uploads the actual image bytes to directly. The
+        Does not upload the image itself: the response is a presigned PUT
+        URL the client uploads the actual image bytes to directly. The
         presigned URL requires the exact content_type given here on the
         upload.
       requestBody:
@@ -1461,8 +1461,8 @@ paths:
             upload_url (HTTP PUT, with a Content-Type header matching the
             content_type, an If-None-Match: * header, and a body of exactly
             size_bytes given in the request) to complete it. upload_url is
-            for one upload: another PUT to it fails with 412 Precondition
-            Failed while that image is stored.
+            for one upload: another PUT to it gets 412 Precondition
+            Failed, or is accepted and ignored once the image is approved.
           content:
             application/json:
               schema:
@@ -1625,7 +1625,7 @@ paths:
         user's build always returns 404. Images are not settable via
         POST/PUT on the build itself (see BuildInput) — this is the only
         way to attach one. Does not upload the image itself: the response
-        is a presigned S3 PUT URL the client uploads the actual image
+        is a presigned PUT URL the client uploads the actual image
         bytes to directly. The presigned URL requires the exact
         content_type given here on the upload. A build holds at most 10 images.
       requestBody:
@@ -1641,8 +1641,8 @@ paths:
             upload_url (HTTP PUT, with a Content-Type header matching the
             content_type, an If-None-Match: * header, and a body of exactly
             size_bytes given in the request) to complete it. upload_url is
-            for one upload: another PUT to it fails with 412 Precondition
-            Failed while that image is stored.
+            for one upload: another PUT to it gets 412 Precondition
+            Failed, or is accepted and ignored once the image is approved.
           content:
             application/json:
               schema:
@@ -1815,7 +1815,7 @@ paths:
         another user's deskmat always returns 404. Images are not
         settable via POST/PUT on the deskmat itself (see DeskmatInput)
         — this is the only way to attach one. Does not upload the image
-        itself: the response is a presigned S3 PUT URL the client
+        itself: the response is a presigned PUT URL the client
         uploads the actual image bytes to directly. The presigned URL
         requires the exact content_type given here on the upload. A
         deskmat holds at most 10 images.
@@ -1832,8 +1832,8 @@ paths:
             upload_url (HTTP PUT, with a Content-Type header matching the
             content_type, an If-None-Match: * header, and a body of exactly
             size_bytes given in the request) to complete it. upload_url is
-            for one upload: another PUT to it fails with 412 Precondition
-            Failed while that image is stored.
+            for one upload: another PUT to it gets 412 Precondition
+            Failed, or is accepted and ignored once the image is approved.
           content:
             application/json:
               schema:
@@ -2031,8 +2031,8 @@ paths:
         userId must be the caller's own subject; setting an artisan's image
         on another user's artisan always returns 404. An artisan has at most
         one image — calling this again replaces it, no need to delete first.
-        Does not upload the image itself: the response is a presigned S3
-        PUT URL the client uploads the actual image bytes to directly. The
+        Does not upload the image itself: the response is a presigned PUT
+        URL the client uploads the actual image bytes to directly. The
         presigned URL requires the exact content_type given here on the
         upload.
       requestBody:
@@ -2048,8 +2048,8 @@ paths:
             upload_url (HTTP PUT, with a Content-Type header matching the
             content_type, an If-None-Match: * header, and a body of exactly
             size_bytes given in the request) to complete it. upload_url is
-            for one upload: another PUT to it fails with 412 Precondition
-            Failed while that image is stored.
+            for one upload: another PUT to it gets 412 Precondition
+            Failed, or is accepted and ignored once the image is approved.
           content:
             application/json:
               schema:
@@ -2564,7 +2564,7 @@ components:
       type: object
       description: >
         Request body for every image-upload endpoint. The upload is two-step: this
-        call allocates a slot and returns a presigned S3 PUT URL, then the
+        call allocates a slot and returns a presigned PUT URL, then the
         client PUTs the bytes to that URL with a matching Content-Type and
         exactly size_bytes of body. Images must be WebP, at most 2560px on
         their longest side and at most 1.5 MB; convert and resize anything
@@ -2586,7 +2586,7 @@ components:
           description: >
             The exact size of the image in bytes. Images are capped at
             1.5 MB (1,572,864 bytes). The presigned URL is signed for this
-            size, so S3 rejects a PUT whose body is any other length.
+            size, so a PUT whose body is any other length is refused.
 
     ImageStatus:
       type: string
@@ -2594,9 +2594,8 @@ components:
       description: >
         Where an image stands in moderation, shown only to its owner. A new
         upload is pending until it's checked, then approved or rejected.
-        A pending image can still be downloaded by its owner; a rejected
-        one has no URL and still counts toward the item's image limit
-        until it's deleted.
+        Only an approved image has a URL. A rejected one still counts
+        toward the item's image limit until it's deleted.
 
     Image:
       type: object

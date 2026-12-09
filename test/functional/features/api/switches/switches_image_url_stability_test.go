@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
+	"time"
 
 	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
@@ -13,20 +14,26 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support/db"
 )
 
-func getImageURL(ctx SpecContext, client *api.SwitchesClient, ownerID, switchID, token string) string {
-	resp, err := client.Get(ctx, ownerID, switchID, token)
-	Expect(err).NotTo(HaveOccurred())
-	defer func() { _ = resp.Body.Close() }()
-	Expect(resp.StatusCode).To(Equal(http.StatusOK))
+func awaitImageURL(ctx SpecContext, client *api.SwitchesClient, ownerID, switchID, token string) string {
+	GinkgoHelper()
+	var imageURL string
+	Eventually(func(g Gomega) {
+		resp, err := client.Get(ctx, ownerID, switchID, token)
+		g.Expect(err).NotTo(HaveOccurred())
+		defer func() { _ = resp.Body.Close() }()
+		g.Expect(resp.StatusCode).To(Equal(http.StatusOK))
 
-	var got struct {
-		Image *struct {
-			URL string `json:"url"`
-		} `json:"image"`
-	}
-	Expect(json.NewDecoder(resp.Body).Decode(&got)).To(Succeed())
-	Expect(got.Image).NotTo(BeNil())
-	return got.Image.URL
+		var got struct {
+			Image *struct {
+				URL string `json:"url"`
+			} `json:"image"`
+		}
+		g.Expect(json.NewDecoder(resp.Body).Decode(&got)).To(Succeed())
+		g.Expect(got.Image).NotTo(BeNil())
+		g.Expect(got.Image.URL).NotTo(BeEmpty())
+		imageURL = got.Image.URL
+	}).WithTimeout(90 * time.Second).WithPolling(time.Second).Should(Succeed())
+	return imageURL
 }
 
 var _ = Describe("A switch's image URL", func() {
@@ -70,8 +77,8 @@ var _ = Describe("A switch's image URL", func() {
 			var firstURL, secondURL string
 
 			BeforeEach(func(ctx SpecContext) {
-				firstURL = getImageURL(ctx, client, ownerID, switchID, ownerToken)
-				secondURL = getImageURL(ctx, client, ownerID, switchID, ownerToken)
+				firstURL = awaitImageURL(ctx, client, ownerID, switchID, ownerToken)
+				secondURL = awaitImageURL(ctx, client, ownerID, switchID, ownerToken)
 			})
 
 			It("returns the same image URL both times", func() {

@@ -60,7 +60,7 @@ var _ = Describe("Signed image URLs for a switch", func() {
 
 			BeforeEach(func(ctx SpecContext) {
 				var err error
-				imageURL, err = url.Parse(getImageURL(ctx, client, ownerID, switchID, ownerToken))
+				imageURL, err = url.Parse(awaitImageURL(ctx, client, ownerID, switchID, ownerToken))
 				Expect(err).NotTo(HaveOccurred())
 			})
 

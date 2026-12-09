@@ -132,6 +132,12 @@ func ImagesDomain() string {
 	return os.Getenv("MYKEEBS_IMAGES_DOMAIN")
 }
 
+// UploadsDomain returns the host image upload URLs must point at: the
+// stack's UploadsDomain output.
+func UploadsDomain() string {
+	return os.Getenv("MYKEEBS_UPLOADS_DOMAIN")
+}
+
 // IsCI reports whether the suite runs in CI, against real AWS.
 func IsCI() bool {
 	return os.Getenv("CI") == "true"

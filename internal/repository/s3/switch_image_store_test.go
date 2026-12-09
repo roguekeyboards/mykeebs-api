@@ -61,7 +61,7 @@ func (s *SwitchImageStoreSuite) TestSignGet_SignerError_Propagates() {
 func (s *SwitchImageStoreSuite) TestPresignPut_Succeeds() {
 	s.mockPresign.EXPECT().
 		PresignPutObject(mock.Anything, mock.MatchedBy(func(in *s3.PutObjectInput) bool {
-			return *in.Bucket == "images-bucket" && *in.Key == "switches/alice/sw1/image/up1" && *in.ContentType == "image/png" &&
+			return *in.Bucket == "uploads-bucket" && *in.Key == "switches/alice/sw1/image/up1" && *in.ContentType == "image/png" &&
 				*in.ContentLength == 1234 && *in.IfNoneMatch == "*"
 		})).
 		Return(&v4.PresignedHTTPRequest{URL: "https://example.com/presigned-put"}, nil)

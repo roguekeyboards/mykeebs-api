@@ -109,6 +109,13 @@ Parameters:
       Optional override for the base of image URLs. Empty, the default, uses
       https:// plus ImagesDomainName when set, else the distribution's own
       domain. Only floci sets it, to add its port.
+  UploadsBaseUrl:
+    Type: String
+    Default: ''
+    Description: >-
+      Optional override for the base of image upload URLs. Empty, the
+      default, uses https:// plus UploadsDomainName when set, else the
+      distribution's own domain. Only floci sets it, to add its port.
   CorsAllowOrigins:
     Type: CommaDelimitedList
     Description: >-
@@ -219,6 +226,7 @@ Conditions:
   HasUploadsDomain: !Not [!Equals [!Ref UploadsDomainName, '']]
   HasImagesWebAcl: !Not [!Equals [!Ref ImagesWebAclArn, '']]
   HasImagesBaseUrl: !Not [!Equals [!Ref ImagesBaseUrl, '']]
+  HasUploadsBaseUrl: !Not [!Equals [!Ref UploadsBaseUrl, '']]
   HasAlarmEmail: !Not [!Equals [!Ref AlarmEmail, '']]
   HasDataProtection: !Equals [!Ref ProtectData, 'true']
   HasImageInvalidation: !Equals [!Ref InvalidateImages, 'true']
@@ -226,11 +234,10 @@ Conditions:
   HasApiReservedConcurrency: !Not [!Equals [!Ref ApiReservedConcurrency, '']]
 
 Resources:
-  # Holds user-uploaded images (build photos, keycap kit renders). Private -
-  # read through ImagesDistribution's signed URLs and written through
-  # presigned PUTs, both minted by ApiFunction after an ownership/sharing
-  # check. Stack-scoped (no per-bucket cost, keeps
-  # environments isolated).
+  # Holds user-uploaded images (build photos, keycap kit renders) once
+  # moderation approves them. Private - read through ImagesDistribution's
+  # signed URLs, minted by ApiFunction after an ownership/sharing check.
+  # Stack-scoped (no per-bucket cost, keeps environments isolated).
   ImagesBucket:
     Type: AWS::S3::Bucket
     # S3 checks it may invoke the function when the notification is set.
@@ -282,8 +289,7 @@ Resources:
 
   # The read path for images: every request needs a URL signed with the
   # account's key (bootstrap/image-delivery.yaml), and the bucket stays
-  # private behind the origin access control. Uploads stay on presigned S3
-  # PUTs.
+  # private behind the origin access control. Uploads go to UploadsBucket.
   ImagesDistribution:
     Type: AWS::CloudFront::Distribution
     Properties:
@@ -957,6 +963,13 @@ Resources:
               - HasImagesDomain
               - !Sub https://${ImagesDomainName}
               - !Sub https://${ImagesDistribution.DomainName}
+          UPLOADS_BASE_URL: !If
+            - HasUploadsBaseUrl
+            - !Ref UploadsBaseUrl
+            - !If
+              - HasUploadsDomain
+              - !Sub https://${UploadsDomainName}
+              - !Sub https://${UploadsDistribution.DomainName}
           IMAGES_SIGNING_KEY_PARAM: /mykeebs-api/image-delivery/private-key
           IMAGES_SIGNING_KEY_ID_PARAM: /mykeebs-api/image-delivery/public-key-id
           IMAGES_DISTRIBUTION_ID: !If [HasImageInvalidation, !Ref ImagesDistribution, '']
@@ -976,11 +989,12 @@ Resources:
           AWS_LWA_PORT: "8000"
       # Hand-written, not SAM's S3CrudPolicy/DynamoDBReadPolicy (those grant
       # extra actions we don't need). Presigned upload URLs inherit this
-      # role's permissions, hence PutObject; downloads go through
-      # ImagesDistribution instead. Delete is for the DELETE-image endpoints,
-      # which also delete a pending or rejected file from UploadsBucket.
-      # GetObject is CopyObject's read of the source, when a switch split
-      # copies the switch's image.
+      # role's permissions, hence PutObject on UploadsBucket; downloads go
+      # through ImagesDistribution instead. Delete is for the DELETE-image
+      # endpoints, which also delete a pending or rejected file from
+      # UploadsBucket. GetObject and PutObject on ImagesBucket are
+      # CopyObject's read and write, when a switch split copies the switch's
+      # image.
       # ListBucket and BatchWriteItem are for an account delete
       # (internal/accountdelete), which removes a user's images by key prefix
       # and their items by partition.
@@ -994,7 +1008,9 @@ Resources:
                 - s3:DeleteObject
               Resource: !Sub "${ImagesBucket.Arn}/*"
             - Effect: Allow
-              Action: s3:DeleteObject
+              Action:
+                - s3:PutObject
+                - s3:DeleteObject
               Resource: !Sub "${UploadsBucket.Arn}/*"
             - Effect: Allow
               Action: s3:ListBucket

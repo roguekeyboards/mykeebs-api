@@ -62,7 +62,7 @@ var _ = Describe("Taking down a switch image", func() {
 			Expect(err).NotTo(HaveOccurred())
 			key = img.Path
 
-			imageURL = getImageURL(ctx, client, ownerID, switchID, ownerToken)
+			imageURL = awaitImageURL(ctx, client, ownerID, switchID, ownerToken)
 			getResp, err := api.DoBlob(ctx, http.MethodGet, imageURL, "", nil)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(getResp.StatusCode).To(Equal(http.StatusOK))

@@ -72,21 +72,11 @@ var _ = Describe("Setting a profile's avatar", func() {
 						Expect(err).NotTo(HaveOccurred())
 						Expect(putResp.StatusCode).To(Equal(http.StatusOK))
 
-						By("showing the avatar, as a signed image URL, embedded in a follow-up GetProfile")
-						getResp, err := client.Get(ctx, ownerID, ownerToken)
-						Expect(err).NotTo(HaveOccurred())
-
-						var p struct {
-							Avatar *struct {
-								URL string `json:"url"`
-							} `json:"avatar"`
-						}
-						Expect(json.NewDecoder(getResp.Body).Decode(&p)).To(Succeed())
-						Expect(p.Avatar).NotTo(BeNil())
-						Expect(p.Avatar.URL).NotTo(BeEmpty())
+						By("showing the avatar, once approved, as a signed image URL embedded in a follow-up GetProfile")
+						avatarURL := awaitAvatarURL(ctx, client, ownerID, ownerToken)
 
 						By("fetching the signed image URL and getting back the exact bytes that were uploaded")
-						getImageResp, err := api.DoBlob(ctx, http.MethodGet, p.Avatar.URL, "", nil)
+						getImageResp, err := api.DoBlob(ctx, http.MethodGet, avatarURL, "", nil)
 						Expect(err).NotTo(HaveOccurred())
 						Expect(getImageResp.StatusCode).To(Equal(http.StatusOK))
 

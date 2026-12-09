@@ -61,7 +61,7 @@ func (s *ProfileImageStoreSuite) TestSignGet_SignerError_Propagates() {
 func (s *ProfileImageStoreSuite) TestPresignPut_Succeeds() {
 	s.mockPresign.EXPECT().
 		PresignPutObject(mock.Anything, mock.MatchedBy(func(in *s3.PutObjectInput) bool {
-			return *in.Bucket == "images-bucket" &&
+			return *in.Bucket == "uploads-bucket" &&
 				*in.Key == "profiles/user-alice/avatar/up1" &&
 				*in.ContentType == "image/png" &&
 				*in.ContentLength == 1234 && *in.IfNoneMatch == "*"

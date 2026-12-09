@@ -284,7 +284,7 @@ func (b Build) keyboardRefToAPI(
 	}
 
 	imgs := repository.SortedKeyboardImages(kb.Images)
-	served := func(img repository.KeyboardImage) bool { return servedInRef(img.Status) }
+	served := func(img repository.KeyboardImage) bool { return img.Status.Downloadable() }
 	if i := slices.IndexFunc(imgs, served); i >= 0 {
 		url, err := b.KeyboardImages.SignGet(ctx, imgs[i].Path)
 		if err != nil {
@@ -361,7 +361,7 @@ func (b Build) switchEntriesResolvedToAPI(
 				},
 			}
 
-			if sw.ImagePath != nil && servedInRef(sw.ImageStatus) {
+			if sw.ImagePath != nil && sw.ImageStatus.Downloadable() {
 				url, err := b.SwitchImages.SignGet(ctx, *sw.ImagePath)
 				if err != nil {
 					errs[i] = fmt.Errorf("signing switch image for switch %q: %w", e.Switch, err)
@@ -457,7 +457,7 @@ func (b Build) keycapSetRefToAPI(
 		ref.Kits[i] = api.BuildKeycapKitRef{KitId: kit.KitID, Name: kit.Name}
 		costs[i] = kit.Purchase.Price
 
-		if kit.ImagePath != nil && servedInRef(kit.ImageStatus) {
+		if kit.ImagePath != nil && kit.ImageStatus.Downloadable() {
 			url, err := b.KitImages.SignGet(ctx, *kit.ImagePath)
 			if err != nil {
 				return api.BuildKeycapSetRef{}, nil, fmt.Errorf("signing kit image for kit %q: %w", kitID, err)
@@ -478,13 +478,6 @@ func (b Build) galleryImage(img repository.BuildImage) galleryImage {
 			return b.Images.SignGet(ctx, img.Path)
 		},
 	}
-}
-
-// servedInRef reports whether a referenced item's image is shown in a
-// build's reference to it. A pending one isn't, even to the owner: a
-// reference has no status to show a placeholder by.
-func servedInRef(status repository.ImageStatus) bool {
-	return status.Effective() == repository.ImageStatusApproved
 }
 
 // ecPartEntriesResolvedToAPI prices each entry at
@@ -520,7 +513,7 @@ func (b Build) ecPartEntriesResolvedToAPI(
 				},
 			}
 
-			if p.ImagePath != nil && servedInRef(p.ImageStatus) {
+			if p.ImagePath != nil && p.ImageStatus.Downloadable() {
 				url, err := b.ECPartImages.SignGet(ctx, *p.ImagePath)
 				if err != nil {
 					errs[i] = fmt.Errorf("signing EC part image for EC part %q: %w", e.ECPart, err)
@@ -568,7 +561,7 @@ func (b Build) artisanRefsToAPI(
 
 			out[i] = api.BuildArtisanRef{Id: a.ID, Maker: a.Maker, Name: a.Name, Colorway: a.Colorway}
 
-			if a.ImagePath != nil && servedInRef(a.ImageStatus) {
+			if a.ImagePath != nil && a.ImageStatus.Downloadable() {
 				url, err := b.ArtisanImages.SignGet(ctx, *a.ImagePath)
 				if err != nil {
 					errs[i] = fmt.Errorf("signing artisan image for artisan %q: %w", id, err)

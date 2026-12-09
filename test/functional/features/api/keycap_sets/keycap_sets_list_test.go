@@ -185,6 +185,7 @@ var _ = Describe("Listing keycap sets", func() {
 			putResp, err := api.DoBlob(ctx, http.MethodPut, created.UploadURL, "image/webp", bytes.NewReader(imageBytes))
 			Expect(err).NotTo(HaveOccurred())
 			Expect(putResp.StatusCode).To(Equal(http.StatusOK))
+			awaitKitImageURL(ctx, client, ownerID, keycapSetID, kitID, ownerToken)
 		})
 
 		AfterEach(func(ctx SpecContext) {
