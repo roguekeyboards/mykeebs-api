@@ -1,4 +1,4 @@
-FROM golang:1.27.4 AS build
+FROM golang:1.27.5 AS build
 RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 # Build context is the repo root (see template.yaml Metadata.DockerContext),
