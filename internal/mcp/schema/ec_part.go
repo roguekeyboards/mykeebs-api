@@ -15,7 +15,6 @@ type ListECPartsOutput struct {
 }
 
 // ECPartSummary is the abbreviated EC part shape returned by list_ec_parts.
-// Call get_ec_part for the remaining fields.
 type ECPartSummary struct {
 	ID          string   `json:"id" jsonschema:"the EC part's unique id"`
 	Brand       string   `json:"brand" jsonschema:"the part's brand"`
@@ -39,8 +38,8 @@ type GetECPartOutput struct {
 	ECPart ECPart `json:"ec_part" jsonschema:"the requested EC part"`
 }
 
-// CreateECPartInput is the create_ec_part tool arguments. Writes are
-// always self-scoped, so there is no user_id.
+// CreateECPartInput is the create_ec_part tool arguments. It has no user_id: an
+// EC part is created in the caller's own collection.
 type CreateECPartInput struct {
 	ECPartInput
 }
@@ -77,10 +76,7 @@ type ECPartInput struct {
 	Visibility string                `json:"visibility" jsonschema:"who can read this part; one of \"public\", \"authenticated\", \"private\""`
 }
 
-// ECPart is one EC part. It reports HasImage rather than the image itself;
-// manage the image with set_ec_part_image/delete_ec_part_image. Optional
-// fields are pointers so a recorded zero stays distinguishable from an
-// unset field, which is omitted entirely.
+// ECPart is one EC part. It reports HasImage rather than the image itself.
 type ECPart struct {
 	ID            string           `json:"id" jsonschema:"the EC part's unique id"`
 	Brand         string           `json:"brand" jsonschema:"the part's brand"`
@@ -188,5 +184,4 @@ type DeleteECPartImageInput struct {
 }
 
 // DeleteECPartImageOutput is the delete_ec_part_image tool's output.
-// Deleting is idempotent, so there is no payload.
 type DeleteECPartImageOutput struct{}

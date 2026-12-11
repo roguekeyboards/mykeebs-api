@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Deploys an account's bootstrap stacks from bootstrap/stacks.yaml, in
 # order: mise run bootstrap <dev|ci|prod>. Needs that account's admin
-# credentials. func-setup.sh runs it for floci.
+# credentials.
 set -euo pipefail
 
 STACKS=bootstrap/stacks.yaml

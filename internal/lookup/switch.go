@@ -7,8 +7,8 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// ValidateSwitch returns every field on sw that isn't an approved value for
-// its lookup category. An unset field is skipped, not treated as invalid.
+// ValidateSwitch returns a [FieldError] for each set field on sw that isn't an
+// approved lookup value.
 func ValidateSwitch(ctx context.Context, sw repository.Switch) []FieldError {
 	var checks []fieldCheck
 	add := func(field string, value *string, category Category) {

@@ -16,13 +16,8 @@ type KeycapSet struct {
 	Images repository.KeycapKitImageStore
 }
 
-// ToAPI maps a repository.KeycapSet to its wire representation. The owner
-// always sees each kit's own Purchase.Price; a non-owner sees it only if
-// ownerPrefs.ShowPriceToOthers. Returns an error if a stored kit's Purchase
-// date doesn't match dateLayout, or if a kit has an ImagePath and signing
-// its URL fails. Kits are mapped concurrently, in repository.SortedKits
-// order (seq, the order they were added, then kit_id). usage is what the
-// owner's current builds use.
+// ToAPI shows each kit's purchase.price to the owner always, and to anyone else only if
+// ownerPrefs.ShowPriceToOthers. Kits are in [repository.SortedKits] order.
 func (ks KeycapSet) ToAPI(ctx context.Context, set repository.KeycapSet, isOwner bool, ownerPrefs repository.ProfilePreferences, usage availability.Usage) (api.KeycapSet, error) {
 	var kits *[]api.KeycapKit
 	if len(set.Kits) > 0 {
@@ -101,9 +96,7 @@ func (ks KeycapSet) StripPrices(out *api.KeycapSet) {
 	}
 }
 
-// KitToAPI maps a repository.KeycapKit to its wire representation. Image
-// is nil unless k.ImagePath is set and the caller may see it; its URL is a
-// signed GET URL, absent once the image is rejected.
+// KitToAPI maps a repository.KeycapKit to its wire representation.
 func (ks KeycapSet) KitToAPI(ctx context.Context, k repository.KeycapKit, isOwner bool, ownerPrefs repository.ProfilePreferences) (api.KeycapKit, error) {
 	purchase, err := ks.kitPurchaseToAPI(k.Purchase, isOwner, ownerPrefs)
 	if err != nil {

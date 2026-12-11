@@ -96,8 +96,6 @@ func (r *KeyboardRepository) DeletePCB(ctx context.Context, keyboardID, pcbID st
 	return r.deletePart(ctx, keyboardID, pcbsAttr, pcbID)
 }
 
-// addPart sets attr.<id> to value, failing if the keyboard is missing or
-// the id is taken.
 func (r *KeyboardRepository) addPart(ctx context.Context, keyboardID, attr, id string, value any) error {
 	path, ok := mapKey(attr, id)
 	if !ok {
@@ -143,7 +141,6 @@ func (r *KeyboardRepository) addPart(ctx context.Context, keyboardID, attr, id s
 	return nil
 }
 
-// updatePart applies update to the existing entry, or returns ErrNotFound.
 func (r *KeyboardRepository) updatePart(
 	ctx context.Context, keyboardID, attr, id string, entry expression.NameBuilder, update expression.UpdateBuilder,
 ) (*repository.Keyboard, error) {

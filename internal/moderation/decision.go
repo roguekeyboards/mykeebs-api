@@ -8,9 +8,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/rekognition/types"
 )
 
-// categories is Rekognition's current top-level (L1) moderation taxonomy.
-// AWS renamed categories in the v7 model, so a top-level name outside this
-// set is logged rather than silently ignored.
+// categories is Rekognition's top-level moderation taxonomy. AWS renames
+// categories between models, so a name outside it is logged.
 var categories = map[string]bool{
 	"Explicit": true,
 	"Non-Explicit Nudity of Intimate parts and Kissing": true,
@@ -33,9 +32,6 @@ var thresholds = map[string]float32{
 	"Hate Symbols":        80,
 }
 
-// minConfidence is the MinConfidence to request: the lowest threshold, so
-// every label that could reject is returned, or 0 in calibration mode to
-// log everything Rekognition sees.
 func minConfidence(calibration bool) float32 {
 	if calibration {
 		return 0
@@ -47,15 +43,11 @@ func minConfidence(calibration bool) float32 {
 	return lowest
 }
 
-// decision is the outcome for one image. Label is the triggering label
-// when rejected.
 type decision struct {
 	Rejected bool
 	Label    string
 }
 
-// decide rejects on the highest-confidence label whose top-level category
-// has a threshold it meets.
 func decide(labels []types.ModerationLabel) decision {
 	parents := make(map[string]string, len(labels))
 	for _, l := range labels {
@@ -81,9 +73,8 @@ func decide(labels []types.ModerationLabel) decision {
 	return d
 }
 
-// topLevel follows ParentName up from name. A response lists a detected
-// label's ancestors as labels of their own, but an ancestor that isn't
-// listed still ends the walk at its name.
+// topLevel follows ParentName up from name; an ancestor the response
+// doesn't list ends the walk.
 func topLevel(name string, parents map[string]string) string {
 	for range 3 {
 		parent, ok := parents[name]

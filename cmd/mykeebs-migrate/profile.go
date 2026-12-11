@@ -13,17 +13,12 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/handlers/api"
 )
 
-// profileDir is where a dump keeps the profile: profile.json plus the avatar
-// as a single-slot image named "avatar".
 const profileDir = "profile"
 
-// profilePath is the caller's own profile route.
 func (c *apiClient) profilePath() string {
 	return "/v1/profile/" + c.subject
 }
 
-// avatarURL reads avatar.url from a profile body, "" if there is none (no
-// avatar, or a rejected one).
 func avatarURL(body []byte) string {
 	var p api.Profile
 	if err := json.Unmarshal(body, &p); err != nil || p.Avatar == nil || p.Avatar.Url == nil {
@@ -32,14 +27,12 @@ func avatarURL(body []byte) string {
 	return *p.Avatar.Url
 }
 
-// isNotFound reports whether err is an API 404.
 func isNotFound(err error) bool {
 	var apiErr *apiError
 	return asAPIError(err, &apiErr) && apiErr.Status == http.StatusNotFound
 }
 
-// dumpProfile writes the subject's profile and avatar under outDir/profile.
-// Returns whether there was a profile, and how many images it wrote.
+// dumpProfile returns whether there was a profile and how many images it wrote.
 func dumpProfile(ctx context.Context, client *apiClient, outDir string, conv *imageConverter) (bool, int, error) {
 	fmt.Println("fetching profile...")
 	body, err := client.getRaw(ctx, client.profilePath())
@@ -75,10 +68,7 @@ func dumpProfile(ctx context.Context, client *apiClient, outDir string, conv *im
 	return true, 1, nil
 }
 
-// restoreProfile creates the target's profile from the dump, or, when the
-// target already has one, replaces its fields but keeps its username. It runs
-// before anything else is restored, so a dumped username that another account
-// holds stops the restore before it writes anything.
+// restoreProfile keeps an existing target profile's username.
 func restoreProfile(ctx context.Context, client *apiClient, dumpDir string) error {
 	dir := filepath.Join(dumpDir, profileDir)
 	path := filepath.Join(dir, "profile.json")
@@ -130,8 +120,6 @@ func restoreProfile(ctx context.Context, client *apiClient, dumpDir string) erro
 	return nil
 }
 
-// restoreAvatar uploads the dumped avatar unless the target's already matches
-// it, so a re-run doesn't upload it again.
 func restoreAvatar(ctx context.Context, client *apiClient, dir string) error {
 	entry, data, found, err := loadSingleImageManifest(dir, "avatar")
 	if err != nil || !found {
@@ -160,9 +148,7 @@ func restoreAvatar(ctx context.Context, client *apiClient, dir string) error {
 	return verifyURLHash(ctx, avatarURL(body), entry.SHA256)
 }
 
-// verifyProfile checks the target's profile against the dumped one. Usernames
-// aren't compared, since restore keeps a target profile's own, and an avatar
-// is checked only when the dump has one.
+// verifyProfile skips usernames, since restore keeps the target's own.
 func verifyProfile(ctx context.Context, client *apiClient, dumpDir string) []verifyResult {
 	dir := filepath.Join(dumpDir, profileDir)
 	var dumped api.Profile

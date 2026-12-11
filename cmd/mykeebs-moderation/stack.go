@@ -19,8 +19,6 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository/dynamo"
 )
 
-// stack is one environment's resources, looked up by their logical IDs in
-// template.yaml.
 type stack struct {
 	cfg      aws.Config
 	buckets  moderation.Buckets
@@ -30,7 +28,6 @@ type stack struct {
 	cdn      *cloudfront.Invalidator
 	images   *moderation.Images
 
-	// expiryDays is the stack's UploadExpirationDays.
 	expiryDays int
 }
 
@@ -85,7 +82,6 @@ func resolveStack(ctx context.Context, cfg aws.Config, name string) (*stack, err
 	}, nil
 }
 
-// expiryDays reads the stack's UploadExpirationDays parameter.
 func expiryDays(ctx context.Context, cfn *cloudformation.Client, name string) (int, error) {
 	out, err := cfn.DescribeStacks(ctx, &cloudformation.DescribeStacksInput{StackName: &name})
 	if err != nil {

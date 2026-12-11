@@ -13,9 +13,7 @@ type Profile struct {
 	Images repository.ProfileImageStore
 }
 
-// ToAPI maps a repository.Profile to its wire shape, signing the avatar's
-// URL if set and the caller may see it (see [repository.ImageStatus]).
-// Errors only if signing fails.
+// ToAPI signs the avatar's URL if the caller may see it.
 func (p Profile) ToAPI(ctx context.Context, prof repository.Profile, isOwner bool) (api.Profile, error) {
 	out := api.Profile{
 		Username:        prof.Username,
@@ -39,8 +37,8 @@ func (p Profile) ToAPI(ctx context.Context, prof repository.Profile, isOwner boo
 	return out, nil
 }
 
-// ToRepo maps a ProfileInput to a repository.Profile. OwnerID, AvatarPath,
-// and the GSI discriminators are set downstream, not here.
+// ToRepo maps a ProfileInput to a repository.Profile, leaving OwnerID, AvatarPath and the GSI
+// discriminators unset.
 func (p Profile) ToRepo(in api.ProfileInput) repository.Profile {
 	prof := repository.Profile{
 		Username:        in.Username,

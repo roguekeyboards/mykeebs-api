@@ -1,7 +1,6 @@
 package main
 
-// CLI is the mykeebs-migrate command tree, parsed by Kong. Every option binds
-// to a MYKEEBS_-prefixed env var as well as a flag.
+// CLI is the mykeebs-migrate command tree, parsed by Kong.
 type CLI struct {
 	Login   LoginCmd   `cmd:"" help:"Obtain an access token via a browser OAuth flow (Discord) and cache it."`
 	Dump    DumpCmd    `cmd:"" help:"Download your profile and every entity you own, plus their images, into a local directory."`
@@ -9,17 +8,14 @@ type CLI struct {
 	Verify  VerifyCmd  `cmd:"" help:"Check a restored environment against the dump (fields and image hashes)."`
 }
 
-// LoginCmd runs the OAuth 2.0 authorization-code + PKCE flow against the IdP
-// the issuer advertises, capturing the resulting access token to the on-disk
-// cache used by the other subcommands.
+// LoginCmd caches an access token from a browser authorization-code + PKCE login.
 type LoginCmd struct {
 	Issuer   string `env:"MYKEEBS_OIDC_ISSUER_BASE_URL" required:"" help:"OIDC issuer base URL, e.g. https://auth.jay.mykeebs.dev."`
 	ClientID string `env:"MYKEEBS_OIDC_CLIENT_ID" help:"OAuth client ID. If unset and the issuer supports RFC 7591, one is registered dynamically and cached."`
 	Port     int    `default:"8765" help:"Localhost port for the redirect listener. Must match a registered redirect URI; 8765 is the one mykeebs-api provisions."`
 }
 
-// DumpCmd walks the profile and every collection the token's subject owns and
-// writes a directory-per-item tree under Out.
+// DumpCmd writes the token subject's profile and items, one directory each, under Out.
 type DumpCmd struct {
 	BaseURL     string `env:"MYKEEBS_API_BASE_URL" required:"" help:"API base URL, e.g. https://jay.api.mykeebs.dev."`
 	Token       string `env:"MYKEEBS_AUTH_TOKEN" help:"Bearer token. Overrides the login cache. If unset, the login cache for --issuer is used. Ignored with --impersonate."`
@@ -30,8 +26,7 @@ type DumpCmd struct {
 	Out         string `required:"" type:"path" help:"Output directory for the dump."`
 }
 
-// RestoreCmd recreates the entities and images in a dump directory in the
-// environment BaseURL points at, as the restore token's subject.
+// RestoreCmd recreates a dump in BaseURL's environment as the token's subject.
 type RestoreCmd struct {
 	BaseURL string `env:"MYKEEBS_API_BASE_URL" required:"" help:"Target API base URL."`
 	Token   string `env:"MYKEEBS_AUTH_TOKEN" help:"Bearer token for the target. Overrides the login cache."`
@@ -39,8 +34,7 @@ type RestoreCmd struct {
 	In      string `required:"" type:"path" help:"Dump directory produced by 'mykeebs-migrate dump'."`
 }
 
-// VerifyCmd compares a dump directory against a restored environment using the
-// id-map.json the restore wrote.
+// VerifyCmd checks a restore against its dump through the id-map.json restore wrote.
 type VerifyCmd struct {
 	BaseURL string `env:"MYKEEBS_API_BASE_URL" required:"" help:"Target API base URL (the one restored into)."`
 	Token   string `env:"MYKEEBS_AUTH_TOKEN" help:"Bearer token for the target. Overrides the login cache."`

@@ -22,9 +22,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/uploadlimit"
 )
 
-// ListKeyboards lists the {userId} owner's keyboards the caller may read,
-// per [authz.ReadableVisibilities]. Prices follow
-// [repository.ProfilePreferences.ShowPriceSummary].
+// ListKeyboards returns a handler for GET /v1/users/{userId}/keyboards.
 func ListKeyboards(repo repository.KeyboardRepository, kr repoapi.Keyboard) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -91,8 +89,7 @@ func ListKeyboards(repo repository.KeyboardRepository, kr repoapi.Keyboard) http
 	}
 }
 
-// GetKeyboard returns 404, not 403, for a keyboard the caller can't read, so
-// its existence isn't revealed.
+// GetKeyboard returns a handler for GET /v1/users/{userId}/keyboards/{keyboardId}.
 func GetKeyboard(repo repository.KeyboardRepository, kr repoapi.Keyboard) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -155,7 +152,7 @@ func decodeKeyboardInput(w http.ResponseWriter, r *http.Request) (kb repository.
 	return kb, true
 }
 
-// CreateKeyboard returns 404, not 403, when {userId} isn't the caller.
+// CreateKeyboard returns a handler for POST /v1/users/{userId}/keyboards.
 func CreateKeyboard(keyboardRepo repository.KeyboardRepository, kr repoapi.Keyboard) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -203,8 +200,7 @@ func CreateKeyboard(keyboardRepo repository.KeyboardRepository, kr repoapi.Keybo
 	}
 }
 
-// UpdateKeyboard returns 404 when {userId} isn't the caller or the keyboard
-// doesn't exist.
+// UpdateKeyboard returns a handler for PUT /v1/users/{userId}/keyboards/{keyboardId}.
 func UpdateKeyboard(keyboardRepo repository.KeyboardRepository, kr repoapi.Keyboard) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -247,8 +243,7 @@ func UpdateKeyboard(keyboardRepo repository.KeyboardRepository, kr repoapi.Keybo
 	}
 }
 
-// DeleteKeyboard returns 404 for another user's keyboard and applies the
-// on_delete query param (default block) per [cascadedelete.DeleteKeyboard].
+// DeleteKeyboard returns a handler for DELETE /v1/users/{userId}/keyboards/{keyboardId}.
 func DeleteKeyboard(
 	keyboardRepo repository.KeyboardRepository,
 	buildRepo repository.BuildRepository,
@@ -292,11 +287,8 @@ func DeleteKeyboard(
 	}
 }
 
-// AddKeyboardImage returns a presigned PUT URL for the image rather than
-// taking its bytes. It presigns before recording the image, so a presign
-// failure never leaves the record pointing at an object that can't be
-// uploaded. Each URL counts against the daily upload limit; past it the
-// request gets 429.
+// AddKeyboardImage returns a handler for POST /v1/users/{userId}/keyboards/{keyboardId}/images. It
+// presigns before recording the image.
 func AddKeyboardImage(keyboardRepo repository.KeyboardRepository, images repository.KeyboardImageStore, uploads *uploadlimit.Limiter) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -357,8 +349,9 @@ func AddKeyboardImage(keyboardRepo repository.KeyboardRepository, images reposit
 	}
 }
 
-// DeleteKeyboardImage deletes the object before the record, and returns 204
-// for an image the keyboard doesn't have.
+// DeleteKeyboardImage returns a handler for DELETE
+// /v1/users/{userId}/keyboards/{keyboardId}/images/{imageId}. It deletes the object before the
+// record.
 func DeleteKeyboardImage(keyboardRepo repository.KeyboardRepository, images repository.KeyboardImageStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")

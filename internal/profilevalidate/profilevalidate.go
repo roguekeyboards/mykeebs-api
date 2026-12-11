@@ -25,10 +25,8 @@ const (
 	maxBio      = 500
 )
 
-// usernamePattern mirrors ProfileInput.username in api/openapi.yaml: the
-// Discord-handle rule plus hyphen and a 3-char minimum, so every valid
-// Discord username is also a valid mykeebs-api username. RE2 has no lookahead, so
-// the no-consecutive-periods rule is a separate strings.Contains check.
+// usernamePattern mirrors ProfileInput.username in api/openapi.yaml. RE2 has
+// no lookahead, so consecutive periods are checked separately.
 var usernamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_.-]{1,30}[a-z0-9]$`)
 
 func validUsername(s string) bool {
@@ -41,19 +39,15 @@ func validDiscordUsername(s string) bool {
 	return discordUsernamePattern.MatchString(s) && !strings.Contains(s, "..")
 }
 
-// currencyPattern checks shape only (3 uppercase letters) - mykeebs-api doesn't
-// maintain or validate against the actual ISO 4217 code list.
 var currencyPattern = regexp.MustCompile(`^[A-Z]{3}$`)
 
 func validCurrency(s string) bool {
 	return currencyPattern.MatchString(s)
 }
 
-// Normalize coerces a blank (empty or all-whitespace) DiscordUsername to nil
-// in place, treating it as not provided rather than a validation failure,
-// and uppercases Preferences.Currency. Callers must run this before
-// Validate and before passing p to a repository.ProfileRepository, so a
-// blank handle never reaches the DynamoDB directory GSIs.
+// Normalize sets a blank DiscordUsername to nil and trims and uppercases
+// Preferences.Currency, in place. Run it before [Validate] and before storing
+// p, so a blank handle never reaches the directory GSIs.
 func Normalize(p *repository.Profile) {
 	if p.DiscordUsername != nil && strings.TrimSpace(*p.DiscordUsername) == "" {
 		p.DiscordUsername = nil
@@ -61,8 +55,8 @@ func Normalize(p *repository.Profile) {
 	p.Preferences.Currency = strings.ToUpper(strings.TrimSpace(p.Preferences.Currency))
 }
 
-// Validate returns every field-level violation in p's writable body, or nil
-// if valid. Unset optional fields are not violations.
+// Validate returns every field-level violation in p's writable body. Unset
+// optional fields aren't violations.
 func Validate(p repository.Profile) []FieldError {
 	var errs []FieldError
 
@@ -129,8 +123,6 @@ func validateLinks(links []repository.ProfileLink) []FieldError {
 	return errs
 }
 
-// badLinkURL returns why u is not an acceptable link URL (must parse, be
-// https, have a host), or "" if it's fine.
 func badLinkURL(u string) string {
 	if strings.TrimSpace(u) == "" {
 		return "must not be blank"

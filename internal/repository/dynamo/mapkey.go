@@ -35,7 +35,6 @@ func setOrRemoveSlice[S ~[]E, E any](update expression.UpdateBuilder, name strin
 	return update.Set(expression.Name(name), expression.Value(v))
 }
 
-// setOrRemoveName SETs name to *v, or REMOVEs it when v is nil.
 func setOrRemoveName[T any](update expression.UpdateBuilder, name expression.NameBuilder, v *T) expression.UpdateBuilder {
 	if v == nil {
 		return update.Remove(name)

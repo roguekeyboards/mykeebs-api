@@ -33,18 +33,16 @@ type BuildKeycapKitEntry struct {
 	Kit       string `dynamodbav:"kit" json:"kit"`
 }
 
-// BuildStabs has open-vocabulary Name and MountType, validated via
-// [github.com/roguekeyboards/mykeebs-api/internal/lookup.ValidateBuild], not
-// closed Go enums.
+// BuildStabs holds lookup values in Name and MountType, validated by
+// [github.com/roguekeyboards/mykeebs-api/internal/lookup.ValidateBuild].
 type BuildStabs struct {
 	Name      *string  `dynamodbav:"name,omitempty" json:"name,omitempty"`
 	MountType *string  `dynamodbav:"mount_type,omitempty" json:"mount_type,omitempty"`
 	Price     *float64 `dynamodbav:"price,omitempty" json:"price,omitempty"`
 }
 
-// BuildCaseMountType has open-vocabulary Type and Durometer, validated
-// via [github.com/roguekeyboards/mykeebs-api/internal/lookup.ValidateBuild], not
-// closed Go enums.
+// BuildCaseMountType holds lookup values in Type and Durometer, validated by
+// [github.com/roguekeyboards/mykeebs-api/internal/lookup.ValidateBuild].
 type BuildCaseMountType struct {
 	Type      *string `dynamodbav:"type,omitempty" json:"type,omitempty"`
 	Durometer *string `dynamodbav:"durometer,omitempty" json:"durometer,omitempty"`
@@ -57,7 +55,7 @@ type BuildImageEntry struct {
 	Seq  int           `dynamodbav:"seq" json:"-"`
 
 	// Status is empty on images stored before moderation; read it through
-	// [ImageStatus.Effective]. RejectionReason is set only when rejected.
+	// [ImageStatus.Effective].
 	Status          ImageStatus `dynamodbav:"status,omitempty" json:"-"`
 	RejectionReason *string     `dynamodbav:"rejection_reason,omitempty" json:"-"`
 }
@@ -68,7 +66,7 @@ type BuildImage struct {
 	Path    BuildImageKey
 	Seq     int
 
-	// Status is the entry's effective status, never empty.
+	// Status is never empty.
 	Status          ImageStatus
 	RejectionReason *string
 }
@@ -139,52 +137,49 @@ func (b Build) EffectiveBuildType() string {
 
 // BuildRepository provides access to builds.
 type BuildRepository interface {
-	// List returns ownerID's builds. If keyboardID is non-empty, only
-	// builds whose Keyboard field equals keyboardID are returned. Only the
-	// last page has fewer than limit, and it can be empty. A cursor issued
-	// under a different keyboardID is ErrInvalidCursor.
+	// List returns ownerID's builds whose Visibility is in visibilities,
+	// filtered to keyboardID when non-empty. A cursor issued under a
+	// different keyboardID is ErrInvalidCursor. Only the last page has fewer
+	// than limit, and it can be empty.
 	List(ctx context.Context, ownerID string, visibilities []Visibility, keyboardID string, limit int, cursor string) (builds []Build, nextCursor string, err error)
 
-	// Get returns the build owned by ownerID with the given id, or
-	// ErrNotFound if it doesn't exist, whatever its visibility.
+	// Get ignores visibility. It returns ErrNotFound if the build doesn't
+	// exist.
 	Get(ctx context.Context, ownerID, id string) (*Build, error)
 
 	// Create returns ErrAlreadyExists on an ID collision.
 	Create(ctx context.Context, b Build) (*Build, error)
 
-	// Update replaces the body-settable fields and re-diffs the build's
-	// ref-markers in one TransactWriteItems. Returns ErrNotFound if no build
-	// with that ID exists for the owner, or ErrMutationConflict if the
-	// transaction keeps losing to concurrent writers.
+	// Update rewrites the build's ref-markers in the same transaction. It
+	// returns ErrNotFound if the caller has no build with b.ID, or
+	// ErrMutationConflict if the transaction keeps losing to concurrent
+	// writers.
 	Update(ctx context.Context, b Build) (*Build, error)
 
-	// Delete removes the caller's build and its ref-markers, atomically.
-	// Delete its image objects first: their keys are on the item. Idempotent.
+	// Delete removes the build and its ref-markers atomically, and is
+	// idempotent. Delete its image objects first: their keys are on the item.
 	Delete(ctx context.Context, id string) error
 
 	// DeleteAll removes every build the caller owns, ref-markers included.
 	// Delete their image objects first. Idempotent.
 	DeleteAll(ctx context.Context) error
 
-	// AddImage adds image (image.ImageID must be set) to the build's Images
-	// map with a server-assigned Seq that sorts it after every existing image,
-	// with Status pending; image.Seq and image.Status are ignored. Returns
-	// ErrNotFound if the parent build doesn't exist, ErrImageLimitReached if
-	// it already has MaxImagesPerItem images, or a wrapped duplicate-id error
-	// if image.ImageID is already present.
+	// AddImage adds image after every existing one, with Status pending;
+	// image.ImageID must be set, and image.Seq and image.Status are ignored.
+	// It returns ErrNotFound if the build doesn't exist, ErrImageLimitReached
+	// if it already has [MaxImagesPerItem] images, or a wrapped error if
+	// image.ImageID is already present.
 	AddImage(ctx context.Context, buildID string, image BuildImage) error
 
-	// DeleteImage removes imageID from buildID's Images map and returns the
-	// key that was cleared. Idempotent: an imageID not present returns
-	// (nil, nil). Returns ErrNotFound if buildID doesn't exist.
+	// DeleteImage returns the cleared key, or nil if imageID wasn't present.
+	// It returns ErrNotFound if buildID doesn't exist.
 	DeleteImage(ctx context.Context, buildID, imageID string) (*BuildImageKey, error)
 
-	// SetImageStatus sets the matching image's moderation status to `to` and
-	// its rejection reason to reason (cleared when nil), conditioned on Path
-	// still equalling forPath and the status still being from (a missing
-	// status counts as approved).
-	// Returns ok=false (not an error) if that condition fails or the item
-	// doesn't exist.
+	// SetImageStatus sets the image's status to `to` and its rejection
+	// reason to reason (cleared when nil), only while Path is forPath and
+	// the status is from (a missing status counts as approved). It returns
+	// ok=false, not an error, if that condition fails or the item doesn't
+	// exist.
 	SetImageStatus(ctx context.Context, ownerID, buildID, imageID string, forPath BuildImageKey, from, to ImageStatus, reason *string) (ok bool, err error)
 
 	// FindBuildsReferencingKeyboard returns the ids of every build owned by
@@ -204,22 +199,19 @@ type BuildRepository interface {
 	FindBuildsReferencingArtisan(ctx context.Context, ownerID, artisanID string) ([]string, error)
 
 	// FindBuildsReferencingKeycapKit returns the ids of every build owned
-	// by ownerID with a keycap_kits[] entry referencing the (keycapSetID,
-	// kitID) pair.
+	// by ownerID that uses kitID of keycapSetID.
 	FindBuildsReferencingKeycapKit(ctx context.Context, ownerID, keycapSetID, kitID string) ([]string, error)
 
 	// FindBuildsReferencingKeycapSet returns the ids of every build owned
-	// by ownerID with a keycap_kits[] entry referencing any kit in
-	// keycapSetID, each once however many of the set's kits it uses.
+	// by ownerID that uses any kit in keycapSetID, each once.
 	FindBuildsReferencingKeycapSet(ctx context.Context, ownerID, keycapSetID string) ([]string, error)
 }
 
-// BuildImageKey is the object key an image is stored under in a
-// BuildImageStore.
+// BuildImageKey is a build image's object key in a [BuildImageStore].
 type BuildImageKey string
 
-// NewBuildImageKey takes ownerID from ctx, not a parameter, so a caller
-// can't build a key addressing anyone else's prefix.
+// NewBuildImageKey takes the owner from ctx so a caller can't address
+// anyone else's prefix. It returns ErrNoUserID if ctx has no user.
 func NewBuildImageKey(ctx context.Context, buildID, imageID string) (BuildImageKey, error) {
 	ownerID, ok := apictx.UserID(ctx)
 	if !ok {

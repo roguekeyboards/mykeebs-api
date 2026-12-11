@@ -23,7 +23,6 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/uploadlimit"
 )
 
-// A repository error writes a 500 rather than a 400.
 func validateBuildReferences(
 	ctx context.Context, w http.ResponseWriter, ownerID string, b repository.Build,
 	keyboardRepo repository.KeyboardRepository,
@@ -42,10 +41,7 @@ func validateBuildReferences(
 	return writeBuildRefErrors(w, fieldErrs)
 }
 
-// ListBuilds lists the {userId} owner's builds the caller may read, per
-// [authz.ReadableVisibilities], optionally only those of the keyboard_id
-// query param's keyboard. Prices follow
-// [repository.ProfilePreferences.ShowPriceSummary].
+// ListBuilds returns a handler for GET /v1/users/{userId}/builds.
 func ListBuilds(
 	repo repository.BuildRepository,
 	br repoapi.Build,
@@ -116,8 +112,7 @@ func ListBuilds(
 	}
 }
 
-// GetBuild returns 404, not 403, for a build the caller can't read, so its
-// existence isn't revealed.
+// GetBuild returns a handler for GET /v1/users/{userId}/builds/{buildId}.
 func GetBuild(
 	repo repository.BuildRepository,
 	br repoapi.Build,
@@ -164,7 +159,7 @@ func GetBuild(
 	}
 }
 
-// CreateBuild returns 404, not 403, when {userId} isn't the caller.
+// CreateBuild returns a handler for POST /v1/users/{userId}/builds.
 func CreateBuild(
 	buildRepo repository.BuildRepository,
 	br repoapi.Build,
@@ -236,8 +231,7 @@ func CreateBuild(
 	}
 }
 
-// UpdateBuild returns 404 when {userId} isn't the caller or the build
-// doesn't exist.
+// UpdateBuild returns a handler for PUT /v1/users/{userId}/builds/{buildId}.
 func UpdateBuild(
 	buildRepo repository.BuildRepository,
 	br repoapi.Build,
@@ -299,10 +293,8 @@ func UpdateBuild(
 	}
 }
 
-// AddBuildImage returns a presigned PUT URL for the image rather than taking
-// its bytes. It presigns before recording the image, so a presign failure
-// never leaves the record pointing at an object that can't be uploaded. Each
-// URL counts against the daily upload limit; past it the request gets 429.
+// AddBuildImage returns a handler for POST /v1/users/{userId}/builds/{buildId}/images. It presigns
+// before recording the image.
 func AddBuildImage(buildRepo repository.BuildRepository, images repository.BuildImageStore, uploads *uploadlimit.Limiter) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -363,8 +355,8 @@ func AddBuildImage(buildRepo repository.BuildRepository, images repository.Build
 	}
 }
 
-// DeleteBuildImage deletes the object before the record, and returns 204 for
-// an image the build doesn't have.
+// DeleteBuildImage returns a handler for DELETE
+// /v1/users/{userId}/builds/{buildId}/images/{imageId}. It deletes the object before the record.
 func DeleteBuildImage(buildRepo repository.BuildRepository, images repository.BuildImageStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -402,8 +394,7 @@ func DeleteBuildImage(buildRepo repository.BuildRepository, images repository.Bu
 	}
 }
 
-// DeleteBuild returns 404 when {userId} isn't the caller, and 204 for a
-// build that doesn't exist. See [builddelete.Delete].
+// DeleteBuild returns a handler for DELETE /v1/users/{userId}/builds/{buildId}.
 func DeleteBuild(buildRepo repository.BuildRepository, images repository.BuildImageStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")

@@ -1,8 +1,7 @@
 package repository
 
-// Visibility is who may read an item via its GET routes. Create/update/
-// delete always require the caller to be the item's owner, regardless of
-// visibility — see [github.com/roguekeyboards/mykeebs-api/internal/authz].
+// Visibility is who may read an item. Only its owner may write it, whatever
+// its visibility.
 type Visibility string
 
 const (
@@ -15,7 +14,7 @@ const (
 	VisibilityPrivate Visibility = "private"
 )
 
-// Valid reports whether v is one of the three defined visibility tiers.
+// Valid reports whether v is a defined visibility.
 func (v Visibility) Valid() bool {
 	switch v {
 	case VisibilityPublic, VisibilityAuthenticated, VisibilityPrivate:

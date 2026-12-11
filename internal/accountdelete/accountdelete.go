@@ -17,8 +17,7 @@ type ItemStore interface {
 	DeleteAll(ctx context.Context) error
 }
 
-// Notifier tells the operator an account was deleted, so they can remove
-// the user from the identity provider by hand.
+// Notifier tells the operator an account was deleted.
 type Notifier interface {
 	Notify(ctx context.Context, userID string) error
 }
@@ -38,18 +37,15 @@ type Account struct {
 	Artisans   ItemStore
 	KeycapSets ItemStore
 	Profiles   repository.ProfileRepository
-	// Notices is optional: nil sends none (deployments without an operator
-	// address).
+	// Notices may be nil, to send none.
 	Notices Notifier
 }
 
 // Delete deletes everything the caller on ctx owns: the item tables, then
-// every image by key prefix (after the tables, so an image added while
-// they're deleted is still swept), then the profile. Every step is
-// idempotent, so a call that fails or times out partway can be retried to
-// finish the rest. Once everything is gone it sends the operator a notice;
-// a notice that fails is logged as [NoticeFailed], not returned, since the
-// delete itself succeeded. Errors wrap the repository's.
+// every image by key prefix (so an image added meanwhile is still swept),
+// then the profile. Every step is idempotent, so a failed call can be
+// retried. It then notifies the operator; a failed notice is logged as
+// [NoticeFailed], not returned.
 func (a Account) Delete(ctx context.Context) error {
 	for _, items := range []struct {
 		name  string
@@ -75,8 +71,7 @@ func (a Account) Delete(ctx context.Context) error {
 	}
 	if a.Notices != nil {
 		userID, _ := apictx.UserID(ctx)
-		// The data is already gone; a caller hanging up now mustn't cancel
-		// the notice.
+		// The data is gone; a caller hanging up mustn't cancel the notice.
 		if err := a.Notices.Notify(context.WithoutCancel(ctx), userID); err != nil {
 			log.FromContext(ctx).Error(NoticeFailed, log.OwnerID, userID, log.Error, err)
 		}

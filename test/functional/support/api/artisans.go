@@ -33,14 +33,12 @@ func (c *ArtisansClient) Get(ctx context.Context, ownerID, id, token string) (*h
 	return c.client.Do(ctx, http.MethodGet, "/v1/users/"+ownerID+"/artisans/"+id, token, nil)
 }
 
-// Create calls POST /v1/users/{ownerID}/artisans with body as the raw JSON
-// request body.
+// Create calls POST /v1/users/{ownerID}/artisans.
 func (c *ArtisansClient) Create(ctx context.Context, ownerID, token, body string) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodPost, "/v1/users/"+ownerID+"/artisans", token, bytes.NewBufferString(body))
 }
 
-// Update calls PUT /v1/users/{ownerID}/artisans/{id} with body as the raw
-// JSON request body.
+// Update calls PUT /v1/users/{ownerID}/artisans/{id}.
 func (c *ArtisansClient) Update(ctx context.Context, ownerID, id, token, body string) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodPut, "/v1/users/"+ownerID+"/artisans/"+id, token, bytes.NewBufferString(body))
 }
@@ -55,8 +53,7 @@ func (c *ArtisansClient) Delete(ctx context.Context, ownerID, id, token, onDelet
 	return c.client.Do(ctx, http.MethodDelete, path, token, nil)
 }
 
-// SetImage calls POST /v1/users/{ownerID}/artisans/{id}/image with body as
-// the raw JSON request body.
+// SetImage calls POST /v1/users/{ownerID}/artisans/{id}/image.
 func (c *ArtisansClient) SetImage(ctx context.Context, ownerID, id, token, body string) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodPost, "/v1/users/"+ownerID+"/artisans/"+id+"/image", token, bytes.NewBufferString(body))
 }

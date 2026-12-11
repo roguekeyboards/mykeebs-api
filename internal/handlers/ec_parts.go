@@ -23,10 +23,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/uploadlimit"
 )
 
-// ListECParts lists the {userId} owner's EC parts the caller may read, per
-// [authz.ReadableVisibilities], optionally only those of the part_type query
-// param's type. Prices follow
-// [repository.ProfilePreferences.ShowPriceSummary].
+// ListECParts returns a handler for GET /v1/users/{userId}/ec-parts.
 func ListECParts(repo repository.ECPartRepository, er repoapi.ECPart) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -90,8 +87,7 @@ func ListECParts(repo repository.ECPartRepository, er repoapi.ECPart) http.Handl
 	}
 }
 
-// GetECPart returns 404, not 403, for an EC part the caller can't read, so
-// its existence isn't revealed.
+// GetECPart returns a handler for GET /v1/users/{userId}/ec-parts/{ecPartId}.
 func GetECPart(repo repository.ECPartRepository, er repoapi.ECPart) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -156,7 +152,7 @@ func decodeECPartInput(w http.ResponseWriter, r *http.Request) (repository.ECPar
 	return p, true
 }
 
-// CreateECPart returns 404, not 403, when {userId} isn't the caller.
+// CreateECPart returns a handler for POST /v1/users/{userId}/ec-parts.
 func CreateECPart(repo repository.ECPartRepository, er repoapi.ECPart) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !authz.IsOwner(r.Context(), r.PathValue("userId")) {
@@ -201,8 +197,7 @@ func CreateECPart(repo repository.ECPartRepository, er repoapi.ECPart) http.Hand
 	}
 }
 
-// UpdateECPart returns 404 when {userId} isn't the caller or the EC part
-// doesn't exist.
+// UpdateECPart returns a handler for PUT /v1/users/{userId}/ec-parts/{ecPartId}.
 func UpdateECPart(repo repository.ECPartRepository, er repoapi.ECPart) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("ecPartId")
@@ -243,10 +238,8 @@ func UpdateECPart(repo repository.ECPartRepository, er repoapi.ECPart) http.Hand
 	}
 }
 
-// SetECPartImage returns a presigned PUT URL for the part's image. It
-// presigns before recording the new path, and deletes the previous object
-// before the pointer moves, as in [SetSwitchImage]. Each URL counts against
-// the daily upload limit.
+// SetECPartImage returns a handler for POST /v1/users/{userId}/ec-parts/{ecPartId}/image. It orders
+// its writes as [SetSwitchImage] does.
 func SetECPartImage(repo repository.ECPartRepository, images repository.ECPartImageStore, uploads *uploadlimit.Limiter) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -309,8 +302,8 @@ func SetECPartImage(repo repository.ECPartRepository, images repository.ECPartIm
 	}
 }
 
-// DeleteECPartImage deletes the object before the record, and returns 204
-// for a part with no image.
+// DeleteECPartImage returns a handler for DELETE /v1/users/{userId}/ec-parts/{ecPartId}/image. It
+// deletes the object before the record.
 func DeleteECPartImage(repo repository.ECPartRepository, images repository.ECPartImageStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -346,8 +339,7 @@ func DeleteECPartImage(repo repository.ECPartRepository, images repository.ECPar
 	}
 }
 
-// DeleteECPart returns 404 for another user's part and applies the
-// on_delete query param (default block) per [cascadedelete.DeleteECPart].
+// DeleteECPart returns a handler for DELETE /v1/users/{userId}/ec-parts/{ecPartId}.
 func DeleteECPart(
 	ecPartRepo repository.ECPartRepository,
 	buildRepo repository.BuildRepository,

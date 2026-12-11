@@ -42,8 +42,7 @@ type GetKeycapSetOutput struct {
 }
 
 // KeycapSet is the full keycap set shape, including its kits.
-// PrimaryKitID is nil if never set, or if the kit it named no longer
-// exists - match it against Kits[].KitID to find that kit's image.
+// PrimaryKitID is nil if never set or if the kit it named no longer exists.
 type KeycapSet struct {
 	ID           string      `json:"id" jsonschema:"the keycap set's unique id"`
 	Brand        string      `json:"brand" jsonschema:"the keycap set's brand/designer, not where it was bought - see purchase.vendor on each kit for that"`
@@ -72,8 +71,7 @@ type KeycapKit struct {
 	ImageRejectionReason *string `json:"image_rejection_reason,omitempty" jsonschema:"why a rejected image was rejected: the moderation label; not_webp when the file isn't a WebP; too_large when its longest side is over 2560px; or unprocessable when the file couldn't be checked; only ever present for the set's owner"`
 }
 
-// KeycapKitPurchase is a kit's purchase and order lifecycle, independent of
-// the parent set's - a set can be assembled from kits bought separately.
+// KeycapKitPurchase is a kit's purchase and order lifecycle.
 type KeycapKitPurchase struct {
 	Vendor                *string  `json:"vendor,omitempty" jsonschema:"where the kit was bought"`
 	Price                 *float64 `json:"price,omitempty" jsonschema:"price paid"`
@@ -95,9 +93,7 @@ type KeycapKitPurchaseInput struct {
 }
 
 // KeycapSetInput is the writable half of a keycap set, shared by
-// create_keycap_set and update_keycap_set. It has no Kits field - kits are
-// managed one at a time via their own tools, never resent as part of a set
-// edit.
+// create_keycap_set and update_keycap_set. Kits have their own tools.
 type KeycapSetInput struct {
 	Brand        string  `json:"brand" jsonschema:"the keycap set's brand/designer, not where it was bought - see purchase.vendor on each kit for that"`
 	Name         string  `json:"name" jsonschema:"the keycap set's name"`
@@ -119,8 +115,7 @@ type CreateKeycapSetOutput struct {
 }
 
 // UpdateKeycapSetInput is the update_keycap_set tool input. Every field is
-// replaced, so omitting an optional field clears it. Kits are preserved
-// untouched - this can't be used to add, remove, or edit a kit.
+// replaced, so omitting an optional field clears it. Kits are left untouched.
 type UpdateKeycapSetInput struct {
 	KeycapSetID string `json:"keycap_set_id" jsonschema:"the id of the keycap set to replace"`
 	KeycapSetInput
@@ -131,27 +126,21 @@ type UpdateKeycapSetOutput struct {
 	KeycapSet KeycapSet `json:"keycap_set" jsonschema:"the updated keycap set"`
 }
 
-// DeleteKeycapSetInput is the delete_keycap_set tool input. OnDelete
-// controls what happens if any kit in the set is still referenced by a
-// build: "block" (the default when omitted) fails the call; "cascade"
-// deletes the set and every referencing build.
+// DeleteKeycapSetInput is the delete_keycap_set tool input. OnDelete "block" (the default)
+// fails if a build still uses a kit in the set; "cascade" also deletes those builds.
 type DeleteKeycapSetInput struct {
 	KeycapSetID string `json:"keycap_set_id" jsonschema:"the id of the keycap set to delete"`
 	OnDelete    string `json:"on_delete,omitempty" jsonschema:"how to handle a set still referenced by a build: block (default) or cascade"`
 }
 
-// DeleteKeycapSetOutput is the delete_keycap_set tool output.
-// DeletedBuildIDs is populated only when on_delete was "cascade" and at
-// least one build referenced a kit in the set.
+// DeleteKeycapSetOutput is the delete_keycap_set tool output. DeletedBuildIDs lists the
+// builds a cascade deleted.
 type DeleteKeycapSetOutput struct {
 	DeletedBuildIDs []string `json:"deleted_build_ids,omitempty" jsonschema:"ids of builds also deleted, when on_delete was cascade"`
 }
 
 // KeycapKitInput is the writable half of a kit, shared by create_keycap_kit
-// and update_keycap_kit. It has no HasImage/image field - a kit's image is
-// managed entirely through set_keycap_kit_image/delete_keycap_kit_image.
-// Primary is a pointer, not a plain bool, so omitted can stay
-// distinguishable from explicit false - see the field's own doc.
+// and update_keycap_kit. A kit's image has its own tools.
 type KeycapKitInput struct {
 	Name     string                  `json:"name" jsonschema:"the kit's name, e.g. Base or Novelties"`
 	Purchase *KeycapKitPurchaseInput `json:"purchase,omitempty" jsonschema:"where it was bought and the order's status"`
@@ -170,8 +159,8 @@ type CreateKeycapKitOutput struct {
 }
 
 // UpdateKeycapKitInput is the update_keycap_kit tool input. Every field is
-// replaced, so omitting an optional field clears it. The kit's image, if
-// any, is preserved untouched - this can't be used to set or clear it.
+// replaced, so omitting an optional field clears it. The kit's image is left
+// untouched.
 type UpdateKeycapKitInput struct {
 	KeycapSetID string `json:"keycap_set_id" jsonschema:"the id of the keycap set the kit belongs to"`
 	KitID       string `json:"kit_id" jsonschema:"the id of the kit to replace"`
@@ -183,19 +172,16 @@ type UpdateKeycapKitOutput struct {
 	KeycapKit KeycapKit `json:"keycap_kit" jsonschema:"the updated kit"`
 }
 
-// DeleteKeycapKitInput is the delete_keycap_kit tool input. OnDelete
-// controls what happens if the kit is still referenced by a build: "block"
-// (the default when omitted) fails the call; "cascade" deletes the kit and
-// every referencing build.
+// DeleteKeycapKitInput is the delete_keycap_kit tool input. OnDelete "block" (the default)
+// fails if a build still uses the kit; "cascade" also deletes those builds.
 type DeleteKeycapKitInput struct {
 	KeycapSetID string `json:"keycap_set_id" jsonschema:"the id of the keycap set the kit belongs to"`
 	KitID       string `json:"kit_id" jsonschema:"the id of the kit to delete"`
 	OnDelete    string `json:"on_delete,omitempty" jsonschema:"how to handle a kit still referenced by a build: block (default) or cascade"`
 }
 
-// DeleteKeycapKitOutput is the delete_keycap_kit tool output.
-// DeletedBuildIDs is populated only when on_delete was "cascade" and at
-// least one build referenced the kit.
+// DeleteKeycapKitOutput is the delete_keycap_kit tool output. DeletedBuildIDs lists the
+// builds a cascade deleted.
 type DeleteKeycapKitOutput struct {
 	DeletedBuildIDs []string `json:"deleted_build_ids,omitempty" jsonschema:"ids of builds also deleted, when on_delete was cascade"`
 }
@@ -220,5 +206,4 @@ type DeleteKeycapKitImageInput struct {
 }
 
 // DeleteKeycapKitImageOutput is the delete_keycap_kit_image tool output.
-// Deleting is idempotent, so there is no payload.
 type DeleteKeycapKitImageOutput struct{}

@@ -12,18 +12,13 @@ import (
 	"time"
 )
 
-// sha256Hex is the lowercase hex SHA-256 of data.
 func sha256Hex(data []byte) string {
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:])
 }
 
-// httpClientForBlobs is used for signed image GETs and presigned S3 PUTs,
-// which are plain HTTP, not API calls. Generous timeout for large originals.
 var httpClientForBlobs = &http.Client{Timeout: 5 * time.Minute}
 
-// downloadImage fetches a signed image URL and returns the bytes plus the
-// response Content-Type.
 func downloadImage(ctx context.Context, imageURL string) (data []byte, contentType string, err error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, imageURL, nil)
 	if err != nil {
@@ -45,9 +40,7 @@ func downloadImage(ctx context.Context, imageURL string) (data []byte, contentTy
 	return body, resp.Header.Get("Content-Type"), nil
 }
 
-// uploadImage PUTs data to a presigned S3 PUT URL with the given Content-Type,
-// which must match the type the presign was locked to, and the
-// If-None-Match: * the presign also requires.
+// uploadImage requires contentType to be the type the URL was presigned for.
 func uploadImage(ctx context.Context, presignedURL, contentType string, data []byte) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPut, presignedURL, nil)
 	if err != nil {
@@ -71,9 +64,6 @@ func uploadImage(ctx context.Context, presignedURL, contentType string, data []b
 	return nil
 }
 
-// writeAndVerify writes data to path, then reads it back and re-hashes to
-// confirm what landed on disk matches wantSHA. This is the loud-failure check
-// the previous single-file dump lacked.
 func writeAndVerify(path string, data []byte, wantSHA string) error {
 	if err := os.WriteFile(path, data, 0o600); err != nil {
 		return fmt.Errorf("writing %s: %w", path, err)

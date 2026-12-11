@@ -39,8 +39,7 @@ func sharedSigner() (*oidctest.Signer, error) {
 	return signer, signerErr
 }
 
-// NewAuthIdentity mints a token for a fresh random subject and returns both,
-// so a spec can seed and assert data owned by that subject.
+// NewAuthIdentity mints a token for a fresh random subject and returns both.
 func NewAuthIdentity(_ context.Context) (token, subject string, err error) {
 	s, err := sharedSigner()
 	if err != nil {

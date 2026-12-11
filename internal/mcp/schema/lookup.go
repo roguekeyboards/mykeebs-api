@@ -1,7 +1,6 @@
 package schema
 
-// ListLookupsInput is empty: list_lookups takes no arguments. A named type
-// is still required for mcp.AddTool to infer the tool's input schema.
+// ListLookupsInput is empty: list_lookups takes no arguments.
 type ListLookupsInput struct{}
 
 // ListLookupsOutput is the list_lookups tool result.

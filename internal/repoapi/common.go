@@ -23,8 +23,7 @@ func parseAPIDate(s string) (*openapi_types.Date, error) {
 	return &openapi_types.Date{Time: t}, nil
 }
 
-// sumKnownCosts sums the non-nil components, treating a nil one as
-// excluded rather than zero. Returns nil if none are set.
+// sumKnownCosts skips nil components, and returns nil if every one is nil.
 func sumKnownCosts(components ...*float64) *float64 {
 	var total float64
 	var haveAny bool
@@ -42,7 +41,6 @@ func sumKnownCosts(components ...*float64) *float64 {
 	return &total
 }
 
-// roundCents rounds a cost to whole cents.
 func roundCents(cost *float64) *float64 {
 	if cost == nil {
 		return nil

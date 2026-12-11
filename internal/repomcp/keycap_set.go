@@ -10,10 +10,8 @@ import (
 // KitToMCP reports only HasImage, never a signed URL.
 type KeycapSet struct{}
 
-// ToMCP maps a repository.KeycapSet to its MCP tool shape. The owner
-// always sees each kit's own purchase.price; a non-owner sees it only if
-// ownerPrefs.ShowPriceToOthers. usage is what the owner's current builds
-// use.
+// ToMCP shows each kit's purchase.price to the owner always, and to anyone else only if
+// ownerPrefs.ShowPriceToOthers.
 func (ks KeycapSet) ToMCP(set repository.KeycapSet, isOwner bool, ownerPrefs repository.ProfilePreferences, usage availability.Usage) schema.KeycapSet {
 	var kits []schema.KeycapKit
 	if len(set.Kits) > 0 {
@@ -46,13 +44,8 @@ func (ks KeycapSet) ToMCP(set repository.KeycapSet, isOwner bool, ownerPrefs rep
 	return out
 }
 
-// ToMCPSummary lifts nothing extra out of the set beyond the summary
-// fields themselves and PrimaryKitHasImage, which - like KitToMCP's
-// HasImage - reports presence only, never a signed URL a list result
-// would then be stuck carrying a short-lived value in. TotalCost is shown
-// per ownerPrefs.ShowPriceToMe (owner) or ownerPrefs.ShowPriceToOthers
-// (non-owner) - unlike [KeycapSet.ToMCP], the owner isn't unconditionally
-// shown price here.
+// ToMCPSummary shows TotalCost per ownerPrefs.ShowPriceToMe (owner) or
+// ownerPrefs.ShowPriceToOthers (non-owner).
 func (ks KeycapSet) ToMCPSummary(set repository.KeycapSet, isOwner bool, ownerPrefs repository.ProfilePreferences, usage availability.Usage) schema.KeycapSetSummary {
 	primaryKitID := validPrimaryKitID(set.PrimaryKitID, set.Kits)
 	primaryKit := findKit(primaryKitID, set.Kits)
@@ -76,11 +69,7 @@ func (ks KeycapSet) ToMCPSummary(set repository.KeycapSet, isOwner bool, ownerPr
 	return summary
 }
 
-// FromMCP maps a create_keycap_set/update_keycap_set tool argument to its
-// repository shape. ID and UserID are left unset: the caller sets ID, and
-// UserID comes from ctx in the repository layer. Kits are left unset too -
-// a set write never carries kits, which are managed one at a time via
-// their own tools.
+// FromMCP leaves ID, UserID and the kits unset.
 func (ks KeycapSet) FromMCP(in schema.KeycapSetInput) repository.KeycapSet {
 	return repository.KeycapSet{
 		Brand:        in.Brand,
@@ -93,9 +82,7 @@ func (ks KeycapSet) FromMCP(in schema.KeycapSetInput) repository.KeycapSet {
 	}
 }
 
-// KitToMCP maps a repository.KeycapKit to its MCP tool shape. ImagePath
-// collapses to the HasImage bool, never a URL - see schema.KeycapKit for
-// why.
+// KitToMCP maps a repository.KeycapKit to its MCP tool shape.
 func (ks KeycapSet) KitToMCP(k repository.KeycapKit, isOwner bool, ownerPrefs repository.ProfilePreferences) schema.KeycapKit {
 	out := schema.KeycapKit{
 		KitID:    k.KitID,
@@ -108,10 +95,7 @@ func (ks KeycapSet) KitToMCP(k repository.KeycapKit, isOwner bool, ownerPrefs re
 	return out
 }
 
-// KitFromMCP maps a create_keycap_kit/update_keycap_kit tool argument to
-// its repository shape. KitID and ImagePath are left unset: the caller
-// sets KitID (fresh on create, preserved on update), and a kit's image is
-// managed entirely through its own tools, never carried in a kit write.
+// KitFromMCP leaves KitID and ImagePath unset.
 func (ks KeycapSet) KitFromMCP(in schema.KeycapKitInput) repository.KeycapKit {
 	return repository.KeycapKit{
 		Name:     in.Name,
@@ -144,9 +128,6 @@ func (ks KeycapSet) kitPurchaseToMCP(p repository.KeycapKitPurchase, isOwner boo
 	return &out
 }
 
-// validPrimaryKitID returns primaryKitID unchanged if it names a kit still
-// present in kits, or nil otherwise (never set, or naming a since-deleted
-// kit) - callers must not surface a dangling reference.
 func validPrimaryKitID(primaryKitID *string, kits map[string]repository.KeycapKit) *string {
 	if primaryKitID == nil {
 		return nil

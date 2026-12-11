@@ -3,9 +3,8 @@ name: Release
 on:
   push:
     branches: [main]
-  # Recovers a push GitHub never delivered (#545's merge started no runs):
-  # gh workflow run release.yml. semantic-release releases every commit since
-  # the last tag, so a late run loses nothing.
+  # Recovers a push GitHub never delivered. semantic-release releases every
+  # commit since the last tag, so a late run loses nothing.
   workflow_dispatch:
 
 concurrency:
@@ -20,13 +19,9 @@ jobs:
     name: Release
     runs-on: ubuntu-latest
     steps:
-      # A release created with the default GITHUB_TOKEN doesn't trigger
-      # other workflows (GitHub's anti-loop restriction on Actions-bot
-      # events) - publish-clients.yml's `on: release: published` would
-      # never fire. An App token isn't subject to that restriction. Must
-      # run before checkout so checkout's own git credentials (used by
-      # semantic-release's `git push` of the version tag) are the App
-      # token's too, not the default GITHUB_TOKEN's.
+      # A release made with GITHUB_TOKEN triggers no other workflow, so
+      # publish-clients.yml would never run. Before checkout, so the tag push
+      # uses the App token too.
       - name: Generate App Token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: app-token

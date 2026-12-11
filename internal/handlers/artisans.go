@@ -24,9 +24,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/uploadlimit"
 )
 
-// ListArtisans lists the {userId} owner's artisans the caller may read, per
-// [authz.ReadableVisibilities]. Prices follow
-// [repository.ProfilePreferences.ShowPriceSummary].
+// ListArtisans returns a handler for GET /v1/users/{userId}/artisans.
 func ListArtisans(repo repository.ArtisanRepository, buildRepo repository.BuildRepository, ar repoapi.Artisan) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -101,8 +99,7 @@ func ListArtisans(repo repository.ArtisanRepository, buildRepo repository.BuildR
 	}
 }
 
-// GetArtisan returns 404, not 403, for an artisan the caller can't read, so
-// its existence isn't revealed.
+// GetArtisan returns a handler for GET /v1/users/{userId}/artisans/{artisanId}.
 func GetArtisan(repo repository.ArtisanRepository, buildRepo repository.BuildRepository, ar repoapi.Artisan) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -153,8 +150,6 @@ func GetArtisan(repo repository.ArtisanRepository, buildRepo repository.BuildRep
 	}
 }
 
-// decodeArtisanInput writes the error response itself when the body is
-// invalid.
 func decodeArtisanInput(
 	w http.ResponseWriter, r *http.Request, ownerID string, keycapSetRepo repository.KeycapSetRepository,
 ) (a repository.Artisan, ok bool) {
@@ -188,7 +183,7 @@ func decodeArtisanInput(
 	return a, true
 }
 
-// CreateArtisan returns 404, not 403, when {userId} isn't the caller.
+// CreateArtisan returns a handler for POST /v1/users/{userId}/artisans.
 func CreateArtisan(repo repository.ArtisanRepository, keycapSetRepo repository.KeycapSetRepository, ar repoapi.Artisan) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -236,8 +231,7 @@ func CreateArtisan(repo repository.ArtisanRepository, keycapSetRepo repository.K
 	}
 }
 
-// UpdateArtisan returns 404 when {userId} isn't the caller or the artisan
-// doesn't exist.
+// UpdateArtisan returns a handler for PUT /v1/users/{userId}/artisans/{artisanId}.
 func UpdateArtisan(
 	repo repository.ArtisanRepository, keycapSetRepo repository.KeycapSetRepository, buildRepo repository.BuildRepository, ar repoapi.Artisan,
 ) http.HandlerFunc {
@@ -289,8 +283,7 @@ func UpdateArtisan(
 	}
 }
 
-// DeleteArtisan returns 404 for another user's artisan and applies the
-// on_delete query param (default block) per [cascadedelete.DeleteArtisan].
+// DeleteArtisan returns a handler for DELETE /v1/users/{userId}/artisans/{artisanId}.
 func DeleteArtisan(
 	artisanRepo repository.ArtisanRepository,
 	buildRepo repository.BuildRepository,
@@ -334,10 +327,8 @@ func DeleteArtisan(
 	}
 }
 
-// SetArtisanImage returns a presigned PUT URL for the image. It presigns
-// before recording the new path, and deletes the previous object before the
-// pointer moves, as in [SetSwitchImage]. Each URL counts against the daily
-// upload limit.
+// SetArtisanImage returns a handler for POST /v1/users/{userId}/artisans/{artisanId}/image. It
+// orders its writes as [SetSwitchImage] does.
 func SetArtisanImage(repo repository.ArtisanRepository, images repository.ArtisanImageStore, uploads *uploadlimit.Limiter) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -400,8 +391,8 @@ func SetArtisanImage(repo repository.ArtisanRepository, images repository.Artisa
 	}
 }
 
-// DeleteArtisanImage deletes the object before the record, and returns 204
-// for an artisan with no image.
+// DeleteArtisanImage returns a handler for DELETE /v1/users/{userId}/artisans/{artisanId}/image. It
+// deletes the object before the record.
 func DeleteArtisanImage(repo repository.ArtisanRepository, images repository.ArtisanImageStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")

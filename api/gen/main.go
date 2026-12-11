@@ -1,6 +1,5 @@
 // Command gen regenerates api/gateway.gen.yaml, the HTTP API's routes, from
-// api/openapi.yaml. Run it through `mise run gen`; check-generated (and CI)
-// catch a stale file.
+// api/openapi.yaml.
 package main
 
 import (

@@ -1,6 +1,6 @@
-// Package browser drives the consent page in headless Chromium, with the
-// IdP's API answered by a stub: the stacks under test aren't connected to a
-// real IdP project, and a real Discord sign-in can't be automated.
+// Package browser drives the consent page in headless Chromium against a
+// stub IdP API, since the stacks under test have no real IdP project and a
+// Discord sign-in can't be automated.
 package browser
 
 import (
@@ -15,8 +15,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support"
 )
 
-// PublicToken is the IdpConsentPublicToken scripts/func-setup.sh and ci.yml
-// deploy the stack under test with.
+// PublicToken is the stack under test's IdpConsentPublicToken parameter.
 const PublicToken = "public-token-test-local-mykeebs-api" //nolint:gosec // a deploy parameter for test stacks, not a credential.
 
 // Browser is one headless Chromium for a suite process.
@@ -25,8 +24,8 @@ type Browser struct {
 	browser playwright.Browser
 }
 
-// Start launches Chromium. `go tool playwright install chromium` (run by
-// scripts/func-test.sh) must have installed it.
+// Start launches Chromium, which `go tool playwright install chromium` must
+// have installed.
 func Start() (*Browser, error) {
 	pw, err := playwright.Run()
 	if err != nil {
@@ -74,11 +73,9 @@ type Session struct {
 	pageErrors []string
 }
 
-// NewSession opens a browser profile whose calls to the IdP's API on the
-// host of support.OidcIssuer(), the base URL the page gives the SDK, are
-// answered by the stub (the SDK keeps only that URL's host). Requests
-// anywhere else other than the stack, including the IdP's API on any other
-// host, are refused and recorded.
+// NewSession opens a browser profile whose calls to the IdP's API on
+// [support.OidcIssuer]'s host are answered by the stub. Requests anywhere
+// else other than the stack are refused and recorded.
 func (b *Browser) NewSession(opts Options) (*Session, error) {
 	base, err := url.Parse(support.BaseURL())
 	if err != nil {

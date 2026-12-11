@@ -13,8 +13,8 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// UploadCounter is the DynamoDB-backed repository.UploadCounter: one item
-// per day, keyed by day, holding count and an expires_at TTL.
+// UploadCounter is the DynamoDB-backed repository.UploadCounter, storing one
+// item per day with an expires_at TTL.
 type UploadCounter struct {
 	client    dynamoAPI
 	tableName string

@@ -24,19 +24,15 @@ type Route struct {
 	Authorized bool
 }
 
-// extraRoutes are the routes api/openapi.yaml doesn't cover. None has a
-// gateway authorizer.
 var extraRoutes = []Route{
 	// /mcp verifies tokens itself (middleware.RequireAuth) so a 401 can carry
 	// the WWW-Authenticate header the MCP spec requires, which API Gateway's
 	// own rejection can't include.
 	{Method: "ANY", Path: "/mcp"},
-	// This metadata tells an unauthenticated client where to authenticate.
 	{Method: http.MethodGet, Path: "/.well-known/oauth-protected-resource"},
 	{Method: http.MethodGet, Path: "/.well-known/oauth-protected-resource/mcp"},
 	// ANY so an unsupported method reaches the app's 405 instead of a 404.
 	{Method: "ANY", Path: "/authorize"},
-	// Redirects to the pages' new home on mykeebs.com.
 	{Method: "ANY", Path: "/privacy"},
 	{Method: "ANY", Path: "/terms"},
 	{Method: "ANY", Path: "/help/mcp"},
@@ -109,8 +105,6 @@ var lambdaIntegration = integration{
 	},
 }
 
-// The authorizer validates the same issuer and audience as the app's own
-// verifier, from template.yaml's parameters.
 var securitySchemes = map[string]any{
 	authorizerName: map[string]any{
 		"type": "oauth2",

@@ -10,16 +10,11 @@ import (
 	"strings"
 )
 
-// data holds one JSON file per category (e.g. data/vendor.json), named
-// after the category itself, so an edit or diff to one category doesn't
-// touch every other one.
-//
 //go:embed data
 var data embed.FS
 
-// Lookup is one lookup category's approved values, decoded once at init
-// into the category's element type (string, [LayoutValue] or
-// [CaseMountTypeValue]) and widened to []any.
+// Lookup is one lookup category's approved values, each a string,
+// [LayoutValue] or [CaseMountTypeValue] depending on the category.
 type Lookup struct {
 	Category Category
 	Values   []any
@@ -38,7 +33,6 @@ type CaseMountTypeValue struct {
 	SupportsDurometer bool   `json:"supports_durometer"`
 }
 
-// catalog is populated once in init() and read-only after that.
 var catalog map[Category]Lookup
 
 func init() {
@@ -71,15 +65,10 @@ func init() {
 	validateInvariants()
 }
 
-// validateInvariants checks relationships that span more than one
-// category's file. Must run after catalog is fully populated.
 func validateInvariants() {
 	validateLayoutSizesAreApproved()
 }
 
-// validateLayoutSizesAreApproved panics if any data/keyboard_layout.json
-// entry's Sizes references a size not present in data/keyboard_size.json -
-// see [validateKeyboardLayout], which relies on that relationship holding.
 func validateLayoutSizesAreApproved() {
 	layouts := catalog[CategoryKeyboardLayout].LayoutValues()
 	approvedSizes := catalog[CategoryKeyboardSize].Strings()
@@ -100,7 +89,7 @@ func ListCategories(_ context.Context) []Category {
 	return slices.Sorted(maps.Keys(catalog))
 }
 
-// ListCategoryNames is ListCategories as strings.
+// ListCategoryNames is [ListCategories] as strings.
 func ListCategoryNames(ctx context.Context) []string {
 	categories := ListCategories(ctx)
 	names := make([]string, len(categories))
@@ -110,8 +99,7 @@ func ListCategoryNames(ctx context.Context) []string {
 	return names
 }
 
-// GetCategory returns category's Lookup and true, or false if category
-// isn't a known lookup category.
+// GetCategory returns false if category isn't a known lookup category.
 func GetCategory(_ context.Context, category Category) (Lookup, bool) {
 	l, ok := catalog[category]
 	if !ok {
@@ -122,22 +110,20 @@ func GetCategory(_ context.Context, category Category) (Lookup, bool) {
 	return l, true
 }
 
-// Strings narrows l.Values to []string. Panics if l.Category's values
-// aren't plain strings (see decodeValues) - same for LayoutValues and
-// CaseMountTypeValues below, each for its own category.
+// Strings narrows l.Values to []string, panicking if l's category holds
+// another type.
 func (l Lookup) Strings() []string { return typedValues[string](l.Values) }
 
-// LayoutValues narrows l.Values to []LayoutValue.
+// LayoutValues narrows l.Values to []LayoutValue, panicking if l's category
+// holds another type.
 func (l Lookup) LayoutValues() []LayoutValue { return typedValues[LayoutValue](l.Values) }
 
-// CaseMountTypeValues narrows l.Values to []CaseMountTypeValue.
+// CaseMountTypeValues narrows l.Values to []CaseMountTypeValue, panicking if
+// l's category holds another type.
 func (l Lookup) CaseMountTypeValues() []CaseMountTypeValue {
 	return typedValues[CaseMountTypeValue](l.Values)
 }
 
-// typedValues type-asserts each element of values to T, panicking on a
-// mismatch: decodeValues already decoded every category into its own type,
-// so the wrong T is a programmer error.
 func typedValues[T any](values []any) []T {
 	out := make([]T, len(values))
 	for i, v := range values {
@@ -146,13 +132,6 @@ func typedValues[T any](values []any) []T {
 	return out
 }
 
-// decodeValues decodes raw (one category's embedded JSON file) into its
-// real per-category element type - []LayoutValue for
-// CategoryKeyboardLayout, []CaseMountTypeValue for
-// CategoryBuildCaseMountType, []string otherwise - then widens the result
-// to []any for storage in Lookup.Values. Called once per category at
-// init(), so a shape mismatch in checked-in embedded data fails the build
-// immediately, not a later request that happens to touch that category.
 func decodeValues(category Category, raw []byte) ([]any, error) {
 	switch category {
 	case CategoryKeyboardLayout:
@@ -168,10 +147,6 @@ func decodeValues(category Category, raw []byte) ([]any, error) {
 	}
 }
 
-// decodeNamedObjects is decodeValues' object-shaped-category path:
-// unmarshal raw as []T, then reject any entry with an empty name. name
-// extracts the field to check, since T doesn't share a common Name field
-// via any interface.
 func decodeNamedObjects[T any](raw []byte, name func(T) string) ([]any, error) {
 	var values []T
 	if err := json.Unmarshal(raw, &values); err != nil {
@@ -187,8 +162,6 @@ func decodeNamedObjects[T any](raw []byte, name func(T) string) ([]any, error) {
 	return toAnySlice(values), nil
 }
 
-// toAnySlice widens a typed slice (e.g. []LayoutValue) to []any, the shape
-// Lookup.Values holds so it can represent any category's element type.
 func toAnySlice[T any](items []T) []any {
 	out := make([]any, len(items))
 	for i, item := range items {

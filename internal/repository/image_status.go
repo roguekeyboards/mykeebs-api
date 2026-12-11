@@ -1,8 +1,7 @@
 package repository
 
 // ImageStatus is where an uploaded image stands in moderation. A new
-// upload starts pending; the moderation Lambda moves it to approved or
-// rejected, and an operator can override either.
+// upload starts pending.
 type ImageStatus string
 
 // The moderation statuses an image can have.

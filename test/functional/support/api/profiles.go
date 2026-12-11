@@ -8,11 +8,10 @@ import (
 	"strconv"
 )
 
-// ListProfilesQuery is the optional query for ProfilesClient.List. A zero
-// value lists the whole directory with the server's default limit.
+// ListProfilesQuery is the query for [ProfilesClient.List]. Empty strings
+// are omitted.
 type ListProfilesQuery struct {
-	// Limit, if >= 0, is sent as the limit query param; a negative value
-	// omits it, letting the server apply its default.
+	// Limit is omitted when negative.
 	Limit           int
 	Cursor          string
 	Username        string
@@ -73,8 +72,7 @@ func (c *ProfilesClient) Delete(ctx context.Context, userID, token string) (*htt
 	return c.client.Do(ctx, http.MethodDelete, "/v1/profile/"+userID, token, nil)
 }
 
-// SetImage calls POST /v1/profile/{identifier}/image with body as the raw
-// JSON request body.
+// SetImage calls POST /v1/profile/{identifier}/image.
 func (c *ProfilesClient) SetImage(ctx context.Context, identifier, token, body string) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodPost, "/v1/profile/"+identifier+"/image", token, bytes.NewBufferString(body))
 }

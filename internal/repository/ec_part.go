@@ -96,81 +96,73 @@ type ECRings struct {
 	Thickness *float64 `dynamodbav:"thickness,omitempty" json:"thickness,omitempty"`
 }
 
-// ECPart is one electro-capacitive building block in a user's collection -
-// domes, sliders, housings, springs or silencing rings - bought on its own
-// so a build can mix parts from different purchases. UserID is the
-// DynamoDB partition key; ID is the sort key. At most the sub-object
-// matching PartType is set, as checked by
+// ECPart is one electro-capacitive building block. UserID is the DynamoDB
+// partition key and ID the sort key. At most the sub-object matching
+// PartType is set, as checked by
 // [github.com/roguekeyboards/mykeebs-api/internal/ecpartvalidate.Validate].
 type ECPart struct {
-	UserID     string          `dynamodbav:"user_id" json:"-"`
-	ID         string          `dynamodbav:"id" json:"id"`
-	Brand      string          `dynamodbav:"brand" json:"brand"`
-	Name       string          `dynamodbav:"name" json:"name"`
-	PartType   ECPartType      `dynamodbav:"part_type" json:"part_type"`
-	Domes      *ECDomes        `dynamodbav:"domes,omitempty" json:"domes,omitempty"`
-	Sliders    *ECSliders      `dynamodbav:"sliders,omitempty" json:"sliders,omitempty"`
-	Housings   *ECHousings     `dynamodbav:"housings,omitempty" json:"housings,omitempty"`
-	Springs    *ECSprings      `dynamodbav:"springs,omitempty" json:"springs,omitempty"`
-	Rings      *ECRings        `dynamodbav:"rings,omitempty" json:"rings,omitempty"`
-	Purchases  BulkPurchases   `dynamodbav:"purchases,omitempty" json:"purchases,omitempty"`
-	Notes      *string         `dynamodbav:"notes,omitempty" json:"notes,omitempty"`
-	Visibility Visibility      `dynamodbav:"visibility" json:"visibility"`
-	ImagePath  *ECPartImageKey `dynamodbav:"image_path,omitempty" json:"-"`
-	// ImageStatus is ImagePath's moderation status.
-	// ImageRejectionReason is set only when rejected.
-	ImageStatus          ImageStatus `dynamodbav:"image_status,omitempty" json:"-"`
-	ImageRejectionReason *string     `dynamodbav:"image_rejection_reason,omitempty" json:"-"`
+	UserID               string          `dynamodbav:"user_id" json:"-"`
+	ID                   string          `dynamodbav:"id" json:"id"`
+	Brand                string          `dynamodbav:"brand" json:"brand"`
+	Name                 string          `dynamodbav:"name" json:"name"`
+	PartType             ECPartType      `dynamodbav:"part_type" json:"part_type"`
+	Domes                *ECDomes        `dynamodbav:"domes,omitempty" json:"domes,omitempty"`
+	Sliders              *ECSliders      `dynamodbav:"sliders,omitempty" json:"sliders,omitempty"`
+	Housings             *ECHousings     `dynamodbav:"housings,omitempty" json:"housings,omitempty"`
+	Springs              *ECSprings      `dynamodbav:"springs,omitempty" json:"springs,omitempty"`
+	Rings                *ECRings        `dynamodbav:"rings,omitempty" json:"rings,omitempty"`
+	Purchases            BulkPurchases   `dynamodbav:"purchases,omitempty" json:"purchases,omitempty"`
+	Notes                *string         `dynamodbav:"notes,omitempty" json:"notes,omitempty"`
+	Visibility           Visibility      `dynamodbav:"visibility" json:"visibility"`
+	ImagePath            *ECPartImageKey `dynamodbav:"image_path,omitempty" json:"-"`
+	ImageStatus          ImageStatus     `dynamodbav:"image_status,omitempty" json:"-"`
+	ImageRejectionReason *string         `dynamodbav:"image_rejection_reason,omitempty" json:"-"`
 }
 
 // ECPartRepository provides access to EC parts. List and Get take the
 // owner explicitly; the writes act on the caller from ctx.
 type ECPartRepository interface {
-	// List returns up to limit EC parts owned by ownerID whose Visibility
-	// is in visibilities, ordered by ID. A non-empty partType returns only
-	// parts of that type; a cursor issued under a different partType is
-	// ErrInvalidCursor. The returned cursor is empty when there are no
-	// more pages. Only the last page has fewer than limit, and it can be
-	// empty.
+	// List returns up to limit of ownerID's EC parts whose Visibility is in
+	// visibilities, ordered by ID and, when partType is non-empty, filtered
+	// to it. A cursor issued under a different partType is
+	// ErrInvalidCursor. nextCursor is empty after the last page, which can
+	// be short or empty.
 	List(ctx context.Context, ownerID string, visibilities []Visibility, partType ECPartType, limit int, cursor string) (parts []ECPart, nextCursor string, err error)
-	// Get returns the EC part owned by ownerID with the given id, or
-	// ErrNotFound if it doesn't exist, whatever its visibility.
+	// Get ignores visibility. It returns ErrNotFound if the part doesn't
+	// exist.
 	Get(ctx context.Context, ownerID, id string) (*ECPart, error)
-	// Create stores p (UserID is set from ctx, p.ID must already be set).
-	// Returns ErrAlreadyExists on an ID collision.
+	// Create sets UserID from ctx; p.ID must already be set. It returns
+	// ErrAlreadyExists on an ID collision.
 	Create(ctx context.Context, p ECPart) (*ECPart, error)
-	// Update replaces the caller's EC part's body fields, keeping its
-	// image. Returns ErrNotFound if no part with p.ID exists for the
-	// caller.
+	// Update keeps the part's image. It returns ErrNotFound if the caller
+	// has no part with p.ID.
 	Update(ctx context.Context, p ECPart) (*ECPart, error)
-	// Delete removes the caller's EC part with the given id. Delete its image
-	// object first: its key is on the item. Idempotent.
+	// Delete is idempotent. Delete the image object first: its key is on
+	// the item.
 	Delete(ctx context.Context, id string) error
 	// DeleteAll removes every EC part the caller owns. Delete their image
 	// objects first. Idempotent.
 	DeleteAll(ctx context.Context) error
-	// SetImagePath sets the caller's EC part's ImagePath, with ImageStatus
-	// pending. Returns ErrNotFound if id doesn't exist.
+	// SetImagePath also sets ImageStatus to pending. It returns ErrNotFound
+	// if id doesn't exist.
 	SetImagePath(ctx context.Context, id string, key ECPartImageKey) error
-	// ClearImagePath clears the caller's EC part's ImagePath and its
-	// moderation status, returning the cleared key, or nil if none was
-	// set. Returns ErrNotFound if id doesn't exist.
-	ClearImagePath(ctx context.Context, id string) (*ECPartImageKey, error)
-	// SetImageStatus sets the part's image's moderation status to `to` and
-	// its rejection reason to reason (cleared when nil), conditioned on
-	// ImagePath still equalling forPath and the status still being from.
-	// Returns ok=false (not an error) if that condition fails or the item
+	// ClearImagePath also clears the moderation status, and returns the
+	// cleared key, or nil if none was set. It returns ErrNotFound if id
 	// doesn't exist.
+	ClearImagePath(ctx context.Context, id string) (*ECPartImageKey, error)
+	// SetImageStatus sets the image's status to `to` and its rejection
+	// reason to reason (cleared when nil), only while ImagePath is forPath
+	// and the status is from. It returns ok=false, not an error, if that
+	// condition fails or the item doesn't exist.
 	SetImageStatus(ctx context.Context, ownerID, id string, forPath ECPartImageKey, from, to ImageStatus, reason *string) (ok bool, err error)
 }
 
-// ECPartImageKey is the object key an EC part's image is stored under in an
-// ECPartImageStore.
+// ECPartImageKey is an EC part image's object key in an [ECPartImageStore].
 type ECPartImageKey string
 
-// NewECPartImageKey builds the object key for one upload of partID's image,
-// with ownerID from ctx so a caller can't address anyone else's prefix.
-// Each upload gets its own key because upload URLs are single-use.
+// NewECPartImageKey takes the owner from ctx so a caller can't address
+// anyone else's prefix. Each upload gets its own key because upload URLs are
+// single-use. It returns ErrNoUserID if ctx has no user.
 func NewECPartImageKey(ctx context.Context, partID, uploadID string) (ECPartImageKey, error) {
 	ownerID, ok := apictx.UserID(ctx)
 	if !ok {

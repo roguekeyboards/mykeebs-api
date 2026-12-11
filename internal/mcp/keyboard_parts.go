@@ -200,8 +200,6 @@ func handleDeleteKeyboardPCB(
 	}
 }
 
-// partDeleteError maps a part delete's error to the tool's error, listing
-// the blocking builds when on_delete=block stopped it.
 func partDeleteError(ctx context.Context, err error, kind string, logFields ...any) error {
 	if blocked, ok := errors.AsType[*cascadedelete.BlockedError](err); ok {
 		return fmt.Errorf("keyboard %s is still used by builds: %s", kind, strings.Join(blocked.BuildIDs, ", "))

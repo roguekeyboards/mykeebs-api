@@ -15,11 +15,8 @@ type Switch struct {
 	Images repository.SwitchImageStore
 }
 
-// ToAPI maps a repository.Switch to its wire representation. The owner
-// always sees their own purchases' prices; a non-owner sees them only if
-// ownerPrefs.ShowPriceToOthers. usage is what the owner's current builds
-// use. Returns an error if a stored purchase date doesn't match dateLayout,
-// or an image fails to sign.
+// ToAPI shows purchase prices to the owner always, and to anyone else only if
+// ownerPrefs.ShowPriceToOthers.
 func (s Switch) ToAPI(ctx context.Context, sw repository.Switch, isOwner bool, ownerPrefs repository.ProfilePreferences, usage availability.Usage) (api.Switch, error) {
 	purchases, err := bulkPurchasesToAPI(sw.Purchases, isOwner, ownerPrefs)
 	if err != nil {

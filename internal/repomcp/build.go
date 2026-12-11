@@ -81,9 +81,7 @@ func (b Build) ToMCP(
 	return out, nil
 }
 
-// FromMCP leaves ID and UserID unset: the caller sets ID, and UserID comes
-// from ctx in the repository layer. Images are left unset too - never
-// carried in a build write, managed one at a time via their own tools.
+// FromMCP leaves ID, UserID and Images unset.
 func (b Build) FromMCP(in schema.BuildInput) repository.Build {
 	return repository.Build{
 		Keyboard:      in.Keyboard,
@@ -184,7 +182,6 @@ func (b Build) switchesCost(ctx context.Context, ownerID string, entries []repos
 	return sumKnownCosts(costs...), nil
 }
 
-// ecPartsCost prices each entry the same way as switchesCost.
 func (b Build) ecPartsCost(ctx context.Context, ownerID string, entries []repository.BuildECPartEntry) (*float64, error) {
 	costs := make([]*float64, 0, len(entries))
 
@@ -231,8 +228,6 @@ func (b Build) keycapKitsCost(
 	return sumKnownCosts(costs...), nil
 }
 
-// artisansCost sums the artisans' purchase prices, leaving out those with
-// none.
 func (b Build) artisansCost(ctx context.Context, ownerID string, ids []string) (*float64, error) {
 	costs := make([]*float64, 0, len(ids))
 

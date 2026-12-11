@@ -7,17 +7,15 @@ import (
 	apictx "github.com/roguekeyboards/mykeebs-api/internal/ctx"
 )
 
-// ProfileLink is one entry in a profile's links list. Both fields are
-// required and non-blank; validation lives in
-// [github.com/roguekeyboards/mykeebs-api/internal/profilevalidate].
+// ProfileLink is one entry in a profile's links.
 type ProfileLink struct {
 	Name string `dynamodbav:"name" json:"name"`
 	URL  string `dynamodbav:"url"  json:"url"`
 }
 
 // ProfilePreferences holds a user's display preferences. Currency is
-// display-only: mykeebs-api does no conversion. ShowPriceToMe applies to lists
-// only, since editing an item needs its current price.
+// display-only; nothing converts prices. ShowPriceToMe applies to lists only,
+// since editing an item needs its current price.
 type ProfilePreferences struct {
 	Currency          string `dynamodbav:"currency"             json:"currency"`
 	ShowPriceToMe     bool   `dynamodbav:"show_price_to_me"     json:"show_price_to_me"`
@@ -37,7 +35,7 @@ func (p ProfilePreferences) ShowPriceSummary(isOwner bool) bool {
 	return p.ShowPriceToOthers
 }
 
-// CurrencyFor returns p.Currency when price is set.
+// CurrencyFor returns p.Currency when price is set, or nil.
 func (p ProfilePreferences) CurrencyFor(price *float64) *string {
 	if price == nil {
 		return nil
@@ -46,9 +44,8 @@ func (p ProfilePreferences) CurrencyFor(price *float64) *string {
 	return &p.Currency
 }
 
-// DefaultProfilePreferences mirrors ProfilePreferences' OpenAPI schema
-// defaults - the Go zero value isn't usable directly, since ShowPriceToMe
-// defaults true but its zero value is false.
+// DefaultProfilePreferences returns the default preferences, which differ
+// from the zero value: ShowPriceToMe defaults true.
 func DefaultProfilePreferences() ProfilePreferences {
 	return ProfilePreferences{
 		Currency:          "USD",
@@ -57,8 +54,8 @@ func DefaultProfilePreferences() ProfilePreferences {
 	}
 }
 
-// Profile is a user's public identity - one per user, partitioned by the
-// IdP subject (OwnerID), no sort key.
+// Profile is a user's public identity, one per user. OwnerID is the
+// DynamoDB partition key; there is no sort key.
 type Profile struct {
 	OwnerID string `dynamodbav:"user_id" json:"-"`
 
@@ -72,21 +69,16 @@ type Profile struct {
 	Bio             *string       `dynamodbav:"bio,omitempty" json:"bio,omitempty"`
 	Links           []ProfileLink `dynamodbav:"links,omitempty" json:"links,omitempty"`
 
-	// AvatarPath is managed only via the image endpoints; a body PUT carries
-	// it forward from the stored item rather than touching it.
 	AvatarPath *ProfileImageKey `dynamodbav:"avatar_path,omitempty" json:"-"`
 
-	// AvatarStatus is AvatarPath's moderation status, empty on images
-	// stored before moderation (see ImageStatus.Effective).
-	// AvatarRejectionReason is set only when rejected.
+	// AvatarStatus is empty on images stored before moderation; read it
+	// through [ImageStatus.Effective].
 	AvatarStatus          ImageStatus `dynamodbav:"avatar_status,omitempty" json:"-"`
 	AvatarRejectionReason *string     `dynamodbav:"avatar_rejection_reason,omitempty" json:"-"`
 
-	// DiscoverablePK / DiscordPK are the constant ("1") partition keys of the
-	// two sparse directory GSIs, written only when the profile belongs in
-	// each index (DiscordPK additionally requires DiscordUsername != nil).
-	// Left nil - and omitted - otherwise, which is what keeps non-discoverable
-	// profiles out of the indexes without a filter expression.
+	// DiscoverablePK and DiscordPK are the constant partition keys of the
+	// sparse directory GSIs, set only when the profile belongs in each index
+	// and nil otherwise.
 	DiscoverablePK *string `dynamodbav:"discoverable_pk,omitempty" json:"-"`
 	DiscordPK      *string `dynamodbav:"discord_pk,omitempty" json:"-"`
 }
@@ -98,69 +90,58 @@ type PreferencesReader interface {
 
 // ProfileRepository provides access to profiles.
 type ProfileRepository interface {
-	// Get returns the profile keyed by ownerID, or ErrNotFound, whatever its
-	// Discoverable setting.
+	// Get ignores Discoverable. It returns ErrNotFound if ownerID has no
+	// profile.
 	Get(ctx context.Context, ownerID string) (*Profile, error)
 
-	// GetPreferences returns ownerID's preferences, or
-	// DefaultProfilePreferences() (not ErrNotFound) if they have no
-	// profile yet, so gating logic elsewhere always has a preference to
-	// consult.
+	// GetPreferences returns [DefaultProfilePreferences], not ErrNotFound,
+	// if ownerID has no profile.
 	GetPreferences(ctx context.Context, ownerID string) (ProfilePreferences, error)
 
 	// ResolveUsername returns the IdP subject that owns username, or
 	// ErrNotFound.
 	ResolveUsername(ctx context.Context, username string) (ownerID string, err error)
 
-	// Create writes p as the caller's profile plus the { username -> user_id }
-	// claim, atomically. Returns ErrAlreadyExists (this user already has a
-	// profile) or ErrUsernameTaken (the username belongs to someone else).
+	// Create also claims p.Username, atomically. It returns ErrAlreadyExists
+	// if the caller already has a profile, or ErrUsernameTaken if the
+	// username belongs to someone else.
 	Create(ctx context.Context, p Profile) (*Profile, error)
 
-	// Update replaces the body-settable fields of the caller's profile
-	// (username, discoverable, discord_username, bio, links, preferences);
-	// AvatarPath carries forward from the stored item. An omitted body field
-	// is cleared. Returns ErrNotFound if the caller has no profile, or
-	// ErrUsernameTaken if a changed username is claimed by a different user.
+	// Update keeps the stored avatar and replaces every other field from p,
+	// clearing nil ones. It returns ErrNotFound if the caller has no profile,
+	// or ErrUsernameTaken if a changed username belongs to someone else.
 	Update(ctx context.Context, p Profile) (*Profile, error)
 
-	// Delete removes the caller's profile and its { username -> user_id }
-	// claim, atomically. A missing profile is a no-op success (idempotent).
-	// This is a leaf delete: nothing references a Profile, so there is no
-	// cascade.
+	// Delete also releases the username claim, atomically. Idempotent.
 	Delete(ctx context.Context) error
 
-	// ListPublic returns a cursor-paginated page of discoverable profiles.
-	// usernamePrefix and discordPrefix are begins_with filters on their
-	// directory indexes; discordPrefix takes precedence if both are set.
+	// ListPublic returns a page of discoverable profiles. usernamePrefix and
+	// discordPrefix filter by prefix; discordPrefix wins if both are set.
 	ListPublic(ctx context.Context, usernamePrefix, discordPrefix string, limit int, cursor string) ([]Profile, string, error)
 
-	// SetAvatarPath sets the caller's profile's AvatarPath to key, with
-	// AvatarStatus pending. Returns ErrNotFound if the caller has no
-	// profile.
+	// SetAvatarPath also sets AvatarStatus to pending. It returns
+	// ErrNotFound if the caller has no profile.
 	SetAvatarPath(ctx context.Context, key ProfileImageKey) error
 
-	// ClearAvatarPath clears the caller's profile's AvatarPath (and its
-	// moderation status) and returns the key that was cleared, or nil if it
-	// was already unset (idempotent, not an error). Returns ErrNotFound if the
+	// ClearAvatarPath also clears the moderation status, and returns the
+	// cleared key, or nil if none was set. It returns ErrNotFound if the
 	// caller has no profile.
 	ClearAvatarPath(ctx context.Context) (*ProfileImageKey, error)
 
-	// SetAvatarStatus sets ownerID's avatar's moderation status to `to` and
-	// its rejection reason to reason (cleared when nil), conditioned on
-	// AvatarPath still equalling forPath and the status still being from (a
-	// missing status counts as approved). Returns ok=false (not an error) if
-	// that condition fails or the item doesn't exist.
+	// SetAvatarStatus sets the avatar's status to `to` and its rejection
+	// reason to reason (cleared when nil), only while AvatarPath is forPath
+	// and the status is from (a missing status counts as approved). It
+	// returns ok=false, not an error, if that condition fails or the item
+	// doesn't exist.
 	SetAvatarStatus(ctx context.Context, ownerID string, forPath ProfileImageKey, from, to ImageStatus, reason *string) (ok bool, err error)
 }
 
 // ProfileImageKey is the object key a profile's avatar is stored under.
 type ProfileImageKey string
 
-// NewProfileImageKey builds the object key for one upload of the caller's
-// avatar. ownerID comes from ctx so a caller can't address another user's
-// prefix. Each upload gets its own key because upload URLs are single-use:
-// a replacement can't be written over the previous object.
+// NewProfileImageKey takes the owner from ctx so a caller can't address
+// anyone else's prefix. Each upload gets its own key because upload URLs are
+// single-use. It returns ErrNoUserID if ctx has no user.
 func NewProfileImageKey(ctx context.Context, uploadID string) (ProfileImageKey, error) {
 	ownerID, ok := apictx.UserID(ctx)
 	if !ok {

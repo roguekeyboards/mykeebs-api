@@ -8,10 +8,9 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// ValidateBuild treats an empty BuildType as MX. Whether b's references
-// exist is
-// [github.com/roguekeyboards/mykeebs-api/internal/buildrefs.ValidateReferences]'s
-// job.
+// ValidateBuild treats an empty BuildType as MX, and rejects a durometer unless
+// the case mount type is set and supports one. It doesn't check that b's
+// references exist.
 func ValidateBuild(ctx context.Context, b repository.Build) []FieldError {
 	var checks []fieldCheck
 	add := func(field string, value *string, category Category) {
@@ -37,14 +36,6 @@ func ValidateBuild(ctx context.Context, b repository.Build) []FieldError {
 	return fieldErrs
 }
 
-// validateBuildCaseMountType checks case_mount_type.type against
-// CategoryBuildCaseMountType's named-object entries (not a plain string
-// list, so it can't go through the generic fieldCheck/validateFields path -
-// mirrors [validateKeyboardLayout]'s handling of [CategoryKeyboardLayout]).
-// An approved case_mount_type.durometer is also cross-checked against the
-// type, the way layout is cross-checked against size: it's rejected unless
-// the type is set and supports_durometer. An unapproved type skips the
-// cross-check, having already been reported.
 func validateBuildCaseMountType(ctx context.Context, cmt repository.BuildCaseMountType) []FieldError {
 	var errs []FieldError
 

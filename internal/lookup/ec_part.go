@@ -7,8 +7,8 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// ValidateECPart returns every field on p that isn't an approved value for
-// its lookup category. An unset field is skipped, not treated as invalid.
+// ValidateECPart returns a [FieldError] for each set field on p that isn't an
+// approved lookup value.
 func ValidateECPart(ctx context.Context, p repository.ECPart) []FieldError {
 	var checks []fieldCheck
 	add := func(field string, value *string, category Category) {

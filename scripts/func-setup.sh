@@ -1,36 +1,28 @@
 #!/usr/bin/env bash
-# Deploys the real template.yaml to floci via a genuine sam deploy, so the
-# functional suite runs against a real API Gateway JWT authorizer (sam local
-# start-api never emulated it - see internal/middleware.RequireAuthorizerIdentity).
-# oidc-testkit-gen produces the signing key the suite mints tokens with, plus
-# the discovery doc + JWKS published to floci S3 for the deployed authorizer.
+# Deploys template.yaml to floci with a real sam deploy, so the functional
+# suite runs against API Gateway's JWT authorizer. oidc-testkit-gen produces
+# the suite's signing key and the discovery doc + JWKS the authorizer reads.
 set -euo pipefail
 
 export AWS_ACCESS_KEY_ID=test
 export AWS_SECRET_ACCESS_KEY=test
 export AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-us-east-2}"
-# sam deploy honors this (botocore reads it); there is no --endpoint-url
-# flag, which is all samlocal wraps.
+# sam deploy has no --endpoint-url flag; botocore reads this instead.
 export AWS_ENDPOINT_URL="${MYKEEBS_FLOCI_ENDPOINT:-http://localhost.floci.io:4566}"
 
 STACK="${MYKEEBS_FLOCI_STACK:-mykeebs-api-floci}"
 ENDPOINT="${MYKEEBS_FLOCI_ENDPOINT:-http://localhost.floci.io:4566}"
 OIDC_BUCKET="mykeebs-api-floci-oidc"
-# The issuer is just where the discovery doc + JWKS are published; the same
-# string is threaded to --issuer, OidcIssuerBaseUrl, and MYKEEBS_OIDC_ISSUER.
-# It must be https: floci's JWT authorizer refuses a plain-http issuer
-# unless its host is a literal private IP. floci serves http and https on
-# the same port, so only the issuer changes scheme.
+# Must be https: floci's JWT authorizer refuses a plain-http issuer unless its
+# host is a literal private IP. floci serves both schemes on the same port.
 ISSUER="${ENDPOINT/#http:/https:}/$OIDC_BUCKET"
 AUDIENCE="client_local_mykeebs-api"
 OIDC_TESTKIT_VERSION="v1.0.4"
 
-# floci serves TLS with a certificate from our own CA, generated before floci
-# starts so its trust store (docker-compose.floci.yml) can already hold the
-# CA: floci's own CA doesn't exist until it has started. The trust store is
-# the JDK's public roots plus our CA, because floci also builds the CA bundle
-# it injects into Lambda containers from it. Reused across runs; delete the
-# directory to regenerate.
+# Our own CA, since floci's doesn't exist until floci has started and the
+# trust store must hold it at startup. The trust store also keeps the JDK's
+# public roots, as floci builds the Lambda containers' CA bundle from it.
+# Delete the directory to regenerate.
 CERT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/.floci-certs"
 if [[ ! -f "$CERT_DIR/truststore.p12" ]] ||
   ! openssl x509 -checkend 2592000 -noout -in "$CERT_DIR/server.leaf.crt" >/dev/null 2>&1; then
@@ -82,11 +74,8 @@ done
 
 sam build
 
-# sam deploy --resolve-image-repos fabricates the standard AWS ECR hostname
-# itself rather than reading floci's returned repositoryUri, so it always
-# tries to push to a real AWS host. samconfig.toml/ci.yml already avoid
-# --resolve-image-repos for the equivalent real-AWS reason - mirror that:
-# create the repo explicitly and pass --image-repositories.
+# --resolve-image-repos builds a real AWS ECR hostname instead of using
+# floci's repositoryUri, so the repo is created and passed explicitly.
 ECR_REPO="mykeebs-api-floci"
 aws ecr create-repository --repository-name "$ECR_REPO" >/dev/null 2>&1 || true
 REPO_URI=$(aws ecr describe-repositories \
@@ -178,8 +167,6 @@ API_ID=$(aws apigatewayv2 get-apis --query 'Items[0].ApiId' --output text)
 
 IMAGES_BUCKET=$(out ImagesBucketName)
 
-# func-test.sh sources this directly, so `mise run func-test` picks up a
-# fresh deploy's stack-derived values without any manual export step.
 ENV_FILE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/.env.floci"
 cat <<ENVEOF > "$ENV_FILE"
 export MYKEEBS_API_BASE_URL='$ENDPOINT/execute-api/$API_ID/\$default'

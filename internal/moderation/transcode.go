@@ -20,10 +20,7 @@ import (
 const maxSide = 1600
 
 // errNotWebP, errTooLarge and errUnprocessable mark an image that can never
-// be moderated, so it's rejected rather than retried: it isn't a WebP
-// whatever its content type says, it's over [repository.MaxImageEdge] or
-// [repository.MaxImageSizeBytes], or it doesn't decode or Rekognition
-// refuses it.
+// be moderated, so it's rejected rather than retried.
 var (
 	errNotWebP       = errors.New("not a webp")
 	errTooLarge      = errors.New("image too large")
@@ -51,9 +48,8 @@ func webpToJPEG(data []byte) ([]byte, error) {
 	return toJPEG(src)
 }
 
-// toJPEG shrinks src to fit maxSide and encodes it. JPEG has no alpha, so
-// transparent pixels are flattened onto white rather than the black they'd
-// otherwise become.
+// toJPEG flattens transparency onto white, which JPEG would otherwise
+// turn black.
 func toJPEG(src image.Image) ([]byte, error) {
 	b := src.Bounds()
 	w, h := b.Dx(), b.Dy()

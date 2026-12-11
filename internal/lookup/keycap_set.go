@@ -6,9 +6,8 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// ValidateKeycapSet returns every field on ks that isn't an approved value
-// for its lookup category. An unset field is skipped, not treated as
-// invalid.
+// ValidateKeycapSet returns a [FieldError] for each set field on ks that isn't an
+// approved lookup value.
 func ValidateKeycapSet(ctx context.Context, ks repository.KeycapSet) []FieldError {
 	var checks []fieldCheck
 	add := func(field string, value *string, category Category) {
@@ -25,9 +24,8 @@ func ValidateKeycapSet(ctx context.Context, ks repository.KeycapSet) []FieldErro
 	return validateFields(ctx, checks)
 }
 
-// ValidateKeycapKit returns every field on k that isn't an approved value
-// for its lookup category. An unset field is skipped, not treated as
-// invalid.
+// ValidateKeycapKit returns a [FieldError] for each set field on k that isn't an
+// approved lookup value.
 func ValidateKeycapKit(ctx context.Context, k repository.KeycapKit) []FieldError {
 	var checks []fieldCheck
 	add := func(field string, value *string, category Category) {

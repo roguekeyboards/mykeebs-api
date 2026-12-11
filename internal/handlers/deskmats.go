@@ -23,9 +23,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/uploadlimit"
 )
 
-// ListDeskmats lists the {userId} owner's deskmats the caller may read, per
-// [authz.ReadableVisibilities]. Prices follow
-// [repository.ProfilePreferences.ShowPriceSummary].
+// ListDeskmats returns a handler for GET /v1/users/{userId}/deskmats.
 func ListDeskmats(repo repository.DeskmatRepository, dr repoapi.Deskmat) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -92,8 +90,7 @@ func ListDeskmats(repo repository.DeskmatRepository, dr repoapi.Deskmat) http.Ha
 	}
 }
 
-// GetDeskmat returns 404, not 403, for a deskmat the caller can't read, so
-// its existence isn't revealed.
+// GetDeskmat returns a handler for GET /v1/users/{userId}/deskmats/{deskmatId}.
 func GetDeskmat(repo repository.DeskmatRepository, dr repoapi.Deskmat) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -137,8 +134,6 @@ func GetDeskmat(repo repository.DeskmatRepository, dr repoapi.Deskmat) http.Hand
 	}
 }
 
-// decodeDeskmatInput writes the error response itself when the body is
-// invalid.
 func decodeDeskmatInput(
 	w http.ResponseWriter, r *http.Request, ownerID string, keycapSetRepo repository.KeycapSetRepository,
 ) (dm repository.Deskmat, ok bool) {
@@ -172,7 +167,7 @@ func decodeDeskmatInput(
 	return dm, true
 }
 
-// CreateDeskmat returns 404, not 403, when {userId} isn't the caller.
+// CreateDeskmat returns a handler for POST /v1/users/{userId}/deskmats.
 func CreateDeskmat(repo repository.DeskmatRepository, keycapSetRepo repository.KeycapSetRepository, dr repoapi.Deskmat) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -220,8 +215,7 @@ func CreateDeskmat(repo repository.DeskmatRepository, keycapSetRepo repository.K
 	}
 }
 
-// UpdateDeskmat returns 404 when {userId} isn't the caller or the deskmat
-// doesn't exist.
+// UpdateDeskmat returns a handler for PUT /v1/users/{userId}/deskmats/{deskmatId}.
 func UpdateDeskmat(repo repository.DeskmatRepository, keycapSetRepo repository.KeycapSetRepository, dr repoapi.Deskmat) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -264,8 +258,7 @@ func UpdateDeskmat(repo repository.DeskmatRepository, keycapSetRepo repository.K
 	}
 }
 
-// DeleteDeskmat returns 404 when {userId} isn't the caller, and 204 for a
-// deskmat that doesn't exist. See [deskmatdelete.Delete].
+// DeleteDeskmat returns a handler for DELETE /v1/users/{userId}/deskmats/{deskmatId}.
 func DeleteDeskmat(repo repository.DeskmatRepository, images repository.DeskmatImageStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -286,11 +279,8 @@ func DeleteDeskmat(repo repository.DeskmatRepository, images repository.DeskmatI
 	}
 }
 
-// AddDeskmatImage returns a presigned PUT URL for the image rather than
-// taking its bytes. It presigns before recording the image, so a presign
-// failure never leaves the record pointing at an object that can't be
-// uploaded. Each URL counts against the daily upload limit; past it the
-// request gets 429.
+// AddDeskmatImage returns a handler for POST /v1/users/{userId}/deskmats/{deskmatId}/images. It
+// presigns before recording the image.
 func AddDeskmatImage(repo repository.DeskmatRepository, images repository.DeskmatImageStore, uploads *uploadlimit.Limiter) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -351,8 +341,9 @@ func AddDeskmatImage(repo repository.DeskmatRepository, images repository.Deskma
 	}
 }
 
-// DeleteDeskmatImage deletes the object before the record, and returns 204
-// for an image the deskmat doesn't have.
+// DeleteDeskmatImage returns a handler for DELETE
+// /v1/users/{userId}/deskmats/{deskmatId}/images/{imageId}. It deletes the object before the
+// record.
 func DeleteDeskmatImage(repo repository.DeskmatRepository, images repository.DeskmatImageStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")

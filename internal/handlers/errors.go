@@ -11,9 +11,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/uploadlimit"
 )
 
-// handleMutationError writes 404 for repository.ErrNotFound, 409 for
-// repository.ErrImageLimitReached, or a logged 500 for any other error, and
-// reports whether it wrote a response.
+// handleMutationError reports whether it wrote an error response.
 func handleMutationError(w http.ResponseWriter, r *http.Request, err error, logFields ...any) bool {
 	if errors.Is(err, repository.ErrNotFound) {
 		problem.NotFound(w, "resource not found")
@@ -31,8 +29,6 @@ func handleMutationError(w http.ResponseWriter, r *http.Request, err error, logF
 	return false
 }
 
-// handleTransactionError is handleMutationError plus a 409 for
-// repository.ErrMutationConflict.
 func handleTransactionError(w http.ResponseWriter, r *http.Request, err error, logFields ...any) bool {
 	if errors.Is(err, repository.ErrMutationConflict) {
 		log.FromContext(r.Context()).Warn("mutation conflict", logFields...)
@@ -42,8 +38,8 @@ func handleTransactionError(w http.ResponseWriter, r *http.Request, err error, l
 	return handleMutationError(w, r, err, logFields...)
 }
 
-// handleClearImageError is handleMutationError with repository.ErrNotFound
-// as success: the item was deleted after its image object was.
+// handleClearImageError treats [repository.ErrNotFound] as success: the item was deleted after its
+// image object was.
 func handleClearImageError(w http.ResponseWriter, r *http.Request, err error, logFields ...any) bool {
 	if errors.Is(err, repository.ErrNotFound) {
 		return false
@@ -51,9 +47,7 @@ func handleClearImageError(w http.ResponseWriter, r *http.Request, err error, lo
 	return handleMutationError(w, r, err, logFields...)
 }
 
-// reserveUpload counts one upload against the daily limit, writing 429 once
-// it's reached or a logged 500 if counting fails, and reports whether it
-// wrote a response.
+// reserveUpload reports whether it wrote an error response.
 func reserveUpload(w http.ResponseWriter, r *http.Request, uploads *uploadlimit.Limiter, logFields ...any) bool {
 	err := uploads.Reserve(r.Context())
 	if errors.Is(err, repository.ErrUploadLimitReached) {

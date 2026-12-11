@@ -19,8 +19,8 @@ type ProfilePreferences struct {
 }
 
 // ProfileInput is the writable half of a profile, shared by create_profile
-// and update_profile. A write is a full replace, so an omitted optional
-// field clears it. No user_id: a write always targets the caller's profile.
+// and update_profile. A write is a full replace, so an omitted optional field
+// clears it. It has no user_id: a write always targets the caller's profile.
 type ProfileInput struct {
 	Username        string              `json:"username" jsonschema:"3-32 chars of lowercase letters, digits, hyphen, period, or underscore; no leading/trailing period, hyphen, or underscore; no consecutive periods; a Discord-compatible superset; unique across all profiles"`
 	Discoverable    bool                `json:"discoverable" jsonschema:"whether the profile is listed in the public directory and readable by anyone; when false only you can read it"`
@@ -77,8 +77,7 @@ type ListProfilesOutput struct {
 	NextCursor string           `json:"next_cursor,omitempty" jsonschema:"pass as cursor to fetch the next page; empty when there are no more"`
 }
 
-// ProfileSummary is a list_profiles row - no bio or links; use UserID to
-// chain to get_profile or the collection tools.
+// ProfileSummary is a list_profiles row, without bio or links.
 type ProfileSummary struct {
 	Username        string  `json:"username" jsonschema:"the profile's unique username"`
 	UserID          string  `json:"user_id" jsonschema:"the profile owner's user id; pass to get_profile or as the user_id argument to list_keyboards, list_builds, and the other collection tools"`
@@ -92,9 +91,8 @@ type SetProfileImageInput struct {
 	SizeBytes   int64  `json:"size_bytes" jsonschema:"the image's exact size in bytes, at most 1572864 (1.5 MB). The upload must send exactly this many bytes"`
 }
 
-// SetProfileImageOutput is the set_profile_image tool's output. UploadURL
-// is a presigned PUT URL - the caller uploads the image bytes directly
-// to it; the tool call itself never carries image bytes.
+// SetProfileImageOutput is the set_profile_image tool's output. UploadURL is
+// a presigned PUT URL for the image bytes.
 type SetProfileImageOutput struct {
 	UploadURL string `json:"upload_url" jsonschema:"a freshly-minted, short-lived presigned URL to PUT the avatar bytes to directly, using the requested content_type as the Content-Type header, an If-None-Match: * header, and a body of exactly size_bytes; single-use, so do not cache or persist it, and it expires within minutes"`
 }
@@ -104,11 +102,10 @@ type SetProfileImageOutput struct {
 type DeleteProfileImageInput struct{}
 
 // DeleteProfileImageOutput is the delete_profile_image tool's output.
-// Deleting is idempotent, so there is no payload.
 type DeleteProfileImageOutput struct{}
 
-// Profile is a user's public identity. HasAvatar reports whether an avatar
-// is on file; MCP never serves the image itself.
+// Profile is a user's public identity. It reports HasAvatar rather than the
+// image itself.
 type Profile struct {
 	Username        string              `json:"username" jsonschema:"the profile's unique username"`
 	UserID          string              `json:"user_id" jsonschema:"the profile owner's user id; pass it as the user_id argument to list_keyboards, list_builds, and the other collection tools"`

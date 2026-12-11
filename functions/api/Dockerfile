@@ -1,16 +1,10 @@
 FROM golang:1.27.5 AS build
 RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
-# Build context is the repo root (see template.yaml Metadata.DockerContext),
-# so the whole module - including internal/ and .git - is available here.
+# Build context is the repo root, .git included.
 COPY . .
-# Version is derived from git rather than passed in as a build arg: SAM's
-# Metadata.DockerBuildArgs only accepts static, literal values (no shell/env
-# substitution), so there's no clean way to inject a computed value from
-# outside. Computing it here works identically for local and CI builds as
-# long as .git is present in the build context.
-# The module and build caches are BuildKit cache mounts, not layers, so each
-# build doesn't leave hundreds of MB of them behind in a new image.
+# The version comes from git because SAM's DockerBuildArgs only takes literals.
+# Cache mounts keep hundreds of MB of Go caches out of each image.
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     VERSION=$(git describe --tags --always --dirty 2>/dev/null || echo dev) \

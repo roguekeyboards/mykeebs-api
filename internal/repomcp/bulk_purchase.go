@@ -5,10 +5,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// Switches and EC parts share a purchase shape. These helpers work in
-// schema.SwitchPurchase/schema.SwitchPurchaseInput, which ECPart converts
-// to and from its identically-shaped schema.ECPartPurchase/
-// schema.ECPartPurchaseInput.
+// Switches and EC parts share a purchase shape, so these helpers work in the switch schema types.
 
 func bulkPurchasesToMCP[T any](
 	ps repository.BulkPurchases, isOwner bool, ownerPrefs repository.ProfilePreferences, conv func(schema.SwitchPurchase) T,

@@ -9,10 +9,9 @@ if [[ -f "$ENV_FILE" ]]; then
   [[ -n "${MYKEEBS_OIDC_GEN_DIR:-}" ]] && rm -rf "$MYKEEBS_OIDC_GEN_DIR"
 fi
 
-# floci starts its own ECR registry container and volume through the mounted
-# Docker socket, outside compose, and leaves them behind on shutdown. Stop
-# floci first so it can't start another, remove them, then let compose remove
-# the network they were holding, so every func-setup starts from a clean slate.
+# floci starts an ECR registry container and volume outside compose and leaves
+# them on shutdown. Stop floci first so it can't start another, then remove
+# them before compose removes the network they hold.
 docker compose -f docker-compose.floci.yml stop
 CONTAINERS=$(docker ps -aq --filter label=floci=true)
 # shellcheck disable=SC2086 # IDs, split on purpose

@@ -10,8 +10,6 @@ import (
 	"time"
 )
 
-// throttleRetry is how apiClient.send backs off from API Gateway's throttle
-// (HTTP 429), which a restore into prod hits constantly.
 type throttleRetry struct {
 	maxAttempts int
 	baseDelay   time.Duration
@@ -20,9 +18,8 @@ type throttleRetry struct {
 
 var defaultThrottleRetry = throttleRetry{maxAttempts: 10, baseDelay: time.Second, maxDelay: 30 * time.Second}
 
-// send performs req, retrying a throttled response after Retry-After or an
-// exponential backoff. The app's own 429 (the daily upload limit, sent as
-// problem+json) is returned as is: waiting seconds won't lift it.
+// send retries API Gateway's 429 but not the app's own (the daily upload
+// limit, sent as problem+json), which waiting won't lift.
 func (c *apiClient) send(req *http.Request) (*http.Response, error) {
 	for attempt := 1; ; attempt++ {
 		resp, err := c.http.Do(req)
@@ -56,7 +53,6 @@ func isThrottle(resp *http.Response) bool {
 		!strings.HasPrefix(resp.Header.Get("Content-Type"), "application/problem+json")
 }
 
-// retryAfter reads a Retry-After header in seconds; 0 if absent or unparsable.
 func retryAfter(resp *http.Response) time.Duration {
 	secs, err := strconv.Atoi(resp.Header.Get("Retry-After"))
 	if err != nil || secs < 0 {

@@ -11,8 +11,6 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/uploadlimit"
 )
 
-// registerTools is the single list of every tool this server exposes -
-// add a new tool here, not by editing New.
 func registerTools(
 	s *sdkmcp.Server,
 	switchRepo repository.SwitchRepository,
@@ -107,8 +105,6 @@ func registerTools(
 	addTool(s, listBuildImagesTool, handleListBuildImages(buildRepo))
 }
 
-// addTool rejects input that breaks its type's [validate.Validatable]
-// rules before h runs.
 func addTool[In, Out any](s *sdkmcp.Server, t *sdkmcp.Tool, h sdkmcp.ToolHandlerFor[In, Out]) {
 	sdkmcp.AddTool(s, t, func(ctx context.Context, req *sdkmcp.CallToolRequest, in In) (*sdkmcp.CallToolResult, Out, error) {
 		if x, ok := any(in).(validate.Validatable); ok {

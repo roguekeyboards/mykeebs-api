@@ -6,7 +6,6 @@ import (
 	"slices"
 )
 
-// fieldCheck is one entity field to validate against a lookup category.
 type fieldCheck struct {
 	Field    string
 	Value    string
@@ -32,8 +31,6 @@ func ValidateImageContentType(ctx context.Context, contentType string) []FieldEr
 	})
 }
 
-// validateFields fetches each distinct category at most once and returns
-// every invalid field, not just the first.
 func validateFields(ctx context.Context, checks []fieldCheck) []FieldError {
 	values := make(map[Category][]string, len(checks))
 

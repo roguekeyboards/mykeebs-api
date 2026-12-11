@@ -11,8 +11,7 @@ import (
 	"time"
 )
 
-// tokenSubject returns the "sub" claim of a JWT, decoded without signature
-// verification.
+// tokenSubject returns a JWT's "sub" claim without verifying its signature.
 func tokenSubject(rawToken string) (string, error) {
 	parts := strings.Split(rawToken, ".")
 	if len(parts) != 3 {
@@ -36,20 +35,13 @@ func tokenSubject(rawToken string) (string, error) {
 	return claims.Subject, nil
 }
 
-// cachedCreds is what a login writes and dump/restore/verify read. It is keyed
-// on disk by the issuer host so tokens for different environments don't
-// collide. Storing the bearer token on disk (0600) is the intended behaviour,
-// mirroring gh/aws CLI credential caches.
 type cachedCreds struct {
 	AccessToken string    `json:"access_token"` //nolint:gosec // this file is the token cache; persisting it is the point.
 	Expiry      time.Time `json:"expiry"`
-	// ClientID is filled only when login registered one dynamically, so a
-	// later login for the same issuer can reuse it.
+	// ClientID is set only when login registered one dynamically.
 	ClientID string `json:"client_id,omitempty"`
 }
 
-// configDir is ~/.config/mykeebs-migrate (or $XDG_CONFIG_HOME/mykeebs-migrate),
-// created if absent.
 func configDir() (string, error) {
 	base, err := os.UserConfigDir()
 	if err != nil {
@@ -62,7 +54,6 @@ func configDir() (string, error) {
 	return dir, nil
 }
 
-// credsPath is the cache file for a given issuer.
 func credsPath(issuer string) (string, error) {
 	dir, err := configDir()
 	if err != nil {
@@ -76,8 +67,6 @@ func credsPath(issuer string) (string, error) {
 	return filepath.Join(dir, "token-"+safe+".json"), nil
 }
 
-// loadCreds reads the cache for issuer. found is false when there is no cache
-// file yet; an unreadable or malformed file is an error.
 func loadCreds(issuer string) (creds cachedCreds, found bool, err error) {
 	path, err := credsPath(issuer)
 	if err != nil {
@@ -96,14 +85,11 @@ func loadCreds(issuer string) (creds cachedCreds, found bool, err error) {
 	return creds, true, nil
 }
 
-// saveCreds writes the cache for issuer with 0600 permissions.
 func saveCreds(issuer string, creds cachedCreds) error {
 	path, err := credsPath(issuer)
 	if err != nil {
 		return err
 	}
-	// This file is deliberately the on-disk token cache (0600), like the
-	// gh/aws CLI credential stores.
 	data, err := json.MarshalIndent(creds, "", "  ") //nolint:gosec // persisting the token here is the purpose.
 	if err != nil {
 		return fmt.Errorf("encoding creds: %w", err)
@@ -114,9 +100,6 @@ func saveCreds(issuer string, creds cachedCreds) error {
 	return nil
 }
 
-// resolveToken picks the bearer token for a dump/restore/verify run: an
-// explicit --token wins; otherwise the unexpired login cache for issuer is
-// used. issuer may be empty only when explicitToken is set.
 func resolveToken(explicitToken, issuer string) (string, error) {
 	if explicitToken != "" {
 		return explicitToken, nil

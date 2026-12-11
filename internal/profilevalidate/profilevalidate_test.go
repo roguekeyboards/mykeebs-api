@@ -73,7 +73,7 @@ func (s *ValidateSuite) TestUsernameDiscordSupersetShapes_OK() {
 		"keeps-hyphen",
 		"alice_kb",
 		"a1b",
-		"user-alice", // "user-" prefix is allowed; it isn't special anymore
+		"user-alice",
 		strings.Repeat("x", 32),
 	} {
 		p := valid()
@@ -85,16 +85,16 @@ func (s *ValidateSuite) TestUsernameDiscordSupersetShapes_OK() {
 
 func (s *ValidateSuite) TestUsernameInvalidShapes_Flagged() {
 	for _, v := range []string{
-		".lead",                 // leading period
-		"trail_",                // trailing underscore
-		"-lead",                 // leading hyphen
-		"trail-",                // trailing hyphen
-		"a..b",                  // consecutive periods
-		"UPPER",                 // uppercase
-		"ab",                    // too short
-		strings.Repeat("x", 33), // too long
-		"has space",             // space
-		"na@me",                 // disallowed character
+		".lead",
+		"trail_",
+		"-lead",
+		"trail-",
+		"a..b",
+		"UPPER",
+		"ab",
+		strings.Repeat("x", 33),
+		"has space",
+		"na@me",
 	} {
 		p := valid()
 		p.Username = v
@@ -130,14 +130,14 @@ func (s *ValidateSuite) TestDiscordUsernameValidShapes_OK() {
 
 func (s *ValidateSuite) TestDiscordUsernameInvalidShapes_Flagged() {
 	cases := []string{
-		"A1",                    // uppercase
-		"has space",             // space
-		".lead",                 // leading period
-		"trail_",                // trailing underscore
-		"a..b",                  // consecutive periods
-		"x",                     // too short
-		strings.Repeat("x", 33), // too long
-		"na@me",                 // disallowed character
+		"A1",
+		"has space",
+		".lead",
+		"trail_",
+		"a..b",
+		"x",
+		strings.Repeat("x", 33),
+		"na@me",
 	}
 	for _, v := range cases {
 		p := valid()

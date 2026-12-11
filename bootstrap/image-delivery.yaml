@@ -36,8 +36,7 @@ Resources:
         Items:
           - !Ref SigningPublicKeyP256
 
-  # Every image key's bytes are immutable (#495), so browsers may keep them
-  # for good.
+  # Every image key's bytes are immutable, so browsers may keep them for good.
   ImmutableResponseHeadersPolicy:
     Type: AWS::CloudFront::ResponseHeadersPolicy
     Properties:
@@ -49,7 +48,6 @@ Resources:
               Value: public, max-age=31536000, immutable
               Override: true
 
-  # Read by template.yaml's AWS::SSM::Parameter::Value parameters.
   PublicKeyIdParameter:
     Type: AWS::SSM::Parameter
     Properties:

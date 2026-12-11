@@ -68,13 +68,8 @@ type SwitchSpringMod struct {
 	Lube      *string  `dynamodbav:"lube,omitempty" json:"lube,omitempty"`
 }
 
-// Switch is a mechanical keyboard switch in a user's collection, or shared
-// with the caller. UserID is the DynamoDB partition key (the owner's
-// IdP-issued user ID); ID is the sort key. Only Brand, Name, Type, and
-// Visibility are required, per api/openapi.yaml's SwitchInput schema; every
-// other leaf field (here and in SwitchMaterial/SwitchForce/SwitchSpring/
-// SwitchFilm/SwitchStemMod/SwitchSpringMod/BulkPurchase) is a pointer so nil
-// ("not provided") round-trips distinctly from an explicit zero value.
+// Switch is a mechanical keyboard switch. UserID is the DynamoDB partition
+// key and ID the sort key.
 type Switch struct {
 	UserID       string          `dynamodbav:"user_id" json:"-"`
 	ID           string          `dynamodbav:"id" json:"id"`
@@ -93,9 +88,8 @@ type Switch struct {
 	Visibility   Visibility      `dynamodbav:"visibility" json:"visibility"`
 	ImagePath    *SwitchImageKey `dynamodbav:"image_path,omitempty" json:"-"`
 
-	// ImageStatus is ImagePath's moderation status, empty on images stored
-	// before moderation (see ImageStatus.Effective).
-	// ImageRejectionReason is set only when rejected.
+	// ImageStatus is empty on images stored before moderation; read it
+	// through [ImageStatus.Effective].
 	ImageStatus          ImageStatus `dynamodbav:"image_status,omitempty" json:"-"`
 	ImageRejectionReason *string     `dynamodbav:"image_rejection_reason,omitempty" json:"-"`
 }
@@ -103,57 +97,52 @@ type Switch struct {
 // SwitchRepository provides access to switches. List and Get take the
 // owner explicitly; the writes act on the caller from ctx.
 type SwitchRepository interface {
-	// List returns up to limit switches owned by ownerID whose Visibility is
-	// in visibilities, ordered by ID. cursor, if non-empty, resumes from a
-	// previous call's returned cursor; the returned cursor is empty when
-	// there are no more pages. Only the last page has fewer than limit,
-	// and it can be empty.
+	// List returns up to limit of ownerID's switches whose Visibility is in
+	// visibilities, ordered by ID. nextCursor is empty after the last page,
+	// which can be short or empty.
 	List(ctx context.Context, ownerID string, visibilities []Visibility, limit int, cursor string) (switches []Switch, nextCursor string, err error)
 
-	// Get returns the switch owned by ownerID with the given id, or
-	// ErrNotFound if it doesn't exist, whatever its visibility.
+	// Get ignores visibility. It returns ErrNotFound if the switch doesn't
+	// exist.
 	Get(ctx context.Context, ownerID, id string) (*Switch, error)
 
-	// Create stores sw (UserID is set from ctx, sw.ID must already be set).
-	// Returns ErrAlreadyExists on an ID collision.
+	// Create sets UserID from ctx; sw.ID must already be set. It returns
+	// ErrAlreadyExists on an ID collision.
 	Create(ctx context.Context, sw Switch) (*Switch, error)
 
-	// Update replaces the caller's switch (UserID is set from ctx, sw.ID
-	// must already be set to the switch being updated). Returns ErrNotFound
-	// if no switch with that id exists for the caller.
+	// Update returns ErrNotFound if the caller has no switch with sw.ID.
 	Update(ctx context.Context, sw Switch) (*Switch, error)
 
-	// Delete removes the caller's switch with the given id. Delete its image
-	// object first: its key is on the item. Idempotent.
+	// Delete is idempotent. Delete the image object first: its key is on
+	// the item.
 	Delete(ctx context.Context, id string) error
 
-	// Split writes copied, a new switch, and changes to the caller's
-	// switch id's purchases, together or not at all. Only the purchases
-	// changes names are written, so concurrent changes to the others
-	// survive. Returns ErrMutationConflict if the purchase count or a
-	// changed purchase's quantity differs from what changes read, or the
-	// switch is gone, and ErrAlreadyExists on a copy ID collision.
+	// Split creates copied and applies changes to switch id's purchases,
+	// atomically. Only the purchases named in changes are written, so
+	// concurrent changes to the others survive. It returns
+	// ErrMutationConflict if the purchase count or a changed purchase's
+	// quantity differs from what changes read, or the switch is gone, and
+	// ErrAlreadyExists on a copy ID collision.
 	Split(ctx context.Context, id string, copied Switch, changes SplitChanges) error
 
 	// DeleteAll removes every switch the caller owns. Delete their image
 	// objects first. Idempotent.
 	DeleteAll(ctx context.Context) error
 
-	// SetImagePath sets the caller's switch's ImagePath, with ImageStatus
-	// pending. Returns ErrNotFound if id doesn't exist.
+	// SetImagePath also sets ImageStatus to pending. It returns ErrNotFound
+	// if id doesn't exist.
 	SetImagePath(ctx context.Context, id string, key SwitchImageKey) error
 
-	// ClearImagePath clears the caller's switch's ImagePath (and its
-	// moderation status) and returns the key that was cleared, or nil if it
-	// was already unset. Idempotent: a switch with no ImagePath already set is
-	// not an error. Returns ErrNotFound if id doesn't exist.
+	// ClearImagePath also clears the moderation status, and returns the
+	// cleared key, or nil if none was set. It returns ErrNotFound if id
+	// doesn't exist.
 	ClearImagePath(ctx context.Context, id string) (*SwitchImageKey, error)
 
-	// SetImageStatus sets the switch's image's moderation status to `to` and
-	// its rejection reason to reason (cleared when nil), conditioned on
-	// ImagePath still equalling forPath and the status still being from (a
-	// missing status counts as approved). Returns ok=false (not an error) if
-	// that condition fails or the item doesn't exist.
+	// SetImageStatus sets the image's status to `to` and its rejection
+	// reason to reason (cleared when nil), only while ImagePath is forPath
+	// and the status is from (a missing status counts as approved). It
+	// returns ok=false, not an error, if that condition fails or the item
+	// doesn't exist.
 	SetImageStatus(ctx context.Context, ownerID, id string, forPath SwitchImageKey, from, to ImageStatus, reason *string) (ok bool, err error)
 }
 
@@ -173,15 +162,12 @@ type PurchaseSplit struct {
 	Rest     *BulkPurchase
 }
 
-// SwitchImageKey is the object key a switch's image is stored under in a
-// SwitchImageStore.
+// SwitchImageKey is a switch image's object key in a [SwitchImageStore].
 type SwitchImageKey string
 
-// NewSwitchImageKey builds the object key for one upload of switchID's
-// image. ownerID comes from ctx, not a parameter, so a caller can't build a
-// key addressing anyone else's prefix. Each upload gets its own key because
-// upload URLs are single-use: a replacement can't be written over the
-// previous object.
+// NewSwitchImageKey takes the owner from ctx so a caller can't address
+// anyone else's prefix. Each upload gets its own key because upload URLs are
+// single-use. It returns ErrNoUserID if ctx has no user.
 func NewSwitchImageKey(ctx context.Context, switchID, uploadID string) (SwitchImageKey, error) {
 	ownerID, ok := apictx.UserID(ctx)
 	if !ok {
@@ -203,6 +189,5 @@ type SwitchImageStore interface {
 	// Delete removes the object at key. Idempotent.
 	Delete(ctx context.Context, key SwitchImageKey) error
 
-	// Copy copies the object at from to to.
 	Copy(ctx context.Context, from, to SwitchImageKey) error
 }

@@ -6,9 +6,8 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// ValidateDeskmat returns every field on dm that isn't an approved value
-// for its lookup category. An unset field is skipped, not treated as
-// invalid.
+// ValidateDeskmat returns a [FieldError] for each set field on dm that isn't an
+// approved lookup value.
 func ValidateDeskmat(ctx context.Context, dm repository.Deskmat) []FieldError {
 	var checks []fieldCheck
 	add := func(field string, value *string, category Category) {

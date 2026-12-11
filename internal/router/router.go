@@ -247,13 +247,6 @@ func New(
 	return middleware.Logging(middleware.Recover(mux))
 }
 
-// restOpenAPIValidator validates incoming REST requests' shape against
-// api/openapi.yaml. Auth stays enforced by
-// [github.com/roguekeyboards/mykeebs-api/internal/middleware], not here (see
-// [openapi3filter.NoopAuthenticationFunc]); open-vocabulary lookup values
-// stay hand-validated per handler (e.g.
-// [github.com/roguekeyboards/mykeebs-api/internal/lookup.ValidateSwitch]),
-// since that isn't expressible as a static schema.
 func restOpenAPIValidator() func(http.Handler) http.Handler {
 	spec, err := api.GetSpec()
 	if err != nil {
@@ -265,22 +258,12 @@ func restOpenAPIValidator() func(http.Handler) http.Handler {
 		DoNotValidateServers: true,
 		Options: openapi3filter.Options{
 			AuthenticationFunc: openapi3filter.NoopAuthenticationFunc,
-			// Report every schema violation in a request, not just the
-			// first, so validationErrorHandler can populate a complete
-			// invalid_params list in one response.
-			MultiError: true,
+			MultiError:         true,
 		},
 		ErrorHandlerWithOpts: validationErrorHandler,
 	})
 }
 
-// validationErrorHandler translates nethttp-middleware's OpenAPI validation
-// failures into the same RFC 9457 application/problem+json shape used
-// everywhere else in the API (see
-// [github.com/roguekeyboards/mykeebs-api/internal/problem]), rather than the
-// middleware's default plain-text body. Requests to paths/methods absent
-// from api/openapi.yaml entirely (opts.MatchedRoute == nil) are reported as
-// a plain 404, since there is no schema to name invalid_params against.
 func validationErrorHandler(_ context.Context, err error, w http.ResponseWriter, _ *http.Request, opts nethttpmiddleware.ErrorHandlerOpts) {
 	if opts.MatchedRoute == nil {
 		problem.NotFound(w, "resource not found")
@@ -296,11 +279,6 @@ func validationErrorHandler(_ context.Context, err error, w http.ResponseWriter,
 	problem.ValidationFailed(w, "request failed schema validation", invalidParams)
 }
 
-// collectInvalidParams walks err - an openapi3.MultiError of
-// *openapi3filter.RequestError, each possibly itself wrapping an
-// openapi3.MultiError of *openapi3.SchemaError (one per violated field) -
-// into one problem.InvalidParam per violation. Returns nil if err doesn't
-// match this shape (e.g. a malformed-JSON body, which has no field path).
 func collectInvalidParams(err error) []problem.InvalidParam {
 	var params []problem.InvalidParam
 
@@ -315,11 +293,8 @@ func collectInvalidParams(err error) []problem.InvalidParam {
 			continue
 		}
 
-		// A parameter-level failure (query/path/header/cookie) names itself
-		// via Parameter.Name - reqErr.Err here is often a plain parse/
-		// required error, not a *openapi3.SchemaError with a JSONPointer,
-		// so schemaErrorsFrom below (body-only) can't name it and would
-		// otherwise mislabel it "body".
+		// A parameter's error is often not a SchemaError, so schemaErrorsFrom
+		// would mislabel it "body".
 		if reqErr.Parameter != nil {
 			params = append(params, problem.InvalidParam{Name: reqErr.Parameter.Name, Reason: reqErr.Err.Error()})
 			continue
@@ -331,9 +306,6 @@ func collectInvalidParams(err error) []problem.InvalidParam {
 	return params
 }
 
-// schemaErrorsFrom flattens err - a *openapi3.SchemaError or an
-// openapi3.MultiError of them - into invalid_params entries, naming each by
-// its JSON pointer path (e.g. "material.stem").
 func schemaErrorsFrom(err error) []problem.InvalidParam {
 	if schemaErr, ok := errors.AsType[*openapi3.SchemaError](err); ok {
 		name := strings.Join(schemaErr.JSONPointer(), ".")

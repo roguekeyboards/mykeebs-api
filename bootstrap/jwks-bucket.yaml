@@ -9,8 +9,7 @@ Description: >
   operator with the mykeebs-api-ci-admin profile.
 
 Resources:
-  # Not a per-stack template.yaml resource: ci.yml writes here before sam
-  # deploy runs, so a stack-owned bucket wouldn't exist yet.
+  # Not per stack: CI writes here before sam deploy creates the stack.
   JWKSBucket:
     Type: AWS::S3::Bucket
     Properties:
@@ -35,9 +34,6 @@ Resources:
             Prefix: jwks/
             ExpirationInDays: 1
 
-  # Public read is scoped to the jwks/ prefix only via this bucket
-  # policy, not a bucket-wide ACL - BucketOwnerEnforced disables ACLs
-  # entirely, and a policy scoped to one prefix is more precise anyway.
   JWKSBucketPolicy:
     Type: AWS::S3::BucketPolicy
     Properties:

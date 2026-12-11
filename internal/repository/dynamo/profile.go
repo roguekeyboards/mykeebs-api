@@ -19,8 +19,8 @@ import (
 
 const maxProfileMutationAttempts = 3
 
-// ProfileRepository is the DynamoDB-backed repository.ProfileRepository.
-// usernameTableName holds { username -> user_id } claim items, which enforce
+// ProfileRepository is the DynamoDB-backed repository.ProfileRepository. Its
+// username table holds username-to-user_id claim items, which enforce
 // username uniqueness where a GSI can't.
 type ProfileRepository struct {
 	client            dynamoAPI
@@ -204,8 +204,6 @@ func (r *ProfileRepository) Update(ctx context.Context, p repository.Profile) (*
 	return r.renameProfile(ctx, ownerID, p.Username, update)
 }
 
-// updateProfileItem applies update to the profile item, or returns
-// ErrNotFound.
 func (r *ProfileRepository) updateProfileItem(
 	ctx context.Context,
 	ownerID string,
@@ -235,9 +233,6 @@ func (r *ProfileRepository) updateProfileItem(
 		return nil, fmt.Errorf("updating profile for user %q: %w", ownerID, err)
 	}
 
-	// ALL_NEW is the complete post-write item - unmarshal into a zero value,
-	// not the pre-Get profile, so a REMOVEd attribute (absent from
-	// out.Attributes) doesn't survive as a stale field.
 	updated, err := unmarshalProfile(out.Attributes)
 	if err != nil {
 		return nil, fmt.Errorf("unmarshalling updated profile for user %q: %w", ownerID, err)
@@ -556,8 +551,6 @@ func (r *ProfileRepository) Delete(ctx context.Context) error {
 	return fmt.Errorf("deleting profile for user %q: %w", ownerID, repository.ErrMutationConflict)
 }
 
-// profileDeleteShouldRetry reports whether a failed Delete transaction is
-// worth retrying from a fresh read.
 func profileDeleteShouldRetry(err error) bool {
 	txErr, ok := errors.AsType[*types.TransactionCanceledException](err)
 	if !ok {

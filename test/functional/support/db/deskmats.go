@@ -9,7 +9,6 @@ import (
 
 // SeedDeskmat writes a deskmat directly into DynamoDB. A non-empty keycapSetID
 // is stored as its keycap set reference, whether or not that set exists.
-// images is seeded as an empty map, matching what Create writes.
 func SeedDeskmat(ctx context.Context, ownerID, id, keycapSetID, visibility string) error {
 	item := deskmatItem(ownerID, id, visibility)
 	item["images"] = map[string]any{}

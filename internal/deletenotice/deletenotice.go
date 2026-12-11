@@ -1,6 +1,5 @@
-// Package deletenotice tells the operator an account was deleted, so they
-// can remove the user from the identity provider by hand: mykeebs-api holds no
-// credential that could do it.
+// Package deletenotice tells the operator over SNS that an account was
+// deleted, so they can remove the user from the identity provider by hand.
 package deletenotice
 
 import (

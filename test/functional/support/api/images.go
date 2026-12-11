@@ -17,12 +17,9 @@ const MaxUploadBytes = 1536 << 10
 // RekognitionBytesLimit is Rekognition's limit on an image sent as Bytes.
 const RekognitionBytesLimit = 5 << 20
 
-// TestImageBytes is a real 100x100 WebP, the payload every spec PUTs to a
-// presigned upload URL. It has to be one the moderation function decodes,
-// or it's rejected, which hides it from the specs that read it back. The
-// URL is signed for the size_bytes declared when it was minted, so specs
-// declare len(TestImageBytes) (ImageUploadBody does) and PUT exactly these
-// bytes.
+// TestImageBytes is a real 100x100 WebP, so moderation can decode it rather
+// than reject it. Upload URLs are signed for the declared size_bytes, so PUT
+// exactly these bytes after declaring len(TestImageBytes).
 var TestImageBytes = encodeWebP(grey100(128))
 
 // ReplacementImageBytes is a real 100x100 WebP that differs from

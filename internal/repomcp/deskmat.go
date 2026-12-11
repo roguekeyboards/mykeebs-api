@@ -13,10 +13,8 @@ type Deskmat struct {
 	KeycapSetRepo repository.KeycapSetRepository
 }
 
-// ToMCP maps a repository.Deskmat to its MCP tool shape. The owner always
-// sees their own purchase.price; a non-owner sees it only if
-// ownerPrefs.ShowPriceToOthers. KeycapSetID is left out when that set no
-// longer exists. Returns an error if the keycap set can't be read.
+// ToMCP shows purchase.price to the owner always, and to anyone else only if
+// ownerPrefs.ShowPriceToOthers. KeycapSetID is left out when that set no longer exists.
 func (d Deskmat) ToMCP(ctx context.Context, dm repository.Deskmat, isOwner bool, ownerPrefs repository.ProfilePreferences) (schema.Deskmat, error) {
 	keycapSetID, err := keycapSetIDToMCP(ctx, d.KeycapSetRepo, dm.UserID, dm.KeycapSetID)
 	if err != nil {
@@ -40,10 +38,8 @@ func (d Deskmat) ToMCP(ctx context.Context, dm repository.Deskmat, isOwner bool,
 	}, nil
 }
 
-// ToMCPSummary lifts order_status and price out of purchase. The price is
-// shown per ownerPrefs.ShowPriceToMe (owner) or
-// ownerPrefs.ShowPriceToOthers (non-owner); unlike [Deskmat.ToMCP], the
-// owner isn't always shown it.
+// ToMCPSummary lifts order_status and price out of purchase. The price is shown per
+// ownerPrefs.ShowPriceToMe (owner) or ownerPrefs.ShowPriceToOthers (non-owner).
 func (d Deskmat) ToMCPSummary(dm repository.Deskmat, isOwner bool, ownerPrefs repository.ProfilePreferences) schema.DeskmatSummary {
 	summary := schema.DeskmatSummary{
 		ID:          dm.ID,
@@ -92,8 +88,7 @@ func (d Deskmat) purchaseToMCP(p repository.DeskmatPurchase, isOwner bool, owner
 	return &out
 }
 
-// FromMCP maps a create_deskmat/update_deskmat argument to its repository
-// shape, leaving ID and UserID unset.
+// FromMCP leaves ID and UserID unset.
 func (d Deskmat) FromMCP(in schema.DeskmatInput) repository.Deskmat {
 	return repository.Deskmat{
 		Brand:         in.Brand,

@@ -38,8 +38,8 @@ func (c *BuildsClient) Delete(ctx context.Context, ownerID, id, token string) (*
 	return c.client.Do(ctx, http.MethodDelete, "/v1/users/"+ownerID+"/builds/"+id, token, nil)
 }
 
-// List sends limit as the query parameter when >= 0; a negative limit
-// omits it, letting the server apply its default.
+// List calls GET /v1/users/{ownerID}/builds. A negative limit omits the
+// limit query parameter.
 func (c *BuildsClient) List(ctx context.Context, ownerID, token string, limit int) (*http.Response, error) {
 	return c.ListFiltered(ctx, ownerID, token, "", limit)
 }

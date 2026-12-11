@@ -28,19 +28,13 @@ const (
 	maxDecodePixels = 100_000_000
 )
 
-// imageConverter rewrites dumped images as WebP no larger than maxEdge on
-// either side, counting each one it changes.
 type imageConverter struct {
 	converted int
 }
 
-// convert returns the WebP bytes to dump for an image. JPEG and PNG become
-// WebP, upright and scaled to fit maxEdge, a WebP over maxEdge is scaled and
-// re-encoded, and a WebP within maxEdge is returned as is. The format comes
-// from the bytes, not the stored content type: some images were stored with
-// another format's. Anything restore would have the API refuse - another
-// format, an animated image, or a result over the API's size cap - is an
-// error, so a dump is never one that can't be restored.
+// convert sniffs the format from the bytes, since some images were stored with
+// another format's content type, and errors on anything the API would refuse
+// on restore.
 func (c *imageConverter) convert(data []byte) ([]byte, error) {
 	sniffed := http.DetectContentType(data)
 	var format imagemeta.ImageFormat
@@ -103,8 +97,6 @@ type imageMeta struct {
 	orientation   int
 }
 
-// readImageMeta reads an image's dimensions, frame count and EXIF
-// orientation without decoding its pixels.
 func readImageMeta(data []byte, format imagemeta.ImageFormat) (imageMeta, error) {
 	meta := imageMeta{orientation: 1}
 	res, err := imagemeta.Decode(imagemeta.Options{
@@ -125,8 +117,6 @@ func readImageMeta(data []byte, format imagemeta.ImageFormat) (imageMeta, error)
 	return meta, nil
 }
 
-// orientAndFit draws src upright, as EXIF orientation o says to display it,
-// scaled down to fit maxEdge, in a single resample.
 func orientAndFit(src image.Image, o int) *image.RGBA {
 	b := src.Bounds()
 	w, h := float64(b.Dx()), float64(b.Dy())

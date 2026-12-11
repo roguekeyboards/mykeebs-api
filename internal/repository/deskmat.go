@@ -19,32 +19,30 @@ type DeskmatPurchase struct {
 	OrderStatus           *string  `dynamodbav:"order_status,omitempty" json:"order_status,omitempty"`
 }
 
-// DeskmatImageEntry is one value in the Deskmat.Images map (keyed by image
-// id). Seq orders images, as in [KeyboardImageEntry].
+// DeskmatImageEntry is one value in [Deskmat.Images]. Seq orders images by
+// when they were added.
 type DeskmatImageEntry struct {
 	Path DeskmatImageKey `dynamodbav:"path" json:"-"`
 	Seq  int             `dynamodbav:"seq" json:"-"`
 
 	// Status is empty on images stored before moderation; read it through
-	// ImageStatus.Effective. RejectionReason is set only when rejected.
+	// [ImageStatus.Effective].
 	Status          ImageStatus `dynamodbav:"status,omitempty" json:"-"`
 	RejectionReason *string     `dynamodbav:"rejection_reason,omitempty" json:"-"`
 }
 
-// DeskmatImage is an image id paired with its stored entry, the ordered
-// element type the API/MCP layers work with.
+// DeskmatImage is an image id paired with its stored entry.
 type DeskmatImage struct {
 	ImageID string
 	Path    DeskmatImageKey
 	Seq     int
 
-	// Status is the entry's effective status, never empty.
+	// Status is never empty.
 	Status          ImageStatus
 	RejectionReason *string
 }
 
-// SortedDeskmatImages flattens an Images map into a slice ordered by Seq
-// (ascending), the order images were added in.
+// SortedDeskmatImages flattens an Images map into a slice ordered by Seq.
 func SortedDeskmatImages(images map[string]DeskmatImageEntry) []DeskmatImage {
 	out := make([]DeskmatImage, 0, len(images))
 	for id, entry := range images {
@@ -73,15 +71,9 @@ func DeskmatImagesMap(images []DeskmatImage) map[string]DeskmatImageEntry {
 	return out
 }
 
-// Deskmat is a deskmat in a user's collection, or shared with the caller.
-// UserID is the DynamoDB partition key (the owner's IdP-issued user ID); ID
-// is the sort key. Only Brand, Name, and Visibility are required, per
-// api/openapi.yaml's DeskmatInput schema; every other optional field is a
-// pointer so nil ("not provided") round-trips distinctly from an explicit
-// zero value.
-//
-// KeycapSetID names one of the owner's keycap sets. Deleting that set
-// leaves it in place, so reads must treat a dangling reference as absent.
+// Deskmat is a deskmat. UserID is the DynamoDB partition key and ID the sort
+// key. KeycapSetID names one of the owner's keycap sets; deleting that set
+// leaves it in place, so reads treat a dangling reference as absent.
 type Deskmat struct {
 	UserID        string          `dynamodbav:"user_id" json:"-"`
 	ID            string          `dynamodbav:"id" json:"id"`
@@ -103,64 +95,55 @@ type Deskmat struct {
 // DeskmatRepository provides access to deskmats. List and Get take the
 // owner explicitly; the writes act on the caller from ctx.
 type DeskmatRepository interface {
-	// List returns up to limit deskmats owned by ownerID whose Visibility
-	// is in visibilities, ordered by ID. cursor, if non-empty, resumes from
-	// a previous call's returned cursor; the returned cursor is empty when
-	// there are no more pages. Only the last page has fewer than limit,
-	// and it can be empty.
+	// List returns up to limit of ownerID's deskmats whose Visibility is in
+	// visibilities, ordered by ID. nextCursor is empty after the last page,
+	// which can be short or empty.
 	List(ctx context.Context, ownerID string, visibilities []Visibility, limit int, cursor string) (deskmats []Deskmat, nextCursor string, err error)
 
-	// Get returns the deskmat owned by ownerID with the given id, or
-	// ErrNotFound if it doesn't exist, whatever its visibility.
+	// Get ignores visibility. It returns ErrNotFound if the deskmat doesn't
+	// exist.
 	Get(ctx context.Context, ownerID, id string) (*Deskmat, error)
 
-	// Create stores dm (UserID is set from ctx, dm.ID must already be set).
-	// Returns ErrAlreadyExists on an ID collision.
+	// Create sets UserID from ctx; dm.ID must already be set. It returns
+	// ErrAlreadyExists on an ID collision.
 	Create(ctx context.Context, dm Deskmat) (*Deskmat, error)
 
-	// Update replaces the caller's deskmat (UserID is set from ctx, dm.ID
-	// must already be set to the deskmat being updated). Images are left
-	// untouched. Returns ErrNotFound if no deskmat with that id exists for
-	// the caller.
+	// Update leaves Images untouched. It returns ErrNotFound if the caller
+	// has no deskmat with dm.ID.
 	Update(ctx context.Context, dm Deskmat) (*Deskmat, error)
 
-	// Delete removes the caller's deskmat with the given id. Delete its image
-	// objects first: their keys are on the item. Idempotent.
+	// Delete is idempotent. Delete the image objects first: their keys are
+	// on the item.
 	Delete(ctx context.Context, id string) error
 
 	// DeleteAll removes every deskmat the caller owns. Delete their image
 	// objects first. Idempotent.
 	DeleteAll(ctx context.Context) error
 
-	// AddImage adds image (image.ImageID must be set) to the deskmat's
-	// Images map with a server-assigned Seq that sorts it after every
-	// existing image, with Status pending; image.Seq and image.Status are
-	// ignored. Returns ErrNotFound if the deskmat doesn't exist,
-	// ErrImageLimitReached if it already has MaxImagesPerItem images, or a
-	// wrapped duplicate-id error if image.ImageID is already present.
+	// AddImage adds image after every existing one, with Status pending;
+	// image.ImageID must be set, and image.Seq and image.Status are ignored.
+	// It returns ErrNotFound if the deskmat doesn't exist,
+	// ErrImageLimitReached if it already has [MaxImagesPerItem] images, or a
+	// wrapped error if image.ImageID is already present.
 	AddImage(ctx context.Context, deskmatID string, image DeskmatImage) error
 
-	// DeleteImage removes imageID from deskmatID's Images map and returns
-	// the key that was cleared, or nil if it wasn't there. Idempotent: an
-	// imageID not present is not an error. Returns ErrNotFound if deskmatID
-	// doesn't exist for the owner.
+	// DeleteImage returns the cleared key, or nil if imageID wasn't present.
+	// It returns ErrNotFound if deskmatID doesn't exist.
 	DeleteImage(ctx context.Context, deskmatID, imageID string) (*DeskmatImageKey, error)
 
-	// SetImageStatus sets the matching image's moderation status to `to` and
-	// its rejection reason to reason (cleared when nil), conditioned on Path
-	// still equalling forPath and the status still being from (a missing
-	// status counts as approved). Returns ok=false (not an error) if that
-	// condition fails or the item doesn't exist.
+	// SetImageStatus sets the image's status to `to` and its rejection
+	// reason to reason (cleared when nil), only while Path is forPath and
+	// the status is from (a missing status counts as approved). It returns
+	// ok=false, not an error, if that condition fails or the item doesn't
+	// exist.
 	SetImageStatus(ctx context.Context, ownerID, deskmatID, imageID string, forPath DeskmatImageKey, from, to ImageStatus, reason *string) (ok bool, err error)
 }
 
-// DeskmatImageKey is the object key an image is stored under in a
-// DeskmatImageStore.
+// DeskmatImageKey is a deskmat image's object key in a [DeskmatImageStore].
 type DeskmatImageKey string
 
-// NewDeskmatImageKey builds the deterministic object key for imageID's
-// image within deskmatID. ownerID comes from ctx, not a parameter, so a
-// caller can't build a key addressing anyone else's prefix.
+// NewDeskmatImageKey takes the owner from ctx so a caller can't address
+// anyone else's prefix. It returns ErrNoUserID if ctx has no user.
 func NewDeskmatImageKey(ctx context.Context, deskmatID, imageID string) (DeskmatImageKey, error) {
 	ownerID, ok := apictx.UserID(ctx)
 	if !ok {

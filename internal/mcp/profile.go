@@ -236,9 +236,6 @@ func handleDeleteProfileImage(
 	}
 }
 
-// validatedProfile runs the full field rule set (the SDK enforces none of
-// it) and maps the input to a repository.Profile, joining every violation
-// into one error.
 func validatedProfile(in schema.ProfileInput) (repository.Profile, error) {
 	p := repomcp.Profile{}.FromMCP(in)
 

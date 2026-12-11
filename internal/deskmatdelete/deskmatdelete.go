@@ -1,7 +1,5 @@
 // Package deskmatdelete deletes a deskmat and its images. No build
-// references a deskmat, so unlike
-// [github.com/roguekeyboards/mykeebs-api/internal/cascadedelete] nothing
-// blocks or cascades.
+// references a deskmat, so nothing blocks or cascades.
 package deskmatdelete
 
 import (

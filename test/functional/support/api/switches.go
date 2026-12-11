@@ -18,9 +18,8 @@ func NewSwitchesClient() *SwitchesClient {
 	return &SwitchesClient{client: NewClient()}
 }
 
-// List calls GET /v1/users/{ownerID}/switches. limit, if >= 0, is sent as
-// the limit query parameter; a negative limit omits it entirely, letting the
-// server apply its default.
+// List calls GET /v1/users/{ownerID}/switches. A negative limit omits the
+// limit query parameter.
 func (c *SwitchesClient) List(ctx context.Context, ownerID, token string, limit int) (*http.Response, error) {
 	path := "/v1/users/" + ownerID + "/switches"
 	if limit >= 0 {
@@ -44,14 +43,12 @@ func (c *SwitchesClient) Get(ctx context.Context, ownerID, id, token string) (*h
 	return c.client.Do(ctx, http.MethodGet, "/v1/users/"+ownerID+"/switches/"+id, token, nil)
 }
 
-// Create calls POST /v1/users/{ownerID}/switches with body as the raw JSON
-// request body.
+// Create calls POST /v1/users/{ownerID}/switches.
 func (c *SwitchesClient) Create(ctx context.Context, ownerID, token, body string) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodPost, "/v1/users/"+ownerID+"/switches", token, bytes.NewBufferString(body))
 }
 
-// Update calls PUT /v1/users/{ownerID}/switches/{switchId} with body as the
-// raw JSON request body.
+// Update calls PUT /v1/users/{ownerID}/switches/{switchId}.
 func (c *SwitchesClient) Update(ctx context.Context, ownerID, id, token, body string) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodPut, "/v1/users/"+ownerID+"/switches/"+id, token, bytes.NewBufferString(body))
 }
@@ -70,8 +67,7 @@ func (c *SwitchesClient) DeleteWithOnDelete(ctx context.Context, ownerID, id, to
 	return c.client.Do(ctx, http.MethodDelete, path, token, nil)
 }
 
-// SetImage calls POST /v1/users/{ownerID}/switches/{id}/image with body as
-// the raw JSON request body.
+// SetImage calls POST /v1/users/{ownerID}/switches/{id}/image.
 func (c *SwitchesClient) SetImage(ctx context.Context, ownerID, id, token, body string) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodPost, "/v1/users/"+ownerID+"/switches/"+id+"/image", token, bytes.NewBufferString(body))
 }
@@ -81,8 +77,7 @@ func (c *SwitchesClient) DeleteImage(ctx context.Context, ownerID, id, token str
 	return c.client.Do(ctx, http.MethodDelete, "/v1/users/"+ownerID+"/switches/"+id+"/image", token, nil)
 }
 
-// Split calls POST /v1/users/{ownerID}/switches/{switchId}/split with body
-// as the raw JSON request body.
+// Split calls POST /v1/users/{ownerID}/switches/{switchId}/split.
 func (c *SwitchesClient) Split(ctx context.Context, ownerID, id, token, body string) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodPost, "/v1/users/"+ownerID+"/switches/"+id+"/split", token, bytes.NewBufferString(body))
 }

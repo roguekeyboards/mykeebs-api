@@ -16,7 +16,6 @@ type ListSwitchesOutput struct {
 }
 
 // SwitchSummary is the abbreviated switch shape returned by list_switches.
-// Call get_switch for the remaining fields.
 type SwitchSummary struct {
 	ID                string   `json:"id" jsonschema:"the switch's unique id"`
 	Brand             string   `json:"brand" jsonschema:"the switch's brand"`
@@ -41,9 +40,8 @@ type GetSwitchOutput struct {
 	Switch Switch `json:"switch" jsonschema:"the requested switch"`
 }
 
-// CreateSwitchInput is the create_switch tool arguments. Writes are always
-// self-scoped, so unlike the read tools there is no user_id: a switch is
-// created in the caller's own collection.
+// CreateSwitchInput is the create_switch tool arguments. It has no user_id: a
+// switch is created in the caller's own collection.
 type CreateSwitchInput struct {
 	SwitchInput
 }
@@ -64,25 +62,21 @@ type UpdateSwitchOutput struct {
 	Switch Switch `json:"switch" jsonschema:"the updated switch"`
 }
 
-// DeleteSwitchInput is the delete_switch tool input. OnDelete controls what
-// happens if the switch is still referenced by a build: "block" (the
-// default when omitted) fails the call; "cascade" deletes the switch and
-// every referencing build.
+// DeleteSwitchInput is the delete_switch tool input. OnDelete "block" (the default)
+// fails if a build still uses the switch; "cascade" also deletes those builds.
 type DeleteSwitchInput struct {
 	SwitchID string `json:"switch_id" jsonschema:"the id of the switch to delete"`
 	OnDelete string `json:"on_delete,omitempty" jsonschema:"how to handle a switch still referenced by a build: block (default) or cascade"`
 }
 
-// DeleteSwitchOutput is the delete_switch tool output. DeletedBuildIDs is
-// populated only when on_delete was "cascade" and at least one build
-// referenced the switch.
+// DeleteSwitchOutput is the delete_switch tool output. DeletedBuildIDs lists the
+// builds a cascade deleted.
 type DeleteSwitchOutput struct {
 	DeletedBuildIDs []string `json:"deleted_build_ids,omitempty" jsonschema:"ids of builds also deleted, when on_delete was cascade"`
 }
 
 // SwitchInput is the writable half of a switch, shared by create_switch and
-// update_switch. Optional fields are pointers so an omitted field stays
-// distinguishable from one explicitly set to zero.
+// update_switch.
 type SwitchInput struct {
 	Brand        string                `json:"brand" jsonschema:"the switch's brand"`
 	Manufacturer *string               `json:"manufacturer,omitempty" jsonschema:"who physically manufactures the switch, if different from the brand"`
@@ -239,5 +233,4 @@ type DeleteSwitchImageInput struct {
 }
 
 // DeleteSwitchImageOutput is the delete_switch_image tool's output.
-// Deleting is idempotent, so there is no payload.
 type DeleteSwitchImageOutput struct{}

@@ -181,14 +181,10 @@ func (r *BuildRepository) Create(ctx context.Context, b repository.Build) (*repo
 	return &b, nil
 }
 
-// isConditionalCheckFailed reports whether err is a TransactWriteItems
-// cancellation from a failed condition.
 func isConditionalCheckFailed(err error) bool {
 	return hasCancellationReason(err, "ConditionalCheckFailed")
 }
 
-// isTransactionConflict reports whether err is a TransactWriteItems
-// cancellation from contention with another write.
 func isTransactionConflict(err error) bool {
 	return hasCancellationReason(err, "TransactionConflict")
 }

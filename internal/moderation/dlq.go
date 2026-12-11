@@ -16,17 +16,14 @@ import (
 	sqstypes "github.com/aws/aws-sdk-go-v2/service/sqs/types"
 )
 
-// listVisibility hides each message List receives for long enough to
-// finish listing, so none is received twice; List then makes them all
-// visible again.
+// listVisibility is long enough to finish listing, so no message is
+// received twice.
 const listVisibility = 30
 
-// redriveVisibility hides each message Redrive receives for longer than
-// the function's 30 s timeout, so a message being redriven isn't
-// received twice.
+// redriveVisibility exceeds the function's 30 s timeout, so a message
+// being redriven isn't received twice.
 const redriveVisibility = 300
 
-// sqsAPI is the subset of the SQS client DLQ uses.
 type sqsAPI interface {
 	ReceiveMessage(ctx context.Context, in *sqs.ReceiveMessageInput, opts ...func(*sqs.Options)) (*sqs.ReceiveMessageOutput, error)
 	DeleteMessage(ctx context.Context, in *sqs.DeleteMessageInput, opts ...func(*sqs.Options)) (*sqs.DeleteMessageOutput, error)
@@ -34,7 +31,6 @@ type sqsAPI interface {
 	GetQueueAttributes(ctx context.Context, in *sqs.GetQueueAttributesInput, opts ...func(*sqs.Options)) (*sqs.GetQueueAttributesOutput, error)
 }
 
-// lambdaAPI is the subset of the Lambda client DLQ uses.
 type lambdaAPI interface {
 	Invoke(ctx context.Context, in *lambda.InvokeInput, opts ...func(*lambda.Options)) (*lambda.InvokeOutput, error)
 }
@@ -67,7 +63,6 @@ type FailedEvent struct {
 	receipt string
 }
 
-// invocationRecord is the part of Lambda's OnFailure record DLQ reads.
 type invocationRecord struct {
 	Timestamp      time.Time       `json:"timestamp"`
 	RequestPayload json.RawMessage `json:"requestPayload"`
@@ -137,7 +132,6 @@ func (d *DLQ) Redrive(ctx context.Context, key string, done func(FailedEvent)) e
 	return nil
 }
 
-// redrive invokes the function with ev and deletes it once that succeeds.
 func (d *DLQ) redrive(ctx context.Context, ev FailedEvent) error {
 	out, err := d.lambda.Invoke(ctx, &lambda.InvokeInput{
 		FunctionName:   &d.function,
@@ -156,7 +150,6 @@ func (d *DLQ) redrive(ctx context.Context, ev FailedEvent) error {
 	return nil
 }
 
-// release makes evs visible on the queue again straight away.
 func (d *DLQ) release(ctx context.Context, evs []FailedEvent) error {
 	for _, ev := range evs {
 		_, err := d.sqs.ChangeMessageVisibility(ctx, &sqs.ChangeMessageVisibilityInput{
@@ -180,8 +173,6 @@ func (ev FailedEvent) hasKey(key string) bool {
 	return false
 }
 
-// receiveAll receives until the queue returns nothing, hiding each message
-// for visibility seconds so none is received twice.
 func (d *DLQ) receiveAll(ctx context.Context, visibility int32) ([]FailedEvent, error) {
 	var evs []FailedEvent
 	for {

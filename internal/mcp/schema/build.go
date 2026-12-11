@@ -39,8 +39,7 @@ type BuildCaseMountType struct {
 	Durometer *string `json:"durometer,omitempty" jsonschema:"gasket/o-ring hardness; must be an approved build_durometer lookup value, and only allowed with a case mount type whose supports_durometer is set"`
 }
 
-// BuildInput has no Images field - a build's images are managed entirely
-// through their own tools, never carried in a build write.
+// BuildInput is the writable half of a build. Its images have their own tools.
 type BuildInput struct {
 	Keyboard      string                `json:"keyboard" jsonschema:"the id of a Keyboard resource in the caller's collection"`
 	BuildType     string                `json:"build_type,omitempty" jsonschema:"the switch platform: an approved build_type lookup value, MX when omitted; an EC build lists ec_parts and no switches, any other lists switches and no ec_parts"`
@@ -58,8 +57,8 @@ type BuildInput struct {
 	Visibility    string                `json:"visibility" jsonschema:"who can read this build; one of \"public\", \"authenticated\", \"private\""`
 }
 
-// Build reports HasImages rather than the image list itself - call
-// list_build_images for the id of each image on file.
+// Build reports HasImages rather than the image list; list_build_images
+// returns their ids.
 type Build struct {
 	ID            string                `json:"id" jsonschema:"the build's unique id"`
 	Keyboard      string                `json:"keyboard" jsonschema:"the id of the Keyboard resource this build is based on"`
@@ -107,8 +106,7 @@ type DeleteBuildInput struct {
 	BuildID string `json:"build_id" jsonschema:"the id of the build to delete"`
 }
 
-// DeleteBuildOutput is the delete_build tool's output. Deleting is
-// idempotent, so there is no payload.
+// DeleteBuildOutput is the delete_build tool's output.
 type DeleteBuildOutput struct{}
 
 // GetBuildInput is the get_build tool's input.
@@ -174,8 +172,7 @@ type DeleteBuildImageInput struct {
 	ImageID string `json:"image_id" jsonschema:"the id of the image to remove, as returned by add_build_image"`
 }
 
-// DeleteBuildImageOutput is the delete_build_image tool's output. Deleting
-// is idempotent, so there is no payload.
+// DeleteBuildImageOutput is the delete_build_image tool's output.
 type DeleteBuildImageOutput struct{}
 
 // ListBuildImagesInput is the list_build_images tool's input.

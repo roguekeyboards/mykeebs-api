@@ -16,8 +16,6 @@ import (
 // defaultListLimit is api/openapi.yaml's Limit param default.
 const defaultListLimit = 20
 
-// errNoCaller fails closed if a request ever reaches a tool without a
-// verified caller.
 var errNoCaller = errors.New("no caller identity on context")
 
 func resolveOwnerID(ctx context.Context, userID string) (string, error) {
@@ -52,9 +50,8 @@ func callerPreferences(ctx context.Context, prefs repository.PreferencesReader) 
 	return prefs.GetPreferences(ctx, subject)
 }
 
-// ownedReadable gets the entity id from userID's collection (the caller's
-// when blank), returning notFoundErr both when it doesn't exist and when the
-// caller can't read it.
+// ownedReadable returns notFoundErr both when the item doesn't exist and when
+// the caller can't read it. A blank userID means the caller's own collection.
 func ownedReadable[T any](
 	ctx context.Context,
 	get func(ctx context.Context, ownerID, id string) (*T, error),
@@ -95,9 +92,6 @@ var (
 
 var errImageLimitReached = fmt.Errorf("the item already has %d images, the maximum; delete one first", repository.MaxImagesPerItem)
 
-// handleMutationError maps repository.ErrNotFound to errMutationNotFound,
-// repository.ErrImageLimitReached to errImageLimitReached, and any other
-// error to a logged errMutationFailed.
 func handleMutationError(ctx context.Context, err error, logFields ...any) error {
 	if errors.Is(err, repository.ErrNotFound) {
 		return errMutationNotFound
@@ -114,9 +108,6 @@ func handleMutationError(ctx context.Context, err error, logFields ...any) error
 
 var errUploadsUnavailable = errors.New("image uploads aren't available at the moment")
 
-// reserveUpload counts one upload against the daily limit, returning
-// errUploadsUnavailable once it's reached or a logged errMutationFailed if
-// counting fails.
 func reserveUpload(ctx context.Context, uploads *uploadlimit.Limiter, logFields ...any) error {
 	err := uploads.Reserve(ctx)
 	if errors.Is(err, repository.ErrUploadLimitReached) {
@@ -137,8 +128,6 @@ func galleryFull(images int) error {
 	return nil
 }
 
-// handleTransactionError is handleMutationError plus errMutationConflict for
-// repository.ErrMutationConflict.
 func handleTransactionError(ctx context.Context, err error, logFields ...any) error {
 	if errors.Is(err, repository.ErrMutationConflict) {
 		log.FromContext(ctx).Warn("mutation conflict", logFields...)
@@ -147,8 +136,8 @@ func handleTransactionError(ctx context.Context, err error, logFields ...any) er
 	return handleMutationError(ctx, err, logFields...)
 }
 
-// handleClearImageError is handleMutationError with repository.ErrNotFound
-// as success: the item was deleted after its image object was.
+// handleClearImageError treats ErrNotFound as success: the item was deleted
+// after its image object was.
 func handleClearImageError(ctx context.Context, err error, logFields ...any) error {
 	if errors.Is(err, repository.ErrNotFound) {
 		return nil

@@ -8,8 +8,7 @@ import (
 // ECPart maps repository.ECPart to and from its MCP tool shape.
 type ECPart struct{}
 
-// ToMCP maps a repository.ECPart to its MCP tool shape. The owner always
-// sees their own purchases' prices; a non-owner sees them only if
+// ToMCP shows purchase prices to the owner always, and to anyone else only if
 // ownerPrefs.ShowPriceToOthers.
 func (e ECPart) ToMCP(p repository.ECPart, isOwner bool, ownerPrefs repository.ProfilePreferences) schema.ECPart {
 	out := schema.ECPart{
@@ -38,9 +37,7 @@ func (e ECPart) ToMCP(p repository.ECPart, isOwner bool, ownerPrefs repository.P
 	return out
 }
 
-// ToMCPSummary maps a repository.ECPart to the abbreviated shape
-// list_ec_parts returns. Price follows ownerPrefs.ShowPriceSummary, so
-// unlike [ECPart.ToMCP] the owner isn't unconditionally shown it.
+// ToMCPSummary shows the price per [repository.ProfilePreferences.ShowPriceSummary].
 func (e ECPart) ToMCPSummary(p repository.ECPart, isOwner bool, ownerPrefs repository.ProfilePreferences) schema.ECPartSummary {
 	summary := schema.ECPartSummary{
 		ID:          p.ID,
@@ -59,8 +56,7 @@ func (e ECPart) ToMCPSummary(p repository.ECPart, isOwner bool, ownerPrefs repos
 	return summary
 }
 
-// FromMCP maps a create_ec_part/update_ec_part argument to its repository
-// shape. ID and UserID are left for the caller and repository to set.
+// FromMCP leaves ID and UserID unset.
 func (e ECPart) FromMCP(in schema.ECPartInput) repository.ECPart {
 	return repository.ECPart{
 		Brand:      in.Brand,

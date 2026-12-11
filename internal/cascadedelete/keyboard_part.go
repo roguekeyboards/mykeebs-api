@@ -25,7 +25,7 @@ func DeleteKeyboardPlate(
 	return deleteKeyboardPart(ctx, buildRepo, buildImages, ownerID, keyboardID, "plate", plateID, onDelete, uses, del)
 }
 
-// DeleteKeyboardPCB is DeleteKeyboardPlate for PCBs.
+// DeleteKeyboardPCB is [DeleteKeyboardPlate] for PCBs.
 func DeleteKeyboardPCB(
 	ctx context.Context,
 	keyboardRepo repository.KeyboardRepository,

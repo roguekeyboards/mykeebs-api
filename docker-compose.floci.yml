@@ -1,49 +1,35 @@
-# No auth-server container: scripts/func-setup.sh runs oidc-testkit-gen and
-# publishes the discovery doc + JWKS to floci S3 for the deployed authorizer.
+# No auth-server container: func-setup.sh publishes the OIDC discovery doc and
+# JWKS to floci S3.
 services:
   floci:
-    # nightly until floci releases a version with floci-io/floci#3743, which
-    # the https issuer setup below is for; pin that version once it's out.
+    # Pin the first release with floci-io/floci#3743 (https issuer) once out.
     image: floci/floci:nightly
     environment:
-      # Both the host-side test process and the Lambda container must reach
-      # the issuer at the same name. floci's embedded DNS resolves this to
-      # its own container IP for siblings; public DNS resolves it to
-      # 127.0.0.1 for the host.
+      # One issuer name for the host and the Lambda containers: public DNS
+      # resolves it to 127.0.0.1, floci's DNS to its own container IP.
       - FLOCI_HOSTNAME=localhost.floci.io
-      # path-style ECR URIs (localhost:5100/<acct>/<region>/<repo>) are what
-      # sam deploy --image-repositories accepts as a valid ECR URI; the
-      # default hostname style is rejected client-side.
+      # sam deploy --image-repositories rejects the hostname-style ECR URI.
       - FLOCI_SERVICES_ECR_URI_STYLE=path
-      # TLS with the certificate scripts/func-setup.sh generates, so the OIDC
-      # issuer can be https - floci's JWT authorizer rejects a plain-http
-      # issuer hostname.
+      # floci's JWT authorizer rejects a plain-http issuer hostname.
       - FLOCI_TLS_ENABLED=true
       - FLOCI_TLS_CERT_PATH=/certs/server.crt
       - FLOCI_TLS_KEY_PATH=/certs/server.key
       # Inside floci, localhost.floci.io resolves to 127.0.0.1, which the JWT
       # client refuses to connect to without this.
       - FLOCI_SECURITY_ALLOW_PRIVATE_JWT_TARGETS=true
-      # Newer floci images need this consent to listen on 0.0.0.0. It's set
-      # here rather than as a -D in command because older images reject a -D
-      # they don't recognise but ignore an unknown environment variable.
+      # Needed to listen on 0.0.0.0. An env var, not a -D, because older
+      # images reject an unknown -D but ignore an unknown env var.
       - FLOCI_SECURITY_ALLOW_UNSAFE_NETWORK_EXPOSURE=true
       # Check SigV4 signatures, so a presigned PUT whose body length differs
       # from the signed Content-Length is refused here as it is on AWS.
       - FLOCI_AUTH_VALIDATE_SIGNATURES=true
       # Enforce bucket policies and public access blocks, as S3 does.
       - FLOCI_SERVICES_S3_ENFORCE_AUTH=true
-      # floci revokes a Lambda's execution-role credentials when it stops the
-      # container, and it stops surplus containers as soon as the per-function
-      # warm pool is full. Under parallel Ginkgo runs that kills presigned PUT
-      # URLs a few ms after the API hands them out (403 SignatureDoesNotMatch).
-      # A pool well above the -p process count keeps every container alive for
-      # the run.
+      # Stopping a surplus container revokes its role credentials, which kills
+      # presigned PUT URLs it just issued. Kept well above Ginkgo's -p count.
       - FLOCI_SERVICES_LAMBDA_WARM_POOL_MAX_PER_FUNCTION=32
-    # Replaces the image's default CMD (the image's entrypoint still runs it).
-    # The trust store holds the JDK's public roots plus func-setup's CA;
-    # floci's JWT client and the CA bundle it injects into Lambda containers
-    # both read it.
+    # The trust store (JDK roots plus func-setup's CA) also seeds the CA bundle
+    # floci injects into Lambda containers.
     command:
       - /app/application
       - -Dquarkus.http.host=0.0.0.0

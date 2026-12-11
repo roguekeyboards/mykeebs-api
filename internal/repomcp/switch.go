@@ -11,11 +11,8 @@ import (
 // reports only HasImage, never a signed URL.
 type Switch struct{}
 
-// ToMCP maps a repository.Switch to its MCP tool shape, leaving out a
-// material, force or spring group with no field set. The owner always sees
-// their own purchases' prices; a non-owner sees them only if
-// ownerPrefs.ShowPriceToOthers. usage is what the owner's current builds
-// use.
+// ToMCP leaves out a material, force or spring group with no field set. It shows purchase
+// prices to the owner always, and to anyone else only if ownerPrefs.ShowPriceToOthers.
 func (s Switch) ToMCP(sw repository.Switch, isOwner bool, ownerPrefs repository.ProfilePreferences, usage availability.Usage) schema.Switch {
 	out := schema.Switch{
 		ID:                sw.ID,
@@ -46,12 +43,8 @@ func (s Switch) ToMCP(sw repository.Switch, isOwner bool, ownerPrefs repository.
 	return out
 }
 
-// ToMCPSummary maps a repository.Switch to the abbreviated shape
-// list_switches returns. Lifts the purchases' order_status into it, so a
-// switch still on order is visible while browsing a list. Price is shown per
-// ownerPrefs.ShowPriceToMe (owner) or ownerPrefs.ShowPriceToOthers
-// (non-owner) - unlike [Switch.ToMCP], the owner isn't unconditionally
-// shown price here.
+// ToMCPSummary lifts the purchases' order_status out, and shows the price per
+// ownerPrefs.ShowPriceToMe (owner) or ownerPrefs.ShowPriceToOthers (non-owner).
 func (s Switch) ToMCPSummary(sw repository.Switch, isOwner bool, ownerPrefs repository.ProfilePreferences, usage availability.Usage) schema.SwitchSummary {
 	summary := schema.SwitchSummary{
 		ID:                sw.ID,
@@ -141,10 +134,7 @@ func (s Switch) SplitFromMCP(in schema.SplitSwitchInput) switchsplit.Request {
 	return switchsplit.Request{Entries: entries, Mods: s.modsFromMCP(&in.Mods)}
 }
 
-// FromMCP maps a create_switch/update_switch tool argument to its
-// repository shape. ID and UserID are left unset: the caller sets ID
-// (fresh for a create, the target's for an update), and UserID comes from
-// ctx in the repository layer.
+// FromMCP leaves ID and UserID unset.
 func (s Switch) FromMCP(in schema.SwitchInput) repository.Switch {
 	return repository.Switch{
 		Brand:        in.Brand,

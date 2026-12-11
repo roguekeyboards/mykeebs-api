@@ -1,4 +1,4 @@
-// Package auth handles authentication: verifying a token and establishing
-// who the caller is. It does not decide what that caller is allowed to do —
-// see [github.com/roguekeyboards/mykeebs-api/internal/authz] for that.
+// Package auth verifies a token and establishes who the caller is. It does not
+// decide what the caller may do; see
+// [github.com/roguekeyboards/mykeebs-api/internal/authz].
 package auth

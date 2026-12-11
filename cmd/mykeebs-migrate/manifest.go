@@ -8,7 +8,6 @@ import (
 	"time"
 )
 
-// dumpManifest is dump/manifest.json: metadata about a dump run, written last.
 type dumpManifest struct {
 	ToolVersion   string         `json:"tool_version"`
 	DumpedAt      time.Time      `json:"dumped_at"`
@@ -17,21 +16,14 @@ type dumpManifest struct {
 	Counts        map[string]int `json:"counts"`
 }
 
-// imageManifestEntry describes one downloaded image file. For array-image
-// entities (keyboards, builds) the dir holds an images.manifest.json that is a
-// JSON array of these; for single-slot entities it holds one object.
 type imageManifestEntry struct {
-	// ImageID is the server-generated id, present only for array-image
-	// entities. Empty for single-slot images (switch/EC part/artisan/kit/avatar).
-	ImageID     string `json:"image_id,omitempty"`
+	ImageID     string `json:"image_id,omitempty"` // empty for a single-slot image
 	Filename    string `json:"filename"`
 	ContentType string `json:"content_type"`
 	Bytes       int    `json:"bytes"`
 	SHA256      string `json:"sha256"`
 }
 
-// idMap is dump/id-map.json: old-id -> new-id for every server-generated id a
-// restore creates. Written incrementally so a failed restore can resume.
 type idMap struct {
 	TargetSubject string                    `json:"target_subject"`
 	RestoredAt    time.Time                 `json:"restored_at"`
@@ -46,9 +38,7 @@ type idMap struct {
 	path string
 }
 
-// mappedEntity is a restored entity's new id, plus (for array-image entities)
-// the per-image old-id -> new-id map, and for a keyboard the same for its
-// plates and PCBs.
+// mappedEntity's maps take a dumped id to its restored one.
 type mappedEntity struct {
 	NewID  string            `json:"new_id"`
 	Images map[string]string `json:"images,omitempty"`
@@ -56,14 +46,11 @@ type mappedEntity struct {
 	PCBs   map[string]string `json:"pcbs,omitempty"`
 }
 
-// mappedKeycaps is a restored keycap set: its new id plus the per-set
-// old-kit-id -> new-kit-id map (kit ids are server-generated per set).
 type mappedKeycaps struct {
 	NewID string            `json:"new_id"`
 	Kits  map[string]string `json:"kits"`
 }
 
-// newIDMap returns an empty map bound to dir/id-map.json.
 func newIDMap(dir, targetSubject string) *idMap {
 	return &idMap{
 		TargetSubject: targetSubject,
@@ -79,10 +66,6 @@ func newIDMap(dir, targetSubject string) *idMap {
 	}
 }
 
-// loadOrNewIDMap reads dir/id-map.json if present (so a re-run resumes), or
-// returns a fresh one. A present map whose target subject differs from
-// targetSubject is an error: mixing restores into two identities in one
-// directory would corrupt the reference remapping.
 func loadOrNewIDMap(dir, targetSubject string) (*idMap, error) {
 	path := filepath.Join(dir, "id-map.json")
 	data, err := os.ReadFile(path) //nolint:gosec // path is inside the dump dir.
@@ -129,7 +112,6 @@ func (m *idMap) ensureMaps() {
 	}
 }
 
-// save writes the map to its bound path, pretty-printed.
 func (m *idMap) save() error {
 	data, err := json.MarshalIndent(m, "", "  ")
 	if err != nil {
@@ -141,7 +123,6 @@ func (m *idMap) save() error {
 	return nil
 }
 
-// writeJSONFile marshals v pretty-printed to path.
 func writeJSONFile(path string, v any) error {
 	data, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
@@ -153,7 +134,6 @@ func writeJSONFile(path string, v any) error {
 	return nil
 }
 
-// readJSONFile unmarshals path into v.
 func readJSONFile(path string, v any) error {
 	data, err := os.ReadFile(path) //nolint:gosec // path is inside the dump dir.
 	if err != nil {

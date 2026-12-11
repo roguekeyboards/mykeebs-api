@@ -25,18 +25,14 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/uploadlimit"
 )
 
-// parseListLimit reads the limit query param. The OpenAPI request validator
-// (router.restOpenAPIValidator) enforces range (1-100) and injects the
-// spec's default (api/openapi.yaml's Limit param) when absent, so it's
-// always present and a valid integer here.
+// parseListLimit relies on the OpenAPI request validator to have defaulted and
+// range-checked limit.
 func parseListLimit(r *http.Request) int {
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	return limit
 }
 
-// ListSwitches lists the {userId} owner's switches the caller may read, per
-// [authz.ReadableVisibilities]. Prices follow
-// [repository.ProfilePreferences.ShowPriceSummary].
+// ListSwitches returns a handler for GET /v1/users/{userId}/switches.
 func ListSwitches(repo repository.SwitchRepository, buildRepo repository.BuildRepository, sr repoapi.Switch) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -110,8 +106,7 @@ func ListSwitches(repo repository.SwitchRepository, buildRepo repository.BuildRe
 	}
 }
 
-// GetSwitch returns 404, not 403, for a switch the caller can't read, so its
-// existence isn't revealed.
+// GetSwitch returns a handler for GET /v1/users/{userId}/switches/{switchId}.
 func GetSwitch(repo repository.SwitchRepository, buildRepo repository.BuildRepository, sr repoapi.Switch) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -181,7 +176,7 @@ func decodeSwitchInput(w http.ResponseWriter, r *http.Request) (sw repository.Sw
 	return sw, true
 }
 
-// CreateSwitch returns 404, not 403, when {userId} isn't the caller.
+// CreateSwitch returns a handler for POST /v1/users/{userId}/switches.
 func CreateSwitch(switchRepo repository.SwitchRepository, sr repoapi.Switch) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -230,8 +225,7 @@ func CreateSwitch(switchRepo repository.SwitchRepository, sr repoapi.Switch) htt
 	}
 }
 
-// UpdateSwitch returns 404 when {userId} isn't the caller or the switch
-// doesn't exist.
+// UpdateSwitch returns a handler for PUT /v1/users/{userId}/switches/{switchId}.
 func UpdateSwitch(switchRepo repository.SwitchRepository, buildRepo repository.BuildRepository, sr repoapi.Switch) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -281,8 +275,7 @@ func UpdateSwitch(switchRepo repository.SwitchRepository, buildRepo repository.B
 	}
 }
 
-// DeleteSwitch returns 404 for another user's switch and applies the
-// on_delete query param (default block) per [cascadedelete.DeleteSwitch].
+// DeleteSwitch returns a handler for DELETE /v1/users/{userId}/switches/{switchId}.
 func DeleteSwitch(
 	switchRepo repository.SwitchRepository,
 	buildRepo repository.BuildRepository,
@@ -326,8 +319,7 @@ func DeleteSwitch(
 	}
 }
 
-// SplitSwitch returns 404 when {userId} isn't the caller or the switch
-// doesn't exist. See [switchsplit.Split].
+// SplitSwitch returns a handler for POST /v1/users/{userId}/switches/{switchId}/split.
 func SplitSwitch(switchRepo repository.SwitchRepository, images repository.SwitchImageStore, sr repoapi.Switch) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -381,9 +373,8 @@ func SplitSwitch(switchRepo repository.SwitchRepository, images repository.Switc
 	}
 }
 
-// SetSwitchImage returns a presigned PUT URL for the image. It presigns
-// before recording the new path, and deletes the previous object before the
-// pointer moves. Each URL counts against the daily upload limit.
+// SetSwitchImage returns a handler for POST /v1/users/{userId}/switches/{switchId}/image. It
+// presigns before recording the new path, and deletes the previous object before the pointer moves.
 func SetSwitchImage(switchRepo repository.SwitchRepository, images repository.SwitchImageStore, uploads *uploadlimit.Limiter) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -446,8 +437,8 @@ func SetSwitchImage(switchRepo repository.SwitchRepository, images repository.Sw
 	}
 }
 
-// DeleteSwitchImage deletes the object before the record, and returns 204
-// for a switch with no image.
+// DeleteSwitchImage returns a handler for DELETE /v1/users/{userId}/switches/{switchId}/image. It
+// deletes the object before the record.
 func DeleteSwitchImage(switchRepo repository.SwitchRepository, images repository.SwitchImageStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")

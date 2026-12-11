@@ -1,13 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Generates a TypeScript client from api/openapi.yaml. Locally (mise run
-# client-gen), output goes to a gitignored ts-client/ scratch dir (named
-# per-client since other language clients may be generated alongside it
-# later) with no version stamp, for sanity-checking generator output/config
-# by hand. In CI (.github/workflows/publish-clients.yml), CLIENT_GEN_VERSION
-# and CLIENT_GEN_OUT_DIR are set to stamp the package.json version from the
-# release tag before `npm publish`.
+# Generates a TypeScript client from api/openapi.yaml, by default into the
+# gitignored ts-client/ with no version stamp. CLIENT_GEN_VERSION and
+# CLIENT_GEN_OUT_DIR set the package.json version and output dir.
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 

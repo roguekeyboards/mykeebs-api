@@ -14,7 +14,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support"
 )
 
-// Client issues authenticated requests against support.BaseURL().
+// Client issues authenticated requests against [support.BaseURL].
 type Client struct{}
 
 // NewClient returns a ready-to-use Client.
@@ -51,8 +51,6 @@ func (c *Client) Do(ctx context.Context, method, path, token string, body io.Rea
 	return resp, nil
 }
 
-// blobClient trusts support.CACertPath() on top of the system roots, so
-// image URLs on floci's HTTPS alias verify.
 var blobClient = sync.OnceValue(func() *http.Client {
 	path := support.CACertPath()
 	if path == "" {

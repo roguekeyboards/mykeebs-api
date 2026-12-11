@@ -17,15 +17,11 @@ import (
 // batchWriteLimit is BatchWriteItem's per-request item cap.
 const batchWriteLimit = 25
 
-// unprocessedRetries bounds how often deleteOwnerItems resends the
-// requests BatchWriteItem hands back unprocessed (throttling) before
-// giving up; the whole delete is safe to retry from the top.
+// unprocessedRetries bounds resends of BatchWriteItem's unprocessed requests.
 const unprocessedRetries = 5
 
-// deleteOwnerItems deletes every item in tableName's user_id partition for
-// the caller. DynamoDB has no delete-by-partition-key, so it queries the
-// partition's keys a page at a time, reading consistently so an item
-// written just before isn't missed, and batch-deletes each page.
+// deleteOwnerItems deletes every item in tableName's user_id partition,
+// reading consistently so an item written just before isn't missed.
 func deleteOwnerItems(ctx context.Context, client dynamoAPI, tableName string) error {
 	ownerID, ok := apictx.UserID(ctx)
 	if !ok {

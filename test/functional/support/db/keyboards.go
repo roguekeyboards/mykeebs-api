@@ -31,8 +31,7 @@ var (
 )
 
 // SeedKeyboard writes a keyboard, with a design, plate, PCB and purchase,
-// directly into DynamoDB. Its images map is empty, as Create writes it, so
-// images can be added to it.
+// directly into DynamoDB.
 func SeedKeyboard(ctx context.Context, ownerID, id, visibility string) error {
 	table := NewDynamoTable(ctx, support.KeyboardTableName())
 	return table.PutItem(ctx, map[string]any{

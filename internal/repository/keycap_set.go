@@ -8,8 +8,8 @@ import (
 	apictx "github.com/roguekeyboards/mykeebs-api/internal/ctx"
 )
 
-// KeycapKitPurchase tracks a kit's own purchase lifecycle, independent of
-// the parent set's (a set can be assembled from kits bought separately).
+// KeycapKitPurchase is one kit's purchase. A set has no purchase of its
+// own.
 type KeycapKitPurchase struct {
 	Vendor                *string  `dynamodbav:"vendor,omitempty" json:"vendor,omitempty"`
 	Price                 *float64 `dynamodbav:"price,omitempty" json:"price,omitempty"`
@@ -20,8 +20,7 @@ type KeycapKitPurchase struct {
 }
 
 // KeycapKit is one purchase within a KeycapSet (e.g. "Base", "Extension").
-// KitID is unique within its set, not globally. Seq orders a set's kits;
-// kits added before it existed have 0 and sort by KitID.
+// KitID is unique within its set, not globally.
 type KeycapKit struct {
 	KitID     string             `dynamodbav:"kit_id" json:"kit_id"`
 	Name      string             `dynamodbav:"name" json:"name"`
@@ -29,17 +28,14 @@ type KeycapKit struct {
 	Purchase  KeycapKitPurchase  `dynamodbav:"purchase" json:"purchase"`
 	Seq       int                `dynamodbav:"seq" json:"-"`
 
-	// ImageStatus is ImagePath's moderation status, empty on images stored
-	// before moderation; read it through [ImageStatus.Effective].
-	// ImageRejectionReason is set only when rejected.
+	// ImageStatus is empty on images stored before moderation; read it
+	// through [ImageStatus.Effective].
 	ImageStatus          ImageStatus `dynamodbav:"image_status,omitempty" json:"-"`
 	ImageRejectionReason *string     `dynamodbav:"image_rejection_reason,omitempty" json:"-"`
 }
 
-// KeycapSet is a keycap set in a user's collection, or shared with the
-// caller. UserID is the DynamoDB partition key (the owner's IdP-issued
-// user ID); ID is the sort key. Only Brand, Name, and Visibility are
-// required, per api/openapi.yaml's KeycapSetInput schema.
+// KeycapSet is a keycap set. UserID is the DynamoDB partition key and ID the
+// sort key.
 type KeycapSet struct {
 	UserID       string     `dynamodbav:"user_id" json:"-"`
 	ID           string     `dynamodbav:"id" json:"id"`
@@ -50,11 +46,11 @@ type KeycapSet struct {
 	LegendMethod *string    `dynamodbav:"legend_method,omitempty" json:"legend_method,omitempty"`
 	Notes        *string    `dynamodbav:"notes,omitempty" json:"notes,omitempty"`
 	Visibility   Visibility `dynamodbav:"visibility" json:"visibility"`
-	// Keyed by KitID, so a single kit is addressable via UpdateItem
-	// (kits.<kit_id>) without a whole-item read-modify-write.
+	// Kits is keyed by KitID so one kit can be updated without rewriting
+	// the item.
 	Kits map[string]KeycapKit `dynamodbav:"kits,omitempty" json:"kits,omitempty"`
-	// PrimaryKitID names the kit whose image represents this set in a
-	// list/grid view. Reads must treat a dangling reference as absent.
+	// PrimaryKitID names the kit whose image represents the set. Reads
+	// treat a dangling reference as absent.
 	PrimaryKitID *string `dynamodbav:"primary_kit_id,omitempty" json:"primary_kit_id,omitempty"`
 }
 
@@ -63,10 +59,8 @@ func SortedKits(kits map[string]KeycapKit) []KeycapKit {
 	return sortedBySeq(kits, func(k KeycapKit) (int, string) { return k.Seq, k.KitID })
 }
 
-// orderStatusProgression ranks every non-Cancelled order_status lookup
-// value by how far along the purchase is - lower is less complete. Fixed
-// by app semantics, not by the "order_status" lookup table's own row
-// order, which isn't guaranteed to encode this meaning.
+// orderStatusProgression ranks order statuses by progress, since the
+// lookup catalog's order doesn't encode it.
 var orderStatusProgression = map[string]int{
 	"Planned":   0,
 	"Ordered":   1,
@@ -74,15 +68,11 @@ var orderStatusProgression = map[string]int{
 	"Delivered": 3,
 }
 
-// AggregateOrderStatus derives a KeycapSet's overall order status from its
-// kits' individual purchase.order_status values: the least-progressed
-// status wins, so a set isn't shown as Delivered while a kit is still
-// Ordered. "Cancelled" kits are excluded from that comparison - a
-// cancelled kit doesn't drag the set backward - unless every kit is
-// Cancelled, in which case the set is Cancelled too. Returns nil if kits
-// is empty, or if every kit has no order_status set, or if a kit's
-// order_status isn't a recognized value (unvalidated/legacy data - callers
-// should not guess).
+// AggregateOrderStatus returns the least-progressed order status across
+// kits, so a set isn't Delivered while a kit is still Ordered. Cancelled
+// kits are ignored unless every kit is Cancelled, which makes the set
+// Cancelled. It returns nil if no kit has a status, or if any status is
+// unrecognized.
 func AggregateOrderStatus(kits map[string]KeycapKit) *string {
 	statuses := make([]*string, 0, len(kits))
 	for _, k := range kits {
@@ -130,9 +120,8 @@ func leastProgressedOrderStatus(statuses []*string) *string {
 	return nil
 }
 
-// TotalCost sums the kits with a known price, or returns nil if none has
-// one. It's rounded to cents so map iteration order can't change the
-// float result.
+// TotalCost sums the kits' known prices, rounded to cents so map iteration
+// order can't change the result, or returns nil if none is known.
 func (s KeycapSet) TotalCost() *float64 {
 	var total float64
 	priced := false
@@ -153,88 +142,74 @@ func (s KeycapSet) TotalCost() *float64 {
 
 // KeycapSetRepository provides access to keycap sets.
 type KeycapSetRepository interface {
-	// List returns up to limit keycap sets owned by ownerID whose
-	// Visibility is in visibilities, ordered by ID. cursor, if non-empty,
-	// resumes from a previous call's returned cursor; the returned cursor
-	// is empty when there are no more pages. Only the last page has fewer
-	// than limit, and it can be empty.
+	// List returns up to limit of ownerID's keycap sets whose Visibility is
+	// in visibilities, ordered by ID. nextCursor is empty after the last
+	// page, which can be short or empty.
 	List(ctx context.Context, ownerID string, visibilities []Visibility, limit int, cursor string) (sets []KeycapSet, nextCursor string, err error)
 
-	// Get returns the keycap set owned by ownerID with the given id, or
-	// ErrNotFound if it doesn't exist, whatever its visibility.
+	// Get ignores visibility. It returns ErrNotFound if the set doesn't
+	// exist.
 	Get(ctx context.Context, ownerID, id string) (*KeycapSet, error)
 
-	// Create stores ks (UserID is set from ctx, ks.ID must already be set).
-	// Returns ErrAlreadyExists on an ID collision.
+	// Create sets UserID from ctx; ks.ID must already be set. It returns
+	// ErrAlreadyExists on an ID collision.
 	Create(ctx context.Context, ks KeycapSet) (*KeycapSet, error)
 
-	// Update replaces the keycap set's own fields (Brand, Name, Profile,
-	// Material, LegendMethod, Notes, Visibility) with ks's (UserID is set from ctx, ks.ID
-	// must already be set to the keycap set being updated); Kits and
-	// PrimaryKitID are left untouched. Returns ErrNotFound if no keycap set
-	// with that ID exists for the owner.
+	// Update leaves Kits and PrimaryKitID untouched. It returns ErrNotFound
+	// if the caller has no keycap set with ks.ID.
 	Update(ctx context.Context, ks KeycapSet) (*KeycapSet, error)
 
-	// Delete removes the caller's keycap set with the given id. Delete its
-	// kits' image objects first: their keys are on the item. Idempotent.
+	// Delete is idempotent. Delete the kits' image objects first: their
+	// keys are on the item.
 	Delete(ctx context.Context, id string) error
 
 	// DeleteAll removes every keycap set the caller owns. Delete their image
 	// objects first. Idempotent.
 	DeleteAll(ctx context.Context) error
 
-	// AddKit adds kit to the set's Kits, keyed by kit.KitID (which must
-	// already be set), with a server-assigned Seq that sorts it after every
-	// existing kit (kit.Seq is ignored), and returns the stored kit. primary
-	// sets the set's PrimaryKitID atomically with the add: nil leaves it
-	// untouched, true makes the new kit primary. Returns ErrNotFound if the
-	// set doesn't exist, or a wrapped duplicate-id error if kit.KitID is
-	// already in use.
+	// AddKit adds kit after every existing one and returns it as stored;
+	// kit.KitID must already be set and kit.Seq is ignored. primary true
+	// makes the new kit primary atomically with the add; nil leaves
+	// PrimaryKitID untouched. It returns ErrNotFound if the set doesn't
+	// exist, or a wrapped error if kit.KitID is already in use.
 	AddKit(ctx context.Context, setID string, kit KeycapKit, primary *bool) (*KeycapKit, error)
 
 	// UpdateKit returns ErrNotFound if setID or the kit doesn't exist.
-	// primary controls the set's PrimaryKitID: nil leaves it untouched,
-	// true makes this kit primary, false clears it but only if this kit is
-	// the current primary - not atomic with the rest of the update, and
-	// never fails the call on its own (PrimaryKitID's read path tolerates
-	// a dangling reference as absent).
+	// primary nil leaves PrimaryKitID untouched, true makes this kit
+	// primary, and false clears it if this kit is primary. That change isn't
+	// atomic with the rest and never fails the call, since reads treat a
+	// dangling PrimaryKitID as absent.
 	UpdateKit(ctx context.Context, setID string, kit KeycapKit, primary *bool) (*KeycapKit, error)
 
-	// DeleteKit removes the kit matching kitID from setID's Kits. Delete its
-	// image object first: its key is on the kit. If kitID was the set's
-	// PrimaryKitID, that's cleared too, same caveats as UpdateKit's
-	// primary=false. Idempotent: a kitID not present in the set is not an
-	// error. Returns ErrNotFound if setID doesn't exist for the owner.
+	// DeleteKit also clears PrimaryKitID if it named the kit, with
+	// UpdateKit's primary=false caveats, and is idempotent for a missing
+	// kitID. Delete the kit's image object first: its key is on the kit. It
+	// returns ErrNotFound if setID doesn't exist.
 	DeleteKit(ctx context.Context, setID, kitID string) error
 
-	// SetKitImagePath sets the kit matching kitID's ImagePath, with
-	// ImageStatus pending. Returns ErrNotFound if setID or the kit doesn't
-	// exist.
+	// SetKitImagePath also sets ImageStatus to pending. It returns
+	// ErrNotFound if setID or the kit doesn't exist.
 	SetKitImagePath(ctx context.Context, setID, kitID string, key KeycapKitImageKey) error
 
-	// ClearKitImagePath clears the kit matching kitID's ImagePath (and its
-	// moderation status) and returns the key that was cleared, or nil if it
-	// was already unset. Idempotent: a kit with no ImagePath already set is
-	// not an error. Returns ErrNotFound if setID or the kit doesn't exist.
+	// ClearKitImagePath also clears the moderation status, and returns the
+	// cleared key, or nil if none was set. It returns ErrNotFound if setID
+	// or the kit doesn't exist.
 	ClearKitImagePath(ctx context.Context, setID, kitID string) (*KeycapKitImageKey, error)
 
-	// SetKitImageStatus sets the matching kit's image's moderation status to
-	// `to` and its rejection reason to reason (cleared when nil), conditioned
-	// on ImagePath still equalling forPath and the status still being from (a
-	// missing status counts as approved). Returns ok=false (not an error) if
-	// that condition fails or the item doesn't exist.
+	// SetKitImageStatus sets the kit image's status to `to` and its
+	// rejection reason to reason (cleared when nil), only while ImagePath is
+	// forPath and the status is from (a missing status counts as approved).
+	// It returns ok=false, not an error, if that condition fails or the item
+	// doesn't exist.
 	SetKitImageStatus(ctx context.Context, ownerID, setID, kitID string, forPath KeycapKitImageKey, from, to ImageStatus, reason *string) (ok bool, err error)
 }
 
-// KeycapKitImageKey is the object key a kit's image is stored under in a
-// KeycapKitImageStore.
+// KeycapKitImageKey is a kit image's object key in a [KeycapKitImageStore].
 type KeycapKitImageKey string
 
-// NewKeycapKitImageKey builds the object key for one upload of kitID's
-// image within setID. ownerID comes from ctx, not a parameter, so a caller
-// can't build a key addressing anyone else's prefix. Each upload gets its
-// own key because upload URLs are single-use: a replacement can't be
-// written over the previous object.
+// NewKeycapKitImageKey takes the owner from ctx so a caller can't address
+// anyone else's prefix. Each upload gets its own key because upload URLs are
+// single-use. It returns ErrNoUserID if ctx has no user.
 func NewKeycapKitImageKey(ctx context.Context, setID, kitID, uploadID string) (KeycapKitImageKey, error) {
 	ownerID, ok := apictx.UserID(ctx)
 	if !ok {
