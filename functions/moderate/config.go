@@ -13,5 +13,5 @@ type Config struct {
 	ProfileUsernameTableName string `env:"PROFILE_USERNAME_TABLE_NAME" required:""`
 	ImagesBucketName         string `env:"IMAGES_BUCKET_NAME" required:""`
 	UploadsBucketName        string `env:"UPLOADS_BUCKET_NAME" required:""`
-	Calibration              bool   `env:"MODERATION_CALIBRATION" help:"Log every label Rekognition returns, for tuning the thresholds."`
+	Calibration              bool   `env:"MODERATION_CALIBRATION" help:"Log every label Rekognition returns."`
 }

@@ -26,12 +26,12 @@ var errDeskmatAlreadyExists = errors.New("deskmat already exists")
 
 var listDeskmatsTool = &mcp.Tool{
 	Name:        "list_deskmats",
-	Description: "Lists deskmats in a user's collection, most useful for browsing. Returns an abbreviated shape; call get_deskmat for a single deskmat's full details. Omit user_id to list your own deskmats.",
+	Description: "Lists deskmats in a user's collection. Returns an abbreviated shape; call get_deskmat for a single deskmat's full details. Omit user_id to list your own deskmats.",
 }
 
 var getDeskmatTool = &mcp.Tool{
 	Name:        "get_deskmat",
-	Description: "Returns the full details of one deskmat, including its size, material, the keycap set it goes with and its purchase. Omit user_id to read from your own collection.",
+	Description: "Returns the full details of one deskmat. Omit user_id to read from your own collection.",
 }
 
 var createDeskmatTool = &mcp.Tool{
@@ -51,12 +51,12 @@ var deleteDeskmatTool = &mcp.Tool{
 
 var listDeskmatImagesTool = &mcp.Tool{
 	Name:        "list_deskmat_images",
-	Description: "Lists the ids of a deskmat's images. get_deskmat/list_deskmats only report whether any exist via has_images - call this to get their ids, e.g. before deleting one. Its owner gets every image with its moderation status; anyone else gets approved images only.",
+	Description: "Lists the ids of a deskmat's images, e.g. for delete_deskmat_image. Its owner gets every image with its moderation status; anyone else gets approved images only.",
 }
 
 var addDeskmatImageTool = &mcp.Tool{
 	Name:        "add_deskmat_image",
-	Description: "Adds an image to a deskmat in your own collection, e.g. one per side of a reversible deskmat. Doesn't upload the image itself - PUT the image bytes to the returned upload_url using the same content_type as the Content-Type header, an If-None-Match: * header, and a body of exactly size_bytes. The upload_url is for one upload: another PUT to it gets 412, or is accepted and ignored once the image is approved. The image must be a WebP, at most 2560px on its longest side and at most 1.5 MB: before calling this, check the image and convert it to WebP and resize it if it isn't, or tell the user it can't be uploaded. An upload that isn't really a WebP, or is over 2560px, is rejected. If image uploads aren't available at the moment, this fails without issuing a URL; try again later. A new image starts pending until it's checked, and only you can see it until it's approved. A rejected image is shown only to you, with the reason, and still counts toward the image limit until you delete it. A deskmat may have at most 10 images.",
+	Description: "Adds an image to a deskmat in your own collection. Doesn't upload the image itself - PUT the image bytes to the returned single-use upload_url with content_type as the Content-Type header, an If-None-Match: * header, and a body of exactly size_bytes. The image must be a WebP, at most 2560px on its longest side and at most 1.5 MB: convert or resize it first, or tell the user it can't be uploaded. If uploads are unavailable, this fails without a URL; try again later. A new image is visible only to you until it's approved. A rejected image is shown only to you, with the reason, and still counts toward the image limit until you delete it. A deskmat may have at most 10 images.",
 }
 
 var deleteDeskmatImageTool = &mcp.Tool{

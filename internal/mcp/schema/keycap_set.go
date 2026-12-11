@@ -2,11 +2,11 @@ package schema
 
 // ListKeycapSetsInput is the list_keycap_sets tool input.
 type ListKeycapSetsInput struct {
-	UserID string `json:"user_id,omitempty" jsonschema:"whose collection to list; omit for your own"`
+	UserID string `json:"user_id,omitempty" jsonschema:"whose collection to list, by user_id from list_profiles; omit for your own"`
 	Limit  *int   `json:"limit,omitempty" jsonschema:"maximum number of keycap sets to return (1-100, default 20)"`
 	Cursor string `json:"cursor,omitempty" jsonschema:"resume from a previous call's next_cursor"`
 
-	AvailableOnly bool `json:"available_only,omitempty" jsonschema:"only return sets that are available for a new build. Applied to each page after it's read, so a page can hold fewer than limit, even none, while next_cursor is still set"`
+	AvailableOnly bool `json:"available_only,omitempty" jsonschema:"only return sets that are available for a new build; filters each page, so a page can be short or even empty while next_cursor is set"`
 }
 
 // ListKeycapSetsOutput is the list_keycap_sets tool output.
@@ -18,22 +18,22 @@ type ListKeycapSetsOutput struct {
 // KeycapSetSummary is the reduced keycap set shape list_keycap_sets returns.
 type KeycapSetSummary struct {
 	ID                 string   `json:"id" jsonschema:"the keycap set's unique id"`
-	Brand              string   `json:"brand" jsonschema:"the keycap set's brand/designer, not where it was bought - see purchase.vendor on each kit for that"`
+	Brand              string   `json:"brand" jsonschema:"the set's designer or brand; where it was bought is each kit's purchase.vendor"`
 	Name               string   `json:"name" jsonschema:"the keycap set's name"`
-	Profile            *string  `json:"profile,omitempty" jsonschema:"the keycap set's profile, e.g. Cherry or OEM"`
-	PrimaryKitID       *string  `json:"primary_kit_id,omitempty" jsonschema:"the id of the kit whose image represents this set, if one is designated and it still exists"`
-	PrimaryKitHasImage bool     `json:"primary_kit_has_image" jsonschema:"whether the primary kit has an image you can see (its owner sees it whatever its moderation status, anyone else only once approved)"`
-	OrderStatus        *string  `json:"order_status,omitempty" jsonschema:"derived from every kit's purchase.order_status: the least-progressed status wins (Planned < Ordered < Shipped < Delivered), so the set isn't Delivered while a kit is still en route; a Cancelled kit is ignored unless every kit is Cancelled; omitted if no kit has a status set"`
-	Available          bool     `json:"available" jsonschema:"whether the set is free for a new build: one of its base kits is Delivered and not on any keyboard's current build (its newest by build_date, one without a build_date counting as oldest). The base kits are the primary kit, if set; otherwise the only kit; otherwise every kit whose name contains \"base\", in any case"`
-	TotalCost          *float64 `json:"total_cost,omitempty" jsonschema:"total cost of the set's kits with a known purchase price; kits with no known price are excluded rather than treated as zero, so this may undercount; present for the owner only if their show_price_to_me preference is set, and for any other caller only if the owner's show_price_to_others is"`
+	Profile            *string  `json:"profile,omitempty" jsonschema:"the keycap set's profile, e.g. Cherry/CYL or OEM"`
+	PrimaryKitID       *string  `json:"primary_kit_id,omitempty" jsonschema:"the kit_id of the kit whose image represents this set, if one is designated and still exists"`
+	PrimaryKitHasImage bool     `json:"primary_kit_has_image" jsonschema:"whether the primary kit has an image you can see"`
+	OrderStatus        *string  `json:"order_status,omitempty" jsonschema:"the least-progressed purchase.order_status across kits (Planned < Ordered < Shipped < Delivered); a Cancelled kit is ignored unless every kit is Cancelled"`
+	Available          bool     `json:"available" jsonschema:"whether the set is free for a new build: one of its base kits is Delivered and not on any keyboard's current build (its newest by build_date). The base kits are the primary kit if set, else the only kit, else every kit whose name contains base, case-insensitively"`
+	TotalCost          *float64 `json:"total_cost,omitempty" jsonschema:"sum of the kits' known prices, so it undercounts when any is unpriced; present for the owner only if their show_price_to_me preference is set, and for any other caller only if the owner's show_price_to_others is"`
 	Currency           *string  `json:"currency,omitempty" jsonschema:"the owner's display currency (an ISO 4217 code) for total_cost; present exactly when total_cost is"`
-	Visibility         *string  `json:"visibility,omitempty" jsonschema:"who can read this keycap set, set on the keycap set itself rather than derived from its kits; one of \"public\", \"authenticated\", \"private\"; only ever present for the set's owner"`
+	Visibility         *string  `json:"visibility,omitempty" jsonschema:"who can read this keycap set: public, authenticated or private; only present for the set's owner"`
 }
 
 // GetKeycapSetInput is the get_keycap_set tool input.
 type GetKeycapSetInput struct {
 	KeycapSetID string `json:"keycap_set_id" jsonschema:"the keycap set's unique id"`
-	UserID      string `json:"user_id,omitempty" jsonschema:"whose collection to read from; omit for your own"`
+	UserID      string `json:"user_id,omitempty" jsonschema:"the owner's user_id; omit for your own"`
 }
 
 // GetKeycapSetOutput is the get_keycap_set tool output.
@@ -45,30 +45,30 @@ type GetKeycapSetOutput struct {
 // PrimaryKitID is nil if never set or if the kit it named no longer exists.
 type KeycapSet struct {
 	ID           string      `json:"id" jsonschema:"the keycap set's unique id"`
-	Brand        string      `json:"brand" jsonschema:"the keycap set's brand/designer, not where it was bought - see purchase.vendor on each kit for that"`
+	Brand        string      `json:"brand" jsonschema:"the set's designer or brand; where it was bought is each kit's purchase.vendor"`
 	Name         string      `json:"name" jsonschema:"the keycap set's name"`
-	Profile      *string     `json:"profile,omitempty" jsonschema:"the keycap set's profile, e.g. Cherry or OEM"`
+	Profile      *string     `json:"profile,omitempty" jsonschema:"the keycap set's profile, e.g. Cherry/CYL or OEM"`
 	Material     *string     `json:"material,omitempty" jsonschema:"what the keycaps are made of"`
 	LegendMethod *string     `json:"legend_method,omitempty" jsonschema:"how the legends are applied, e.g. Doubleshot or Dye-Sublimation"`
 	Notes        *string     `json:"notes,omitempty" jsonschema:"free-form notes"`
-	Visibility   *string     `json:"visibility,omitempty" jsonschema:"who can read this keycap set; one of \"public\", \"authenticated\", \"private\"; only ever present for the set's owner"`
+	Visibility   *string     `json:"visibility,omitempty" jsonschema:"who can read this keycap set: public, authenticated or private; only present for the set's owner"`
 	Kits         []KeycapKit `json:"kits,omitempty" jsonschema:"the kits purchased as part of this set"`
-	PrimaryKitID *string     `json:"primary_kit_id,omitempty" jsonschema:"the id of the kit, among kits, whose image represents this set; match against kits[].kit_id to find its image"`
-	OrderStatus  *string     `json:"order_status,omitempty" jsonschema:"derived from every kit's purchase.order_status: the least-progressed status wins (Planned < Ordered < Shipped < Delivered), so the set isn't Delivered while a kit is still en route; a Cancelled kit is ignored unless every kit is Cancelled; omitted if no kit has a status set"`
-	Available    bool        `json:"available" jsonschema:"whether the set is free for a new build: one of its base kits is Delivered and not on any keyboard's current build (its newest by build_date, one without a build_date counting as oldest). The base kits are the primary kit, if set; otherwise the only kit; otherwise every kit whose name contains \"base\", in any case"`
-	TotalCost    *float64    `json:"total_cost,omitempty" jsonschema:"total cost of the set's kits with a known purchase price; kits with no known price are excluded rather than treated as zero, so this may undercount"`
+	PrimaryKitID *string     `json:"primary_kit_id,omitempty" jsonschema:"the kit_id of the kit whose image represents this set"`
+	OrderStatus  *string     `json:"order_status,omitempty" jsonschema:"the least-progressed purchase.order_status across kits (Planned < Ordered < Shipped < Delivered); a Cancelled kit is ignored unless every kit is Cancelled"`
+	Available    bool        `json:"available" jsonschema:"whether the set is free for a new build: one of its base kits is Delivered and not on any keyboard's current build (its newest by build_date). The base kits are the primary kit if set, else the only kit, else every kit whose name contains base, case-insensitively"`
+	TotalCost    *float64    `json:"total_cost,omitempty" jsonschema:"sum of the kits' known prices, so it undercounts when any is unpriced"`
 	Currency     *string     `json:"currency,omitempty" jsonschema:"the owner's display currency (an ISO 4217 code) for total_cost; present exactly when total_cost is"`
 }
 
 // KeycapKit is one purchase within a keycap set.
 type KeycapKit struct {
-	KitID    string             `json:"kit_id" jsonschema:"the kit's unique id, scoped to its parent keycap set"`
+	KitID    string             `json:"kit_id" jsonschema:"the kit's id, unique within its keycap set"`
 	Name     string             `json:"name" jsonschema:"the kit's name, e.g. Base or Novelties"`
-	HasImage bool               `json:"has_image" jsonschema:"whether this kit has an image you can see (its owner sees it whatever its moderation status, anyone else only once approved)"`
+	HasImage bool               `json:"has_image" jsonschema:"whether this kit has an image you can see"`
 	Purchase *KeycapKitPurchase `json:"purchase,omitempty" jsonschema:"where it was bought and the order's status"`
 
-	ImageStatus          *string `json:"image_status,omitempty" jsonschema:"the image's moderation status: pending until it's checked, then approved or rejected; only ever present for the set's owner"`
-	ImageRejectionReason *string `json:"image_rejection_reason,omitempty" jsonschema:"why a rejected image was rejected: the moderation label; not_webp when the file isn't a WebP; too_large when its longest side is over 2560px; or unprocessable when the file couldn't be checked; only ever present for the set's owner"`
+	ImageStatus          *string `json:"image_status,omitempty" jsonschema:"the image's moderation status: pending, approved or rejected; only present for the set's owner"`
+	ImageRejectionReason *string `json:"image_rejection_reason,omitempty" jsonschema:"why the image was rejected: a moderation label, not_webp, too_large (longest side over 2560px) or unprocessable; only present for the set's owner"`
 }
 
 // KeycapKitPurchase is a kit's purchase and order lifecycle.
@@ -84,24 +84,24 @@ type KeycapKitPurchase struct {
 
 // KeycapKitPurchaseInput is the writable form of KeycapKitPurchase.
 type KeycapKitPurchaseInput struct {
-	Vendor                *string  `json:"vendor,omitempty" jsonschema:"where the kit was bought"`
+	Vendor                *string  `json:"vendor,omitempty" jsonschema:"where the kit was bought; must be an approved vendor lookup value"`
 	Price                 *float64 `json:"price,omitempty" jsonschema:"price paid"`
 	OrderDate             *string  `json:"order_date,omitempty" jsonschema:"when it was ordered (YYYY-MM-DD)"`
 	DeliveryDate          *string  `json:"delivery_date,omitempty" jsonschema:"when it arrived (YYYY-MM-DD); can't be before order_date"`
 	EstimatedDeliveryDate *string  `json:"estimated_delivery_date,omitempty" jsonschema:"when it's expected to arrive (YYYY-MM-DD), e.g. the last day of the quarter a group buy lists; can't be before order_date"`
-	OrderStatus           *string  `json:"order_status,omitempty" jsonschema:"where the order stands, e.g. Ordered or Delivered"`
+	OrderStatus           *string  `json:"order_status,omitempty" jsonschema:"where the order stands; must be an approved order_status lookup value"`
 }
 
 // KeycapSetInput is the writable half of a keycap set, shared by
 // create_keycap_set and update_keycap_set. Kits have their own tools.
 type KeycapSetInput struct {
-	Brand        string  `json:"brand" jsonschema:"the keycap set's brand/designer, not where it was bought - see purchase.vendor on each kit for that"`
+	Brand        string  `json:"brand" jsonschema:"the set's designer or brand; where it was bought is each kit's purchase.vendor"`
 	Name         string  `json:"name" jsonschema:"the keycap set's name"`
 	Profile      *string `json:"profile,omitempty" jsonschema:"the keycap set's profile; must be an approved keycap_profile lookup value"`
 	Material     *string `json:"material,omitempty" jsonschema:"what the keycaps are made of; must be an approved keycap_material lookup value"`
 	LegendMethod *string `json:"legend_method,omitempty" jsonschema:"how the legends are applied; must be an approved keycap_legend_method lookup value"`
 	Notes        *string `json:"notes,omitempty" jsonschema:"free-form notes"`
-	Visibility   string  `json:"visibility" jsonschema:"who can read this keycap set; one of \"public\", \"authenticated\", \"private\""`
+	Visibility   string  `json:"visibility" jsonschema:"who can read this keycap set: public (anyone), authenticated (any signed-in user) or private (only you)"`
 }
 
 // CreateKeycapSetInput is the create_keycap_set tool input.
@@ -111,7 +111,7 @@ type CreateKeycapSetInput struct {
 
 // CreateKeycapSetOutput is the create_keycap_set tool output.
 type CreateKeycapSetOutput struct {
-	KeycapSet KeycapSet `json:"keycap_set" jsonschema:"the created keycap set, including its server-generated id"`
+	KeycapSet KeycapSet `json:"keycap_set" jsonschema:"the created keycap set"`
 }
 
 // UpdateKeycapSetInput is the update_keycap_set tool input. Every field is
@@ -155,7 +155,7 @@ type CreateKeycapKitInput struct {
 
 // CreateKeycapKitOutput is the create_keycap_kit tool output.
 type CreateKeycapKitOutput struct {
-	KeycapKit KeycapKit `json:"keycap_kit" jsonschema:"the created kit, including its server-generated id"`
+	KeycapKit KeycapKit `json:"keycap_kit" jsonschema:"the created kit"`
 }
 
 // UpdateKeycapKitInput is the update_keycap_kit tool input. Every field is
@@ -190,13 +190,13 @@ type DeleteKeycapKitOutput struct {
 type SetKeycapKitImageInput struct {
 	KeycapSetID string `json:"keycap_set_id" jsonschema:"the id of the keycap set the kit belongs to"`
 	KitID       string `json:"kit_id" jsonschema:"the id of the kit to set the image on"`
-	ContentType string `json:"content_type" jsonschema:"the image's MIME type; must be image/webp, the only approved image_content_type lookup value"`
-	SizeBytes   int64  `json:"size_bytes" jsonschema:"the image's exact size in bytes, at most 1572864 (1.5 MB). The upload must send exactly this many bytes"`
+	ContentType string `json:"content_type" jsonschema:"must be image/webp, the only approved image_content_type lookup value"`
+	SizeBytes   int64  `json:"size_bytes" jsonschema:"the image's exact size in bytes, at most 1572864 (1.5 MB); the upload must send exactly this many bytes"`
 }
 
 // SetKeycapKitImageOutput is the set_keycap_kit_image tool output.
 type SetKeycapKitImageOutput struct {
-	UploadURL string `json:"upload_url" jsonschema:"a freshly-minted, short-lived presigned URL to PUT the image bytes to directly, using the requested content_type as the Content-Type header, an If-None-Match: * header, and a body of exactly size_bytes; single-use, so do not cache or persist it, and it expires within minutes"`
+	UploadURL string `json:"upload_url" jsonschema:"a presigned URL to PUT the image bytes to; single-use and short-lived, so don't store it"`
 }
 
 // DeleteKeycapKitImageInput is the delete_keycap_kit_image tool input.

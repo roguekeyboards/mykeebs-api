@@ -10,7 +10,7 @@ type ListLookupsOutput struct {
 
 // GetLookupInput is the get_lookup tool argument.
 type GetLookupInput struct {
-	Category string `json:"category" jsonschema:"the lookup category name, e.g. switch_type or vendor"`
+	Category string `json:"category" jsonschema:"a category name from list_lookups, e.g. switch_type or vendor"`
 }
 
 // GetLookupOutput is the get_lookup tool result.

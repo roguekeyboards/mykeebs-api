@@ -30,20 +30,20 @@ type CLI struct {
 	Stack  string `required:"" help:"CloudFormation stack name, e.g. mykeebs-api-dev-jay."`
 	Region string `env:"AWS_REGION" help:"AWS region of the stack."`
 
-	Rejections RejectionsCmd `cmd:"" help:"List the moderation function's rejections still awaiting review, or with --all every rejection and takedown and how it was reviewed."`
+	Rejections RejectionsCmd `cmd:"" help:"List rejections awaiting review; with --all, every rejection and takedown and how it was reviewed."`
 	View       ViewCmd       `cmd:"" help:"Open an image in the browser, whatever its status."`
 	Uphold     UpholdCmd     `cmd:"" help:"Record that a rejection was reviewed and stands. The image stays rejected and still expires."`
 	Approve    ApproveCmd    `cmd:"" help:"Override a rejection: mark the image approved and stop it expiring."`
 	Pause      PauseCmd      `cmd:"" help:"Stop moderating new uploads: they stay pending, and their events retry for up to 6 hours."`
 	Resume     ResumeCmd     `cmd:"" help:"Start moderating again, and report the dead-letter queue's size."`
 	DLQ        DLQCmd        `cmd:"" name:"dlq" help:"List the events the moderation function failed on, without removing them."`
-	Redrive    RedriveCmd    `cmd:"" help:"Rerun the moderation function on dead-lettered events, removing each one that succeeds. Stops at the first failure."`
+	Redrive    RedriveCmd    `cmd:"" help:"Rerun the moderation function on dead-lettered events, removing each that succeeds. Stops at the first failure."`
 	Reject     RejectCmd     `cmd:"" help:"Take down an approved image: mark it rejected and move its file to the uploads bucket, which deletes it after the stack's UploadExpirationDays."`
 }
 
 // RejectionsCmd lists rejections from the moderation function's logs.
 type RejectionsCmd struct {
-	Since string `help:"How far back to look: a number of days (7d) or a Go duration (12h). Defaults to the stack's UploadExpirationDays plus a day, which covers every rejected file not yet deleted."`
+	Since string `help:"How far back to look: a number of days (7d) or a Go duration (12h). Defaults to the stack's UploadExpirationDays plus a day, at most 60d."`
 	All   bool   `help:"Also list reviewed rejections and takedowns, with how each was reviewed."`
 }
 
@@ -224,7 +224,7 @@ func (c *ApproveCmd) Run(ctx context.Context, st *stack) error {
 
 // RejectCmd takes down an approved image.
 type RejectCmd struct {
-	Key    string `arg:"" help:"The approved image's object key, or any link to it, e.g. one copied from the site."`
+	Key    string `arg:"" help:"The approved image's object key, or any link to it."`
 	Reason string `arg:"" optional:"" default:"manual" help:"Rejection reason the owner sees."`
 }
 

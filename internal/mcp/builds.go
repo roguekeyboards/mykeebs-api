@@ -26,22 +26,22 @@ var errBuildNotFound = errors.New("build not found")
 
 var createBuildTool = &mcp.Tool{
 	Name:        "create_build",
-	Description: "Adds a build to your own collection. keyboard, switches, ec_parts, keycap_kits and artisans must name items you own, and plate and pcb ones that keyboard has (see get_keyboard). Lookup-valued fields take approved values; see get_lookup. Add images afterward with add_build_image.",
+	Description: "Adds a build to your own collection. keyboard, switches, ec_parts, keycap_kits and artisans must name items you own, and plate and pcb ones that keyboard has (see get_keyboard). Lookup-valued fields must be approved lookup values - call list_lookups and get_lookup to see them. Add images afterward with add_build_image.",
 }
 
 var getBuildTool = &mcp.Tool{
 	Name:        "get_build",
-	Description: "Returns one build. has_images says whether it has any; list_build_images returns their ids.",
+	Description: "Returns one build. Omit user_id to read from your own collection. list_build_images returns its image ids.",
 }
 
 var listBuildsTool = &mcp.Tool{
 	Name:        "list_builds",
-	Description: "Lists builds in a user's collection, most useful for browsing. Returns an abbreviated shape, including the referenced keyboard's brand/name; call get_build for a single build's full details. Omit user_id to list your own builds. Set keyboard_id to only return builds built on that keyboard.",
+	Description: "Lists builds in a user's collection. Returns an abbreviated shape, including the referenced keyboard's brand/name; call get_build for a single build's full details. Omit user_id to list your own builds. Set keyboard_id to only return builds built on that keyboard.",
 }
 
 var updateBuildTool = &mcp.Tool{
 	Name:        "update_build",
-	Description: "Replaces one of your own builds: omitted fields are cleared, so send the whole build, including build_type for an EC build. keyboard, switches, ec_parts, keycap_kits and artisans must name items you own, and plate and pcb ones that keyboard has (see get_keyboard). Lookup-valued fields take approved values; see get_lookup. Images are unaffected.",
+	Description: "Replaces one of your own builds: omitted fields are cleared, so send the whole build, including build_type for an EC build. keyboard, switches, ec_parts, keycap_kits and artisans must name items you own, and plate and pcb ones that keyboard has (see get_keyboard). Lookup-valued fields must be approved lookup values - call list_lookups and get_lookup to see them. Images are unaffected.",
 }
 
 var deleteBuildTool = &mcp.Tool{
@@ -51,12 +51,12 @@ var deleteBuildTool = &mcp.Tool{
 
 var addBuildImageTool = &mcp.Tool{
 	Name:        "add_build_image",
-	Description: "Mints a presigned URL to upload a new image to one of your own builds. Doesn't upload the image itself - PUT the image bytes to the returned upload_url using the same content_type as the Content-Type header, an If-None-Match: * header, and a body of exactly size_bytes. The upload_url is for one upload: another PUT to it gets 412, or is accepted and ignored once the image is approved. The image must be a WebP, at most 2560px on its longest side and at most 1.5 MB: before calling this, check the image and convert it to WebP and resize it if it isn't, or tell the user it can't be uploaded. An upload that isn't really a WebP, or is over 2560px, is rejected. If image uploads aren't available at the moment, this fails without issuing a URL; try again later. A new image starts pending until it's checked, and only you can see it until it's approved. A rejected image is shown only to you, with the reason, and still counts toward the image limit until you delete it. A build may have at most 10 images; this always adds a new one rather than replacing an existing image.",
+	Description: "Mints a presigned URL to upload a new image to one of your own builds. Doesn't upload the image itself - PUT the image bytes to the returned single-use upload_url with content_type as the Content-Type header, an If-None-Match: * header, and a body of exactly size_bytes. The image must be a WebP, at most 2560px on its longest side and at most 1.5 MB: convert or resize it first, or tell the user it can't be uploaded. If uploads are unavailable, this fails without a URL; try again later. A new image is visible only to you until it's approved. A rejected image is shown only to you, with the reason, and still counts toward the image limit until you delete it. A build may have at most 10 images; this always adds a new one rather than replacing an existing image.",
 }
 
 var deleteBuildImageTool = &mcp.Tool{
 	Name:        "delete_build_image",
-	Description: "Removes one image from one of your own builds, along with the underlying image object. Idempotent: deleting an image that isn't there succeeds.",
+	Description: "Removes an image from one of your own builds. Idempotent: deleting an image that isn't there succeeds.",
 }
 
 var listBuildImagesTool = &mcp.Tool{

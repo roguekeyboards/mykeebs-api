@@ -31,12 +31,12 @@ var getProfileTool = &mcp.Tool{
 
 var createProfileTool = &mcp.Tool{
 	Name:        "create_profile",
-	Description: "Creates your own public profile. You may have only one profile - creating a second fails. username must be 3-32 chars of lowercase letters, digits, hyphen, period, or underscore, must not start or end with a period, hyphen, or underscore, must not contain consecutive periods, and must be unique across all users. Any Discord handle (3+ chars) is a valid username. Omitting an optional field (discord_username, bio, links) leaves it unset.",
+	Description: "Creates your own public profile. You may have only one profile - creating a second fails, as does a username another user has taken.",
 }
 
 var updateProfileTool = &mcp.Tool{
 	Name:        "update_profile",
-	Description: "Replaces your own public profile. This is a full replace: every field is overwritten, so omitting bio or links clears them - send the complete profile, not just the fields you want to change. The avatar is not part of this call and is left untouched. Fails if you have no profile yet, or if the requested username is already taken by another user.",
+	Description: "Replaces your own public profile. Every field is replaced, so omitting an optional field clears it; send the complete profile, not just the fields you want to change. The avatar is left untouched. Fails if you have no profile yet, or if the requested username is already taken by another user.",
 }
 
 var deleteProfileTool = &mcp.Tool{
@@ -51,7 +51,7 @@ var listProfilesTool = &mcp.Tool{
 
 var setProfileImageTool = &mcp.Tool{
 	Name:        "set_profile_image",
-	Description: "Mints a presigned URL to upload your profile's avatar to. Doesn't upload the image itself - PUT the image bytes to the returned upload_url using the same content_type as the Content-Type header, an If-None-Match: * header, and a body of exactly size_bytes. The upload_url is for one upload: another PUT to it gets 412, or is accepted and ignored once the image is approved. The image must be a WebP, at most 2560px on its longest side and at most 1.5 MB: before calling this, check the image and convert it to WebP and resize it if it isn't, or tell the user it can't be uploaded. An upload that isn't really a WebP, or is over 2560px, is rejected. If image uploads aren't available at the moment, this fails without issuing a URL; try again later. A new avatar starts pending until it's checked, and only you can see it until it's approved. A rejected avatar is shown only to you, with the reason, until you replace or delete it. Your profile has at most one avatar; calling this again replaces it. Fails if you have no profile yet.",
+	Description: "Mints a presigned URL to upload your profile's avatar to. Doesn't upload the image itself - PUT the image bytes to the returned single-use upload_url with content_type as the Content-Type header, an If-None-Match: * header, and a body of exactly size_bytes. The image must be a WebP, at most 2560px on its longest side and at most 1.5 MB: convert or resize it first, or tell the user it can't be uploaded. If uploads are unavailable, this fails without a URL; try again later. A new avatar is visible only to you until it's approved. A rejected avatar is shown only to you, with the reason, until you replace or delete it. Your profile has at most one avatar; calling this again replaces it. Fails if you have no profile yet.",
 }
 
 var deleteProfileImageTool = &mcp.Tool{

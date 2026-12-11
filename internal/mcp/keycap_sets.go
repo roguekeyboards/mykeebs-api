@@ -27,7 +27,7 @@ var errKeycapSetAlreadyExists = errors.New("keycap set already exists")
 
 var listKeycapSetsTool = &mcp.Tool{
 	Name:        "list_keycap_sets",
-	Description: "Lists keycap sets in a user's collection, most useful for browsing. Returns an abbreviated shape; call get_keycap_set for a single set's full details, including its kits. Omit user_id to list your own keycap sets. To find sets for a new build, set available_only and keep paging until next_cursor is empty.",
+	Description: "Lists keycap sets in a user's collection. Returns an abbreviated shape; call get_keycap_set for a single set's full details, including its kits. Omit user_id to list your own keycap sets. To find sets for a new build, set available_only and keep paging until next_cursor is empty.",
 }
 
 var getKeycapSetTool = &mcp.Tool{
@@ -67,7 +67,7 @@ var deleteKeycapKitTool = &mcp.Tool{
 
 var setKeycapKitImageTool = &mcp.Tool{
 	Name:        "set_keycap_kit_image",
-	Description: "Mints a presigned URL to upload a kit's image to. Doesn't upload the image itself - PUT the image bytes to the returned upload_url using the same content_type as the Content-Type header, an If-None-Match: * header, and a body of exactly size_bytes. The upload_url is for one upload: another PUT to it gets 412, or is accepted and ignored once the image is approved. The image must be a WebP, at most 2560px on its longest side and at most 1.5 MB: before calling this, check the image and convert it to WebP and resize it if it isn't, or tell the user it can't be uploaded. An upload that isn't really a WebP, or is over 2560px, is rejected. If image uploads aren't available at the moment, this fails without issuing a URL; try again later. A new image starts pending until it's checked, and only you can see it until it's approved. A rejected image is shown only to you, with the reason, until you replace or delete it.",
+	Description: "Mints a presigned URL to upload a kit's image to. Doesn't upload the image itself - PUT the image bytes to the returned single-use upload_url with content_type as the Content-Type header, an If-None-Match: * header, and a body of exactly size_bytes. The image must be a WebP, at most 2560px on its longest side and at most 1.5 MB: convert or resize it first, or tell the user it can't be uploaded. If uploads are unavailable, this fails without a URL; try again later. A new image is visible only to you until it's approved. A rejected image is shown only to you, with the reason, until you replace or delete it.",
 }
 
 var deleteKeycapKitImageTool = &mcp.Tool{
