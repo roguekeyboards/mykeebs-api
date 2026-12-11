@@ -1,6 +1,5 @@
-// Package account seeds one of each item a profile delete must remove,
-// plus image objects no record points to, for the REST and MCP account
-// delete specs.
+// Package account seeds one of each item a profile delete must remove, plus
+// image objects no record points to.
 package account
 
 import (
@@ -23,9 +22,8 @@ import (
 type Items struct {
 	KeyboardID, SwitchID, ECPartID, KeycapSetID, DeskmatID, ArtisanID, BuildID string
 
-	// StrayImageKeys are objects under the owner's prefixes, in both the
-	// images and uploads buckets, that no record points to, so the
-	// moderation function skips them.
+	// StrayImageKeys are objects under the owner's prefixes, in both buckets,
+	// that no record points to, so moderation skips them.
 	StrayImageKeys []string
 }
 
@@ -81,8 +79,7 @@ func Seed(ctx context.Context, ownerID string) (Items, error) {
 	return items, nil
 }
 
-// CleanUp removes what Seed created, best-effort, for a spec that failed
-// before the delete under test landed.
+// CleanUp removes what Seed created, best-effort.
 func (i Items) CleanUp(ctx context.Context, ownerID string) {
 	_ = db.DeleteBuild(ctx, ownerID, i.BuildID, i.KeyboardID)
 	_ = db.DeleteKeyboard(ctx, ownerID, i.KeyboardID)

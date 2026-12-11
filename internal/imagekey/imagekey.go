@@ -66,9 +66,6 @@ func Parse(key string) (Ref, error) {
 	return Ref{}, fmt.Errorf("%w: %q", ErrUnknownKey, key)
 }
 
-// match reports whether parts has pattern's shape: the same length, each
-// literal in pattern matched exactly, and every "" in pattern a non-empty
-// id segment.
 func match(parts []string, pattern ...string) bool {
 	if len(parts) != len(pattern) {
 		return false

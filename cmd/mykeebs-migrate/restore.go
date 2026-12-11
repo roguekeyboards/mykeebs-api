@@ -14,10 +14,8 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/handlers/api"
 )
 
-// Run executes the restore. A re-run resumes: it skips whatever id-map.json
-// records, re-uploads a single-slot image (switch, EC part, artisan, kit) the restored
-// item is missing, and writes the profile again. A crash between a create and
-// its id-map save leaves one duplicate item.
+// Run resumes from id-map.json, skipping whatever it records. A crash between a
+// create and its id-map save leaves one duplicate item.
 func (c *RestoreCmd) Run(ctx context.Context) error {
 	token, err := resolveToken(c.Token, c.Issuer)
 	if err != nil {
@@ -68,8 +66,6 @@ func (c *RestoreCmd) Run(ctx context.Context) error {
 	if err := restoreBuilds(ctx, client, c.In, m); err != nil {
 		return err
 	}
-	// Saved even when nothing above created an item (a dump with only a
-	// profile), since verify needs it.
 	if err := m.save(); err != nil {
 		return err
 	}
@@ -78,18 +74,14 @@ func (c *RestoreCmd) Run(ctx context.Context) error {
 	return nil
 }
 
-// progress prints a "keyboards 3/24 <id> -> <newid>" style line.
 func progress(entity string, i, total int, oldID, newID string) {
 	fmt.Printf("  %s %d/%d %s -> %s\n", entity, i, total, oldID, newID)
 }
 
-// skipResume prints a "keyboards 3/24 <id> (already restored, skipped)" line.
 func skipResume(entity string, i, total int, oldID string) {
 	fmt.Printf("  %s %d/%d %s (already restored, skipped)\n", entity, i, total, oldID)
 }
 
-// itemDirs returns the sorted immediate subdirectories of dumpDir/sub (one per
-// dumped item). Missing parent means "nothing dumped for this entity".
 func itemDirs(dumpDir, sub string) ([]string, error) {
 	parent := filepath.Join(dumpDir, sub)
 	entries, err := os.ReadDir(parent)
@@ -126,9 +118,7 @@ func restoreKeyboards(ctx context.Context, client *apiClient, dumpDir string, m 
 			return err
 		}
 
-		// Resume-aware, like keycap sets: create the keyboard only if it
-		// isn't mapped yet, then (re)walk its parts and images, skipping any
-		// already mapped.
+		// A crashed run can leave a mapped keyboard missing parts or images.
 		mapped := m.Keyboards[oldID]
 		if mapped == nil {
 			visibility, err := dumpedVisibility(full.Visibility)
@@ -179,8 +169,6 @@ func restoreKeyboards(ctx context.Context, client *apiClient, dumpDir string, m 
 	return nil
 }
 
-// restoreKeyboardParts adds full's plates and PCBs to the restored keyboard
-// in their dumped order, so they keep it, recording each new part id.
 func restoreKeyboardParts(ctx context.Context, client *apiClient, m *idMap, mapped *mappedEntity, full api.Keyboard) error {
 	if full.Plates != nil {
 		for _, p := range *full.Plates {
@@ -361,9 +349,7 @@ func restoreKeycapSets(ctx context.Context, client *apiClient, dumpDir string, m
 			return err
 		}
 
-		// Resume-aware: create the set only if it isn't mapped yet, then
-		// (re)walk kits, skipping any already mapped. A crash between "set
-		// created" and "all kits created" must still finish the kits.
+		// A crashed run can leave a mapped set missing kits.
 		mapped := m.KeycapSets[oldSetID]
 		if mapped == nil {
 			visibility, err := dumpedVisibility(full.Visibility)
@@ -454,8 +440,7 @@ func restoreKeycapSets(ctx context.Context, client *apiClient, dumpDir string, m
 	return nil
 }
 
-// restoreDeskmats runs after restoreKeycapSets, so a deskmat's keycap set
-// can be pointed at its restored id.
+// restoreDeskmats must run after restoreKeycapSets, to remap keycap set ids.
 func restoreDeskmats(ctx context.Context, client *apiClient, dumpDir string, m *idMap) error {
 	oldIDs, err := itemDirs(dumpDir, "deskmats")
 	if err != nil {
@@ -536,8 +521,7 @@ func restoredKeycapSetID(oldID string, m *idMap) (*string, error) {
 	return &set.NewID, nil
 }
 
-// restoreArtisans runs after restoreKeycapSets, so an artisan's keycap set
-// can be pointed at its restored id.
+// restoreArtisans must run after restoreKeycapSets, to remap keycap set ids.
 func restoreArtisans(ctx context.Context, client *apiClient, dumpDir string, m *idMap) error {
 	oldIDs, err := itemDirs(dumpDir, "artisans")
 	if err != nil {
@@ -698,9 +682,6 @@ func stabsInput(s *api.BuildStabs) *api.BuildStabsInput {
 	}
 }
 
-// dumpedVisibility unwraps a dumped item's visibility. The API returns it
-// only to the item's owner, and a dump reads the caller's own collection, so
-// it's missing only if the dump was taken as a different user.
 func dumpedVisibility(v *api.Visibility) (api.Visibility, error) {
 	if v == nil {
 		return "", errors.New("dumped item has no visibility (was the dump taken as a different user?)")
@@ -708,9 +689,6 @@ func dumpedVisibility(v *api.Visibility) (api.Visibility, error) {
 	return *v, nil
 }
 
-// buildInputFromResolved collapses a resolved Build GET body to a BuildInput,
-// remapping every cross-entity reference through m. A reference with no
-// mapping is a hard error — we never POST a build with a dangling ref.
 func buildInputFromResolved(full api.Build, m *idMap) (api.BuildInput, error) {
 	keyboardID := full.Keyboard.Id
 	if keyboardID == "" {
@@ -808,10 +786,7 @@ func buildInputFromResolved(full api.Build, m *idMap) (api.BuildInput, error) {
 	return input, nil
 }
 
-// restoreArrayImages walks itemDir/images/images.manifest.json, re-uploading
-// each image via the two-step POST-then-PUT, then re-fetching the parent to
-// verify the stored bytes hash-match the dump. mapped.Images gains
-// old_image_id -> new_image_id for each, and m is saved after every upload.
+// restoreArrayImages saves m after every upload.
 func restoreArrayImages(ctx context.Context, client *apiClient, itemDir, imagesPath, parentPath string, m *idMap, mapped *mappedEntity) error {
 	manifestPath := filepath.Join(itemDir, "images", "images.manifest.json")
 	if _, err := os.Stat(manifestPath); os.IsNotExist(err) {
@@ -855,8 +830,6 @@ func restoreArrayImages(ctx context.Context, client *apiClient, itemDir, imagesP
 	return nil
 }
 
-// loadSingleImageManifest reads dir/<name>.manifest.json + the image file it
-// names. found is false when there is no manifest (the entity had no image).
 func loadSingleImageManifest(dir, name string) (entry imageManifestEntry, data []byte, found bool, err error) {
 	manifestPath := filepath.Join(dir, name+".manifest.json")
 	if _, statErr := os.Stat(manifestPath); os.IsNotExist(statErr) {
@@ -872,8 +845,6 @@ func loadSingleImageManifest(dir, name string) (entry imageManifestEntry, data [
 	return entry, data, true, nil
 }
 
-// uploadSingleSlot POSTs an ImageUploadRequest to imagePath, then PUTs the
-// bytes to the upload URL it returns.
 func uploadSingleSlot(ctx context.Context, client *apiClient, imagePath string, entry imageManifestEntry, data []byte) error {
 	req := api.ImageUploadRequest{ContentType: entry.ContentType, SizeBytes: int64(len(data))}
 	var upload api.ImageUpload
@@ -883,8 +854,6 @@ func uploadSingleSlot(ctx context.Context, client *apiClient, imagePath string, 
 	return uploadImage(ctx, upload.UploadUrl, entry.ContentType, data)
 }
 
-// restoreItemImage restores itemDir/image.<ext> onto the single-slot item at
-// itemPath.
 func restoreItemImage(ctx context.Context, client *apiClient, itemDir, itemPath string) error {
 	entry, data, found, err := loadSingleImageManifest(itemDir, "image")
 	if err != nil || !found {
@@ -900,9 +869,8 @@ func restoreItemImage(ctx context.Context, client *apiClient, itemDir, itemPath 
 	return verifyURLHash(ctx, topLevelImageURL(body), entry.SHA256)
 }
 
-// finishItemImage uploads an already-restored single-slot item's image if the
-// dump has one and the item doesn't: a failure between the create and the
-// upload leaves the item mapped but imageless.
+// finishItemImage uploads the image a crash between create and upload left off
+// a mapped item.
 func finishItemImage(ctx context.Context, client *apiClient, itemDir, itemPath string) error {
 	if !hasSingleImage(itemDir, "image") {
 		return nil
@@ -917,14 +885,11 @@ func finishItemImage(ctx context.Context, client *apiClient, itemDir, itemPath s
 	return restoreItemImage(ctx, client, itemDir, itemPath)
 }
 
-// hasSingleImage reports whether dir holds a dumped single-slot image.
 func hasSingleImage(dir, name string) bool {
 	_, err := os.Stat(filepath.Join(dir, name+".manifest.json"))
 	return err == nil
 }
 
-// restoreKitImage restores kitDir/image.<ext> onto one kit of a keycap set,
-// verifying by locating that kit in the re-fetched set.
 func restoreKitImage(ctx context.Context, client *apiClient, kitDir, setID, kitID string) error {
 	entry, data, found, err := loadSingleImageManifest(kitDir, "image")
 	if err != nil || !found {
@@ -945,8 +910,6 @@ func restoreKitImage(ctx context.Context, client *apiClient, kitDir, setID, kitI
 	return verifyURLHash(ctx, url, entry.SHA256)
 }
 
-// verifyURLHash downloads url and checks its bytes against wantSHA. An empty
-// url means the image is missing after upload, which is an error.
 func verifyURLHash(ctx context.Context, url, wantSHA string) error {
 	if url == "" {
 		return errors.New("image is not present after upload")
@@ -961,7 +924,6 @@ func verifyURLHash(ctx context.Context, url, wantSHA string) error {
 	return nil
 }
 
-// topLevelImageURL reads {"image":{"url"}} from a body, "" if absent.
 func topLevelImageURL(body []byte) string {
 	var v struct {
 		Image *struct {
@@ -974,7 +936,6 @@ func topLevelImageURL(body []byte) string {
 	return v.Image.URL
 }
 
-// kitImageURL finds kits[kit_id==kitID].image.url in a keycap set body.
 func kitImageURL(body []byte, kitID string) (string, error) {
 	var v struct {
 		Kits []struct {
@@ -998,8 +959,6 @@ func kitImageURL(body []byte, kitID string) (string, error) {
 	return "", fmt.Errorf("kit %s not found in re-fetched set", kitID)
 }
 
-// verifyParentImageHash re-fetches parentPath, finds imageID in its images[],
-// downloads it, and checks the bytes against wantSHA.
 func verifyParentImageHash(ctx context.Context, client *apiClient, parentPath, imageID, wantSHA string) error {
 	body, err := client.getRaw(ctx, parentPath)
 	if err != nil {

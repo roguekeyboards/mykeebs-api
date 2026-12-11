@@ -19,8 +19,6 @@ type cursorEnvelope struct {
 	Pfx string            `json:"pfx,omitempty"`
 }
 
-// decodeCursor reverses encodeCursor, returning a nil key for an empty
-// cursor.
 func decodeCursor(cursor string) (key map[string]types.AttributeValue, idx, pfx string, err error) {
 	if cursor == "" {
 		return nil, "", "", nil //nolint:nilnil // no key is a valid, expected result

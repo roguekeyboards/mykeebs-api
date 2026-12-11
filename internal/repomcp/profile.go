@@ -9,7 +9,7 @@ import (
 // reports only HasAvatar, never a signed URL.
 type Profile struct{}
 
-// ToMCP maps a repository.Profile to its MCP tool shape: avatar as a bool.
+// ToMCP maps a repository.Profile to its MCP tool shape.
 func (p Profile) ToMCP(prof repository.Profile, isOwner bool) schema.Profile {
 	out := schema.Profile{
 		Username:        prof.Username,
@@ -29,8 +29,7 @@ func (p Profile) ToMCP(prof repository.Profile, isOwner bool) schema.Profile {
 	return out
 }
 
-// ToMCPSummary maps a repository.Profile to a list_profiles row - no bio
-// or links, avatar as a bool.
+// ToMCPSummary leaves out the bio and links.
 func (p Profile) ToMCPSummary(prof repository.Profile, isOwner bool) schema.ProfileSummary {
 	return schema.ProfileSummary{
 		Username:        prof.Username,
@@ -40,9 +39,7 @@ func (p Profile) ToMCPSummary(prof repository.Profile, isOwner bool) schema.Prof
 	}
 }
 
-// FromMCP maps a create_profile / update_profile tool input to a
-// repository.Profile. OwnerID, AvatarPath, and the GSI discriminators
-// are set downstream, not here.
+// FromMCP leaves OwnerID, AvatarPath and the GSI discriminators unset.
 func (p Profile) FromMCP(in schema.ProfileInput) repository.Profile {
 	prefs := repository.DefaultProfilePreferences()
 	if in.Preferences != nil {

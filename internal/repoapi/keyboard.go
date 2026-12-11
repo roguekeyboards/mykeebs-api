@@ -13,11 +13,8 @@ type Keyboard struct {
 	Images repository.KeyboardImageStore
 }
 
-// ToAPI maps a repository.Keyboard to its wire representation. The owner
-// always sees their own prices (purchase.price, each part's purchase.price,
-// total_cost); a non-owner sees them only if ownerPrefs.ShowPriceToOthers.
-// The rest of each purchase is unaffected. Returns an error if a stored
-// purchase date doesn't match dateLayout, or an image fails to sign.
+// ToAPI shows prices (purchase.price, each part's purchase.price, total_cost) to the owner
+// always, and to anyone else only if ownerPrefs.ShowPriceToOthers.
 func (k Keyboard) ToAPI(ctx context.Context, kb repository.Keyboard, isOwner bool, ownerPrefs repository.ProfilePreferences) (api.Keyboard, error) {
 	purchase, err := k.purchaseToAPI(kb.Purchase, isOwner, ownerPrefs)
 	if err != nil {
@@ -72,9 +69,8 @@ func (k Keyboard) galleryImage(img repository.KeyboardImage) galleryImage {
 	}
 }
 
-// ToRepo maps a KeyboardInput to a repository.Keyboard, leaving UserID, ID
-// and Images unset. Plates and PCBs have their own routes, so the input
-// carries neither.
+// ToRepo maps a KeyboardInput to a repository.Keyboard, leaving UserID, ID, Images, Plates and
+// PCBs unset.
 func (k Keyboard) ToRepo(in api.KeyboardInput) repository.Keyboard {
 	return repository.Keyboard{
 		Brand:      in.Brand,

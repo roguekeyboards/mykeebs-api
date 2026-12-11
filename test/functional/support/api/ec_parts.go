@@ -33,20 +33,17 @@ func (c *ECPartsClient) Get(ctx context.Context, ownerID, id, token string) (*ht
 	return c.client.Do(ctx, http.MethodGet, "/v1/users/"+ownerID+"/ec-parts/"+id, token, nil)
 }
 
-// Create calls POST /v1/users/{ownerID}/ec-parts with body as the raw JSON
-// request body.
+// Create calls POST /v1/users/{ownerID}/ec-parts.
 func (c *ECPartsClient) Create(ctx context.Context, ownerID, token, body string) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodPost, "/v1/users/"+ownerID+"/ec-parts", token, bytes.NewBufferString(body))
 }
 
-// Update calls PUT /v1/users/{ownerID}/ec-parts/{id} with body as the raw
-// JSON request body.
+// Update calls PUT /v1/users/{ownerID}/ec-parts/{id}.
 func (c *ECPartsClient) Update(ctx context.Context, ownerID, id, token, body string) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodPut, "/v1/users/"+ownerID+"/ec-parts/"+id, token, bytes.NewBufferString(body))
 }
 
-// SetImage calls POST /v1/users/{ownerID}/ec-parts/{id}/image with body as
-// the raw JSON request body.
+// SetImage calls POST /v1/users/{ownerID}/ec-parts/{id}/image.
 func (c *ECPartsClient) SetImage(ctx context.Context, ownerID, id, token, body string) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodPost, "/v1/users/"+ownerID+"/ec-parts/"+id+"/image", token, bytes.NewBufferString(body))
 }

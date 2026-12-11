@@ -23,9 +23,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/uploadlimit"
 )
 
-// ListKeycapSets lists the {userId} owner's keycap sets the caller may read,
-// per [authz.ReadableVisibilities]. Prices follow
-// [repository.ProfilePreferences.ShowPriceSummary].
+// ListKeycapSets returns a handler for GET /v1/users/{userId}/keycap-sets.
 func ListKeycapSets(repo repository.KeycapSetRepository, buildRepo repository.BuildRepository, kr repoapi.KeycapSet) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -99,8 +97,7 @@ func ListKeycapSets(repo repository.KeycapSetRepository, buildRepo repository.Bu
 	}
 }
 
-// GetKeycapSet returns 404, not 403, for a keycap set the caller can't read,
-// so its existence isn't revealed.
+// GetKeycapSet returns a handler for GET /v1/users/{userId}/keycap-sets/{keycapSetId}.
 func GetKeycapSet(repo repository.KeycapSetRepository, buildRepo repository.BuildRepository, kr repoapi.KeycapSet) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -167,7 +164,7 @@ func decodeKeycapSetInput(w http.ResponseWriter, r *http.Request) (ks repository
 	return ks, true
 }
 
-// CreateKeycapSet returns 404, not 403, when {userId} isn't the caller.
+// CreateKeycapSet returns a handler for POST /v1/users/{userId}/keycap-sets.
 func CreateKeycapSet(keycapSetRepo repository.KeycapSetRepository, kr repoapi.KeycapSet) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -216,8 +213,7 @@ func CreateKeycapSet(keycapSetRepo repository.KeycapSetRepository, kr repoapi.Ke
 	}
 }
 
-// UpdateKeycapSet returns 404 when {userId} isn't the caller or the keycap
-// set doesn't exist.
+// UpdateKeycapSet returns a handler for PUT /v1/users/{userId}/keycap-sets/{keycapSetId}.
 func UpdateKeycapSet(keycapSetRepo repository.KeycapSetRepository, buildRepo repository.BuildRepository, kr repoapi.KeycapSet) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -267,8 +263,7 @@ func UpdateKeycapSet(keycapSetRepo repository.KeycapSetRepository, buildRepo rep
 	}
 }
 
-// DeleteKeycapSet returns 404 for another user's keycap set and applies the
-// on_delete query param (default block) per [cascadedelete.DeleteKeycapSet].
+// DeleteKeycapSet returns a handler for DELETE /v1/users/{userId}/keycap-sets/{keycapSetId}.
 func DeleteKeycapSet(
 	keycapSetRepo repository.KeycapSetRepository,
 	buildRepo repository.BuildRepository,
@@ -312,8 +307,7 @@ func DeleteKeycapSet(
 	}
 }
 
-// CreateKeycapKit returns 404 when {userId} isn't the caller or the set
-// doesn't exist.
+// CreateKeycapKit returns a handler for POST /v1/users/{userId}/keycap-sets/{keycapSetId}/kits.
 func CreateKeycapKit(keycapSetRepo repository.KeycapSetRepository, kr repoapi.KeycapSet) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -366,8 +360,8 @@ func CreateKeycapKit(keycapSetRepo repository.KeycapSetRepository, kr repoapi.Ke
 	}
 }
 
-// UpdateKeycapKit returns 404 when {userId} isn't the caller, or the set or
-// kit doesn't exist.
+// UpdateKeycapKit returns a handler for PUT
+// /v1/users/{userId}/keycap-sets/{keycapSetId}/kits/{kitId}.
 func UpdateKeycapKit(keycapSetRepo repository.KeycapSetRepository, kr repoapi.KeycapSet) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -421,9 +415,8 @@ func UpdateKeycapKit(keycapSetRepo repository.KeycapSetRepository, kr repoapi.Ke
 	}
 }
 
-// DeleteKeycapKit returns 404 when {userId} isn't the caller or the set
-// doesn't exist, and 204 for a kit the set doesn't have. It applies the
-// on_delete query param (default block) per [cascadedelete.DeleteKeycapKit].
+// DeleteKeycapKit returns a handler for DELETE
+// /v1/users/{userId}/keycap-sets/{keycapSetId}/kits/{kitId}.
 func DeleteKeycapKit(
 	keycapSetRepo repository.KeycapSetRepository,
 	buildRepo repository.BuildRepository,
@@ -466,10 +459,9 @@ func DeleteKeycapKit(
 	}
 }
 
-// SetKeycapKitImage returns a presigned PUT URL for the kit's image. It
-// presigns before recording the new path, and deletes the previous object
-// before the pointer moves, as in [SetSwitchImage]. Each URL counts against
-// the daily upload limit.
+// SetKeycapKitImage returns a handler for POST
+// /v1/users/{userId}/keycap-sets/{keycapSetId}/kits/{kitId}/image. It orders its writes as
+// [SetSwitchImage] does.
 func SetKeycapKitImage(keycapSetRepo repository.KeycapSetRepository, images repository.KeycapKitImageStore, uploads *uploadlimit.Limiter) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -539,8 +531,9 @@ func SetKeycapKitImage(keycapSetRepo repository.KeycapSetRepository, images repo
 	}
 }
 
-// DeleteKeycapKitImage deletes the object before the record, and returns 204
-// for a kit with no image.
+// DeleteKeycapKitImage returns a handler for DELETE
+// /v1/users/{userId}/keycap-sets/{keycapSetId}/kits/{kitId}/image. It deletes the object before the
+// record.
 func DeleteKeycapKitImage(keycapSetRepo repository.KeycapSetRepository, images repository.KeycapKitImageStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")

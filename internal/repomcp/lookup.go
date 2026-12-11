@@ -5,11 +5,10 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
 )
 
-// Lookup maps lookup.Lookup to its MCP tool shape. It has no dependencies -
-// lookups are static, deploy-time data.
+// Lookup maps lookup.Lookup to its MCP tool shape.
 type Lookup struct{}
 
-// ToMCP maps a lookup.Lookup to its wire representation.
+// ToMCP maps a lookup.Lookup to its MCP tool shape.
 func (Lookup) ToMCP(l lookup.Lookup) schema.GetLookupOutput {
 	return schema.GetLookupOutput{
 		Category: string(l.Category),

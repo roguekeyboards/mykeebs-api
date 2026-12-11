@@ -20,19 +20,13 @@ import (
 // newest first.
 const RejectionsLimit = 10000
 
-// rejectionsQuery finds the moderation function's rejected decision lines
-// and the operator's [ReviewLog] lines.
 var rejectionsQuery = fmt.Sprintf(`fields @message
 | filter (msg = "moderated image" and decision = "rejected") or msg = %q
 | sort @timestamp desc
 | limit %d`, reviewMsg, RejectionsLimit)
 
-// queryPollInterval is how often Rejections checks whether its query has
-// finished.
 var queryPollInterval = time.Second
 
-// logsAPI is the subset of the CloudWatch Logs client Rejections and
-// ReviewLog use.
 type logsAPI interface {
 	CreateLogStream(ctx context.Context, in *cloudwatchlogs.CreateLogStreamInput, opts ...func(*cloudwatchlogs.Options)) (*cloudwatchlogs.CreateLogStreamOutput, error)
 	PutLogEvents(ctx context.Context, in *cloudwatchlogs.PutLogEventsInput, opts ...func(*cloudwatchlogs.Options)) (*cloudwatchlogs.PutLogEventsOutput, error)
@@ -53,7 +47,6 @@ type Rejection struct {
 	Review     *Review
 }
 
-// logLine is the part of a decision or review line Rejections reads.
 type logLine struct {
 	Time   time.Time     `json:"time"`
 	Msg    string        `json:"msg"`
@@ -64,12 +57,9 @@ type logLine struct {
 }
 
 // Rejections lists the rejections logged to logGroup since start, newest
-// first, once per key: a retried event logs its decision again. Unless
-// all is set, only those awaiting review are listed, leaving out any whose
-// image is no longer a current rejected one (its owner deleted or
-// replaced it): there's nothing left to decide. all adds reviewed ones
-// and takedowns. truncated reports that the query hit RejectionsLimit, so
-// older ones were cut.
+// first, once per key. Unless all is set, only those awaiting review whose
+// image is still a current rejected one are listed; all adds reviewed ones
+// and takedowns. truncated reports that the query hit [RejectionsLimit].
 func Rejections(ctx context.Context, client logsAPI, images *Images, logGroup string, start time.Time, all bool) (rs []Rejection, truncated bool, err error) {
 	q, err := client.StartQuery(ctx, &cloudwatchlogs.StartQueryInput{
 		LogGroupNames: []string{logGroup},
@@ -108,8 +98,7 @@ func Rejections(ctx context.Context, client logsAPI, images *Images, logGroup st
 	}
 }
 
-// stillRejected keeps the rejections whose image an item still holds as
-// rejected. A key that doesn't parse is kept, so it's seen.
+// stillRejected keeps a key that doesn't parse, so it's seen.
 func stillRejected(ctx context.Context, images *Images, rs []Rejection) ([]Rejection, error) {
 	kept := rs[:0]
 	for _, r := range rs {
@@ -170,8 +159,7 @@ func parseRejections(results [][]logtypes.ResultField, all bool) []Rejection {
 		}
 	}
 
-	// A takedown has no decision line of its own: its review is the record,
-	// and any later review (an approval reversing it) is its Review.
+	// A takedown has no decision line; its review is the record.
 	for key, td := range takedowns {
 		if !listed[key] {
 			out = append(out, Rejection{Time: td.Time, Key: key, Reason: td.Reason, Manual: true, Review: reviews[key]})

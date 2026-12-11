@@ -5,9 +5,8 @@ import (
 	"net/http"
 )
 
-// authorizerRequestContext is the part of the X-Amzn-Request-Context header
-// aws-lambda-web-adapter forwards that this package reads. Full shape:
-// https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html
+// authorizerRequestContext is the part of the X-Amzn-Request-Context header,
+// forwarded by aws-lambda-web-adapter, that this package reads.
 type authorizerRequestContext struct {
 	Authorizer struct {
 		JWT struct {
@@ -16,8 +15,6 @@ type authorizerRequestContext struct {
 	} `json:"authorizer"`
 }
 
-// authorizerSubject returns the "sub" claim API Gateway's JWT authorizer
-// verified, or false if the header or claim is missing.
 func authorizerSubject(r *http.Request) (string, bool) {
 	raw := r.Header.Get("X-Amzn-Request-Context")
 	if raw == "" {

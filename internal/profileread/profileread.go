@@ -33,9 +33,6 @@ func Resolve(ctx context.Context, repo repository.ProfileRepository, identifier 
 	return nil, false, nil
 }
 
-// resolveProfile fetches the profile named by identifier (subject first,
-// then username), with no visibility check. A stale username claim pointing
-// at a subject with no profile is (nil, false, nil).
 func resolveProfile(ctx context.Context, repo repository.ProfileRepository, identifier string) (*repository.Profile, bool, error) {
 	p, err := repo.Get(ctx, identifier)
 	if err == nil {

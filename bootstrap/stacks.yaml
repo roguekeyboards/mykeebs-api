@@ -1,6 +1,4 @@
-# Each account's bootstrap stacks, in deploy order. Read by
-# scripts/bootstrap.sh (mise run bootstrap), scripts/bootstrap-check.sh and
-# scripts/func-setup.sh, which deploys the floci ones.
+# Each account's bootstrap stacks, in deploy order.
 accounts:
   dev: "992234857260"
   ci: "475976462467"
@@ -17,8 +15,6 @@ stacks:
     capabilities: CAPABILITY_NAMED_IAM
     accounts: [dev, ci, prod, floci]
 
-  # image-delivery-setup generates the account's signing key pair before it
-  # deploys the template.
   - name: mykeebs-api-image-delivery
     template: bootstrap/image-delivery.yaml
     script: scripts/image-delivery-setup.sh

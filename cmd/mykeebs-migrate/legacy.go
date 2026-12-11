@@ -6,15 +6,11 @@ import (
 	"os"
 )
 
-// Dumps taken before keyboards had plate and PCB lists (#483/#484) hold
-// design.plates as material strings, a single pcb object, and a build plate
-// that's a material string. The upgrade functions rewrite those into the
-// current shape so restore and verify read every dump the same way.
-//
-// A legacy part has no id, so it gets a stand-in the dump can be mapped
-// through: a plate's is its material, suffixed "#2", "#3"... for repeats,
-// and the PCB's is legacyPCBID. A legacy build plate names its keyboard's
-// first plate of that material, so it maps to the unsuffixed id.
+// Legacy dumps hold design.plates as material strings, a single pcb object, and
+// a build plate that's a material string. A legacy part has no id, so its
+// stand-in is a plate's material, suffixed "#2", "#3"... for repeats, or
+// legacyPCBID. A legacy build plate names its keyboard's first plate of that
+// material.
 const legacyPCBID = "pcb"
 
 func legacyPlateID(material string, nth int) string {
@@ -24,7 +20,6 @@ func legacyPlateID(material string, nth int) string {
 	return fmt.Sprintf("%s#%d", material, nth)
 }
 
-// upgradeKeyboardJSON returns raw in the current keyboard shape.
 func upgradeKeyboardJSON(raw []byte) ([]byte, error) {
 	var kb map[string]any
 	if err := json.Unmarshal(raw, &kb); err != nil {
@@ -69,7 +64,6 @@ func upgradeKeyboardJSON(raw []byte) ([]byte, error) {
 	return json.Marshal(kb)
 }
 
-// upgradeBuildJSON returns raw in the current build shape.
 func upgradeBuildJSON(raw []byte) ([]byte, error) {
 	var b map[string]any
 	if err := json.Unmarshal(raw, &b); err != nil {
@@ -84,7 +78,6 @@ func upgradeBuildJSON(raw []byte) ([]byte, error) {
 	return json.Marshal(b)
 }
 
-// readUpgradedJSON reads a dumped item, upgrades it, and parses it into v.
 func readUpgradedJSON(path string, upgrade func([]byte) ([]byte, error), v any) error {
 	data, err := os.ReadFile(path) //nolint:gosec // path is inside the dump dir.
 	if err != nil {

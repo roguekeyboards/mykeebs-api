@@ -1,10 +1,9 @@
 #:tombi schema.strict = false
 version = 0.1
 
-# One section per environment, deployed with mise run setup|deploy|teardown
-# <env> (see CONTRIBUTING.md). Every parameter an environment needs lives in
-# its section: passing --parameter-overrides on the command line would
-# replace parameter_overrides here wholesale, not merge with it.
+# One section per environment. Every parameter an environment needs lives in
+# its section: --parameter-overrides on the command line replaces
+# parameter_overrides here wholesale rather than merging.
 
 [default.global.parameters]
 region = "us-east-2"
@@ -70,11 +69,8 @@ parameter_overrides = """\
   AlarmEmail=mykeebs-alerts-prd@mykeebs.com\
   """
 
-# CI deploys per-PR stacks into the separate mykeebs-api-ci account (475976462467),
-# selected via `sam build/deploy --config-env ci`. stack_name,
-# image_repositories and parameter_overrides are deliberately NOT set here -
-# all are supplied per-run on the command line (--stack-name mykeebs-api-pr-<N>,
-# computed by .github/actions/mykeebs-api-pr-stack).
+# CI's per-PR stacks: stack_name, image_repositories and parameter_overrides
+# vary per PR, so they come from the command line.
 [ci.build.parameters]
 use_buildkit = true
 

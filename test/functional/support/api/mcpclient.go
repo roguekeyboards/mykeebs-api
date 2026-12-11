@@ -8,7 +8,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	. "github.com/onsi/ginkgo/v2" //nolint:staticcheck,revive // Ginkgo's dot-import convention, matching every spec file
+	. "github.com/onsi/ginkgo/v2" //nolint:staticcheck,revive // Ginkgo's dot-import convention
 	. "github.com/onsi/gomega"    //nolint:staticcheck,revive // ditto
 
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support"

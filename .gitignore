@@ -204,13 +204,10 @@ mise/*.local.toml
 #.tool-versions
 
 ### Project-specific (mykeebs-api) ###
-# Additional env file patterns beyond the Go template's .env
 .env.*
 
-# AWS SAM build artifacts
 .aws-sam/
 
-# Compiled Lambda binaries
 bin/
 
 # Local functional-test environment (mise run func-setup/func-teardown)
@@ -218,7 +215,7 @@ bin/
 .sam-local-api.log
 .floci-certs/
 
-# Scratch output of mise run client-gen - dev-only, never committed
+# mise run client-gen output
 ts-client/
 
 # cf CLI cache

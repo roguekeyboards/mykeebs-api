@@ -78,7 +78,7 @@ func SeedBuildWithStabs(ctx context.Context, ownerID, id, keyboardID, visibility
 }
 
 // SeedBuildWithParts is SeedBuild, but the build uses keyboardID's seeded
-// plate and PCB (SeededPlateID/SeededPCBID).
+// plate and PCB ([SeededPlateID], [SeededPCBID]).
 func SeedBuildWithParts(ctx context.Context, ownerID, id, keyboardID, visibility string) error {
 	table := NewDynamoTable(ctx, support.BuildTableName())
 	if err := table.PutItem(ctx, map[string]any{

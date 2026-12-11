@@ -10,8 +10,7 @@ Globals:
   Function:
     Timeout: 10
     MemorySize: 128
-    # bootstrap/stack-boundary.yaml, deployed to every account before any
-    # stack.
+    # From bootstrap/stack-boundary.yaml.
     PermissionsBoundary: !Sub arn:aws:iam::${AWS::AccountId}:policy/mykeebs-api-stack-boundary
 
 Parameters:
@@ -234,15 +233,11 @@ Conditions:
   HasApiReservedConcurrency: !Not [!Equals [!Ref ApiReservedConcurrency, '']]
 
 Resources:
-  # Holds user-uploaded images (build photos, keycap kit renders) once
-  # moderation approves them. Private - read through ImagesDistribution's
-  # signed URLs, minted by ApiFunction after an ownership/sharing check.
-  # Stack-scoped (no per-bucket cost, keeps environments isolated).
+  # Approved images, read only through ImagesDistribution's signed URLs.
   ImagesBucket:
     Type: AWS::S3::Bucket
     Properties:
-      # AccountId+StackName suffix: S3 bucket names are globally unique, and
-      # multiple mykeebs-api-pr-<N> stacks share the mykeebs-api-ci account.
+      # Bucket names are global, and many PR stacks share the CI account.
       BucketName: !Sub mykeebs-images-${AWS::AccountId}-${AWS::StackName}
       PublicAccessBlockConfiguration:
         BlockPublicAcls: true
@@ -263,9 +258,6 @@ Resources:
         SigningBehavior: always
         SigningProtocol: sigv4
 
-  # The read path for images: every request needs a URL signed with the
-  # account's key (bootstrap/image-delivery.yaml), and the bucket stays
-  # private behind the origin access control. Uploads go to UploadsBucket.
   ImagesDistribution:
     Type: AWS::CloudFront::Distribution
     Properties:
@@ -318,7 +310,7 @@ Resources:
               StringEquals:
                 AWS:SourceArn: !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${ImagesDistribution}
 
-  # Staging for image uploads, which reach it through UploadsDistribution.
+  # Images awaiting moderation.
   UploadsBucket:
     Type: AWS::S3::Bucket
     DependsOn: ModerateFunctionUploadsPermission
@@ -350,9 +342,8 @@ Resources:
             Status: Enabled
             ExpirationInDays: !Ref UploadExpirationDays
 
-  # Gives uploads a hostname that doesn't expose the bucket's. No origin
-  # access control: S3 checks the presigned signature itself, so the
-  # distribution grants no write access of its own.
+  # Hides the bucket's hostname. No origin access control: S3 checks the
+  # presigned signature itself.
   UploadsDistribution:
     Type: AWS::CloudFront::Distribution
     Properties:
@@ -379,17 +370,13 @@ Resources:
           ViewerProtocolPolicy: https-only
           AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
           CachedMethods: [GET, HEAD]
-          # Managed CachingDisabled and AllViewerExceptHostHeader: S3 must
-          # see the presigned query string and headers unchanged, and its
-          # own host.
+          # Managed CachingDisabled and AllViewerExceptHostHeader: S3 must see
+          # the presigned query string and headers unchanged, and its own host.
           CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
           OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
 
-  # User-owned switches. user_id (the owner's IdP subject claim) is the
-  # partition key, id the sort key - every real access pattern is scoped to
-  # an already-known user_id (see README's DynamoDB rationale), so no GSI is
-  # needed; visibility filtering happens as a Query filter expression, not
-  # an index.
+  # Every entity table's access patterns know the owner's user_id, so they
+  # need no GSI.
   SwitchTable:
     Type: AWS::DynamoDB::Table
     Properties:
@@ -410,8 +397,6 @@ Resources:
         - AttributeName: id
           KeyType: RANGE
 
-  # User-owned EC parts (domes, sliders, housings, springs, silencing
-  # rings). Same key schema/rationale as SwitchTable above.
   ECPartTable:
     Type: AWS::DynamoDB::Table
     Properties:
@@ -432,7 +417,6 @@ Resources:
         - AttributeName: id
           KeyType: RANGE
 
-  # User-owned deskmats. Same key schema/rationale as SwitchTable above.
   DeskmatTable:
     Type: AWS::DynamoDB::Table
     Properties:
@@ -453,7 +437,6 @@ Resources:
         - AttributeName: id
           KeyType: RANGE
 
-  # User-owned artisan keycaps. Same key schema/rationale as SwitchTable above.
   ArtisanTable:
     Type: AWS::DynamoDB::Table
     Properties:
@@ -474,7 +457,6 @@ Resources:
         - AttributeName: id
           KeyType: RANGE
 
-  # User-owned keyboards. Same key schema/rationale as SwitchTable above.
   KeyboardTable:
     Type: AWS::DynamoDB::Table
     Properties:
@@ -495,7 +477,6 @@ Resources:
         - AttributeName: id
           KeyType: RANGE
 
-  # User-owned keycap sets. Same key schema/rationale as SwitchTable above.
   KeycapSetTable:
     Type: AWS::DynamoDB::Table
     Properties:
@@ -516,9 +497,8 @@ Resources:
         - AttributeName: id
           KeyType: RANGE
 
-  # BuildRefIndex finds the builds that reference an item. Each reference is
-  # its own "zREF#..." marker item next to the build - see
-  # internal/repository/dynamo/build_ref.go.
+  # BuildRefIndex finds the builds that reference an item, through a "zREF#"
+  # marker item per reference.
   BuildTable:
     Type: AWS::DynamoDB::Table
     Properties:
@@ -552,30 +532,13 @@ Resources:
             NonKeyAttributes:
               - build_id
 
-  # User-owned profiles. Unlike every other entity table this has NO sort
-  # key: a user has exactly one profile, so user_id (the IdP subject) alone
-  # is the primary key.
+  # Both indexes are sparse: discoverable_pk and discord_pk are written only
+  # for discoverable profiles. discord_username is stored lowercase, so it
+  # sorts as its own prefix-search key.
   #
-  # Two GlobalSecondaryIndexes back the /v1/profiles directory. Both are
-  # SPARSE and both partition on a constant value ("1"):
-  #   - DiscoverableUsernameIndex: discoverable_pk -> username. Answers
-  #     "list all discoverable profiles" (Query with no sort-key condition)
-  #     and "search by username prefix" (begins_with).
-  #   - DiscoverableDiscordIndex: discord_pk -> discord_username. Answers
-  #     "search by Discord handle prefix". discord_username is validated
-  #     lowercase-only (internal/profilevalidate), so it doubles as its own
-  #     sort key with no separate lowercased copy needed.
-  # The discoverable_pk / discord_pk attributes are written by the app ONLY
-  # when discoverable is true (discord_pk additionally requires a
-  # discord_username), so non-discoverable profiles are simply absent from
-  # the indexes - no filter expression needed - and each index stays small.
-  #
-  # A constant partition key means each index is a single hot partition.
-  # Ceilings: ~1,000 discoverable-profile writes/sec (one-partition WCU) and
-  # ~10 GB (~20M profiles). Reads are bounded Query + pagination and stay
-  # fine well past that; this is a personal-collection directory, nowhere
-  # near those limits. Escape hatch if it ever matters: shard the constant
-  # PK into "1".."N" (hash of user_id) and scatter-gather in ListPublic.
+  # Each index's constant partition key ("1") is one hot partition, capped at
+  # ~1,000 writes/sec and ~10 GB. If that's ever reached, shard it into
+  # "1".."N" by user_id hash and scatter-gather the reads.
   ProfileTable:
     Type: AWS::DynamoDB::Table
     Properties:
@@ -617,11 +580,8 @@ Resources:
           Projection:
             ProjectionType: ALL
 
-  # Enforces Profile.username uniqueness - a GSI can't. Holds one
-  # { username -> user_id } claim item per profile, written in the same
-  # TransactWriteItems as the ProfileTable item (conditional on
-  # attribute_not_exists). Deliberate cost: a second table and 2x write cost
-  # on profile create/rename.
+  # Enforces username uniqueness, which a GSI can't: a claim item written in
+  # the same transaction as the profile.
   ProfileUsernameTable:
     Type: AWS::DynamoDB::Table
     Properties:
@@ -638,8 +598,7 @@ Resources:
         - AttributeName: username
           KeyType: HASH
 
-  # One item per UTC day counting issued image upload URLs - see
-  # internal/uploadlimit. The TTL drops each day's item once it's over.
+  # One counter item per UTC day, dropped by the TTL once the day is over.
   UploadCounterTable:
     Type: AWS::DynamoDB::Table
     Properties:
@@ -654,8 +613,8 @@ Resources:
         AttributeName: expires_at
         Enabled: true
 
-  # Matches ApiFunction's explicit FunctionName below so Lambda writes here
-  # instead of auto-creating an unmanaged, never-expiring log group.
+  # Named after ApiFunction so Lambda doesn't create an unmanaged,
+  # never-expiring log group.
   ApiFunctionLogGroup:
     Type: AWS::Logs::LogGroup
     Properties:
@@ -668,26 +627,21 @@ Resources:
       LogGroupName: !Sub /aws/apigateway/${AWS::StackName}
       RetentionInDays: 14
 
-  # Longer than UploadExpirationDays's default, so a rejection's
-  # decision line is still here for as long as its file can be reviewed. 60,
-  # not 30 (which would race the file's expiry) or 31 (not a valid value).
+  # Outlives UploadExpirationDays's default, so a rejection's log line lasts
+  # as long as its file. 31 isn't a valid value.
   ModerateFunctionLogGroup:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: !Sub /aws/lambda/${AWS::StackName}-moderate
       RetentionInDays: 60
 
-  # Events the moderation function still failed after Lambda's retries,
-  # kept for a manual re-drive. 14 days is SQS's maximum.
+  # Kept for a manual re-drive. 14 days is SQS's maximum.
   ModerationDLQ:
     Type: AWS::SQS::Queue
     Properties:
       MessageRetentionPeriod: 1209600
 
-  # Invoked by UploadsBucket for every uploaded image; marks it approved or
-  # rejected - see internal/moderation. Packaged as a container image like
-  # ApiFunction, without the web adapter. No
-  # ReservedConcurrentExecutions: setting it to 0 by hand is the pause
+  # No ReservedConcurrentExecutions: setting it to 0 by hand is the pause
   # switch, and a deploy mustn't undo a pause.
   ModerateFunction:
     Type: AWS::Serverless::Function
@@ -711,10 +665,9 @@ Resources:
           PROFILE_TABLE_NAME: !Ref ProfileTable
           PROFILE_USERNAME_TABLE_NAME: !Ref ProfileUsernameTable
           MODERATION_CALIBRATION: !Ref ModerationCalibration
-          # By name, like the policy below.
           IMAGES_BUCKET_NAME: !Sub mykeebs-images-${AWS::AccountId}-${AWS::StackName}
           UPLOADS_BUCKET_NAME: !Sub mykeebs-uploads-${AWS::AccountId}-${AWS::StackName}
-      # The buckets are named by string, not !GetAtt: UploadsBucket already
+      # Buckets by name, here and in the environment: UploadsBucket already
       # depends on this function through its notification.
       Policies:
         - Version: "2012-10-17"
@@ -850,10 +803,9 @@ Resources:
       AlarmActions:
         - !Ref AlarmTopic
 
-  # The account delete notice is how the operator learns to remove a user
-  # from the identity provider; if it fails to send, this is the backstop.
-  # The pattern matches internal/accountdelete.NoticeFailed, and the log line
-  # carries the user ID (owner_id). The API logs are kept 14 days.
+  # Backstop for a failed account delete notice, the operator's only cue to
+  # remove the user from the IdP. Matches accountdelete.NoticeFailed's log
+  # line, which is kept 14 days.
   AccountDeleteNoticeFailedFilter:
     Type: AWS::Logs::MetricFilter
     Properties:
@@ -882,19 +834,14 @@ Resources:
       AlarmActions:
         - !Ref AlarmTopic
 
-  # Single Lambda function for all routes (REST entities + MCP), not split
-  # by protocol or by entity. Packaged as a container
-  # image (aws-lambda-web-adapter sidecar) rather than a zip - see
-  # functions/api/Dockerfile.
   ApiFunction:
     Type: AWS::Serverless::Function
     Properties:
       FunctionName: !Sub ${AWS::StackName}
       PackageType: Image
-      # Lambda's CPU scales with memory, and a list fans out dozens of
-      # concurrent DynamoDB calls. A 34-build list took 60-220 ms warm at
-      # 256 MB and 13-49 ms at 1024 MB; 1769 MB, a full vCPU, was little
-      # faster.
+      # CPU scales with memory, and a list fans out dozens of DynamoDB calls.
+      # A 34-build list took 60-220 ms warm at 256 MB, 13-49 ms here; 1769 MB
+      # (a full vCPU) was little faster.
       MemorySize: 1024
       ReservedConcurrentExecutions: !If
         - HasApiReservedConcurrency
@@ -940,17 +887,10 @@ Resources:
           ACCOUNT_DELETE_TOPIC_ARN: !Ref AlarmTopic
           # Must match functions/api/main.go's port const.
           AWS_LWA_PORT: "8000"
-      # Hand-written, not SAM's S3CrudPolicy/DynamoDBReadPolicy (those grant
-      # extra actions we don't need). Presigned upload URLs inherit this
-      # role's permissions, hence PutObject on UploadsBucket; downloads go
-      # through ImagesDistribution instead. Delete is for the DELETE-image
-      # endpoints, which also delete a pending or rejected file from
-      # UploadsBucket. GetObject and PutObject on ImagesBucket are
-      # CopyObject's read and write, when a switch split copies the switch's
-      # image.
-      # ListBucket and BatchWriteItem are for an account delete
-      # (internal/accountdelete), which removes a user's images by key prefix
-      # and their items by partition.
+      # Presigned upload URLs inherit this role's permissions, hence PutObject
+      # on UploadsBucket. GetObject and PutObject on ImagesBucket are a switch
+      # split's CopyObject. ListBucket and BatchWriteItem are an account
+      # delete's, by key prefix and partition.
       Policies:
         - Version: "2012-10-17"
           Statement:
@@ -1076,9 +1016,7 @@ Resources:
                 - !Sub "${ProfileTable.Arn}/index/DiscoverableUsernameIndex"
                 - !Sub "${ProfileTable.Arn}/index/DiscoverableDiscordIndex"
     Metadata:
-      # DockerContext is the repo root, not functions/api/, so the build has
-      # access to the whole Go module (internal/ packages, go.mod/go.sum) -
-      # the Dockerfile itself still lives in functions/api/.
+      # The repo root, so the build sees the whole Go module.
       Dockerfile: functions/api/Dockerfile
       DockerContext: .
       DockerTag: latest
@@ -1096,8 +1034,7 @@ Resources:
   HttpApi:
     Type: AWS::Serverless::HttpApi
     Properties:
-      # Routes and the JWT authorizer, generated from api/openapi.yaml by
-      # `mise run gen` - see internal/gatewayroutes.
+      # Generated from api/openapi.yaml by mise run gen.
       DefinitionBody:
         Fn::Transform:
           Name: AWS::Include
@@ -1112,10 +1049,8 @@ Resources:
         DestinationArn: !GetAtt HttpApiAccessLogGroup.Arn
         Format: >-
           {"requestId":"$context.requestId","ip":"$context.identity.sourceIp","requestTime":"$context.requestTime","httpMethod":"$context.httpMethod","routeKey":"$context.routeKey","status":"$context.status","authorizerError":"$context.authorizer.error","integrationErrorMessage":"$context.integrationErrorMessage","responseLatency":"$context.responseLatency"}
-      # API Gateway auto-generates OPTIONS routes for CORS preflight and
-      # exempts them from the JWT authorizer - without this, browser
-      # preflight requests 404 (no OPTIONS route exists) before the
-      # authorizer is ever reached, blocking every browser-based caller.
+      # Makes API Gateway answer preflight itself, ahead of the JWT authorizer;
+      # otherwise it 404s, as there's no OPTIONS route.
       CorsConfiguration:
         AllowOrigins: !Ref CorsAllowOrigins
         AllowHeaders:
@@ -1128,13 +1063,9 @@ Resources:
           - DELETE
           - OPTIONS
 
-  # Raw CFN, not SAM's HttpApi.Properties.Domain shorthand - that shorthand
-  # is expanded by the SAM transform itself (macro-time), which can't see
-  # through an Fn::If the way plain CloudFormation resources can (confirmed
-  # via a real "Custom Domains only works if both DomainName and
-  # CertificateArn are provided" transform error when conditionally
-  # omitting it). DNS validation and the api.<name> CNAME both live in
-  # Cloudflare, not Route53, so nothing here talks to Route53.
+  # Raw CFN, not SAM's HttpApi Domain shorthand: the SAM transform can't see
+  # through the Fn::If that makes the domain optional. DNS lives in
+  # Cloudflare.
   ApiCustomDomain:
     Type: AWS::ApiGatewayV2::DomainName
     Condition: HasCustomDomain
@@ -1144,8 +1075,6 @@ Resources:
         - CertificateArn: !Ref CustomDomainCertificateArn
           EndpointType: REGIONAL
 
-  # No ApiMappingKey (empty path prefix) - internal/router's routes
-  # (/v1/..., /mcp) should map straight through with no extra segment.
   ApiCustomDomainMapping:
     Type: AWS::ApiGatewayV2::ApiMapping
     Condition: HasCustomDomain

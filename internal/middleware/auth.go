@@ -31,8 +31,7 @@ func OptionalAuth(verifier *auth.Verifier) func(http.Handler) http.Handler {
 	}
 }
 
-// RequireAuth verifies the bearer token in-process, answering a missing or
-// invalid one with a 401 whose WWW-Authenticate header names the RFC 9728
+// RequireAuth verifies the bearer token, answering a missing or invalid one with a 401 whose WWW-Authenticate header names the RFC 9728
 // metadata URL built from metadataPath.
 func RequireAuth(verifier *auth.Verifier, metadataPath string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
@@ -90,8 +89,6 @@ func RequireAuthorizerIdentity(next http.Handler) http.Handler {
 	})
 }
 
-// authenticate verifies rawToken and returns r with its context updated to
-// carry the verified caller's user ID and request-scoped logger.
 func authenticate(r *http.Request, verifier *auth.Verifier, rawToken string) (*http.Request, error) {
 	claims, err := verifier.VerifyToken(r.Context(), rawToken)
 	if err != nil {

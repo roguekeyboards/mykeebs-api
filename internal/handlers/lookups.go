@@ -9,8 +9,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repoapi"
 )
 
-// ListLookups returns the category names only; see [GetLookup] for their
-// values.
+// ListLookups handles GET /v1/lookups.
 func ListLookups(w http.ResponseWriter, r *http.Request) {
 	names := lookup.ListCategoryNames(r.Context())
 
@@ -19,7 +18,7 @@ func ListLookups(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(names)
 }
 
-// GetLookup returns the {category} lookup's values.
+// GetLookup handles GET /v1/lookups/{category}.
 func GetLookup(w http.ResponseWriter, r *http.Request) {
 	category := r.PathValue("category")
 

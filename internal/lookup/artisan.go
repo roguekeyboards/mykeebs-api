@@ -6,9 +6,8 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// ValidateArtisan returns every field on a that isn't an approved value
-// for its lookup category. An unset field is skipped, not treated as
-// invalid.
+// ValidateArtisan returns a [FieldError] for each set field on a that isn't an
+// approved lookup value.
 func ValidateArtisan(ctx context.Context, a repository.Artisan) []FieldError {
 	var checks []fieldCheck
 	add := func(field string, value *string, category Category) {

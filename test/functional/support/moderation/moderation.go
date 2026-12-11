@@ -11,7 +11,7 @@ import (
 )
 
 // Reject takes down the image at key by running the operator CLI's reject
-// against the stack under test, as an operator would.
+// against the stack under test.
 func Reject(ctx context.Context, key, reason string) error {
 	region := os.Getenv("AWS_REGION")
 	if region == "" {

@@ -11,24 +11,16 @@ import (
 	"time"
 )
 
-// imageRef is one image to download: its signed image URL, plus the
-// server-generated id for array-image entities (empty for single-slot).
 type imageRef struct {
-	imageID string
+	imageID string // empty for a single-slot image
 	url     string
 }
 
-// entitySpec describes one simple dumpable collection (one whose GET body maps
-// straight to a dump directory: keyboards, switches, EC parts, deskmats,
-// artisans, builds). Keycap sets and the profile (profile.go) need bespoke handling
-// and don't use this.
 type entitySpec struct {
 	// name is both the dump subdirectory and the /v1/users/{sub}/ suffix.
-	name string
-	// arrayImages is true for an images[] array, false for a single slot.
+	name        string
 	arrayImages bool
-	// imageRefs extracts every image reference from a full GET body.
-	imageRefs func(body []byte) ([]imageRef, error)
+	imageRefs   func(body []byte) ([]imageRef, error)
 }
 
 var (
@@ -40,7 +32,6 @@ var (
 	buildsSpec    = entitySpec{name: "builds", arrayImages: true, imageRefs: arrayImageRefs}
 )
 
-// idField pulls a top-level "id" string out of a raw JSON object.
 func idField(raw json.RawMessage) (string, error) {
 	var v struct {
 		ID string `json:"id"`
@@ -54,7 +45,6 @@ func idField(raw json.RawMessage) (string, error) {
 	return v.ID, nil
 }
 
-// arrayImageRefs extracts images[] = [{image_id,url}] from a GET body.
 func arrayImageRefs(body []byte) ([]imageRef, error) {
 	var v struct {
 		Images []struct {
@@ -72,7 +62,6 @@ func arrayImageRefs(body []byte) ([]imageRef, error) {
 	return refs, nil
 }
 
-// singleImageRef extracts image = {url} | null from a GET body.
 func singleImageRef(body []byte) ([]imageRef, error) {
 	var v struct {
 		Image *struct {
@@ -183,8 +172,6 @@ func (c *DumpCmd) Run(ctx context.Context) error {
 	return nil
 }
 
-// token is the bearer token the dump runs as: an impersonated session's with
-// --impersonate, otherwise --token or the login cache.
 func (c *DumpCmd) token(ctx context.Context) (string, error) {
 	if !c.Impersonate {
 		return resolveToken(c.Token, c.Issuer)
@@ -195,8 +182,7 @@ func (c *DumpCmd) token(ctx context.Context) (string, error) {
 	return impersonate(ctx, c.Issuer, c.PublicToken, c.Port)
 }
 
-// dumpSimpleCollection dumps one collection with either an images[] array or a
-// single image slot. Returns (item count, image count).
+// dumpSimpleCollection returns the item and image counts.
 func dumpSimpleCollection(ctx context.Context, client *apiClient, outDir string, spec entitySpec, conv *imageConverter) (int, int, error) {
 	fmt.Printf("listing %s...\n", spec.name)
 	items, err := client.listAll(ctx, client.userPath(spec.name))
@@ -239,7 +225,6 @@ func dumpSimpleCollection(ctx context.Context, client *apiClient, outDir string,
 	return total, imageCount, nil
 }
 
-// plural returns "s" unless n == 1, for simple count messages.
 func plural(n int) string {
 	if n == 1 {
 		return ""
@@ -247,10 +232,6 @@ func plural(n int) string {
 	return "s"
 }
 
-// saveImageRefs downloads each ref into dir, writing image files plus a
-// manifest. For arrayImages it writes images/<image_id>.<ext> +
-// images/images.manifest.json; otherwise image.<ext> + image.manifest.json.
-// Returns the number of images written.
 func saveImageRefs(ctx context.Context, dir string, arrayImages bool, refs []imageRef, conv *imageConverter) (int, error) {
 	if len(refs) == 0 {
 		return 0, nil
@@ -275,7 +256,6 @@ func saveImageRefs(ctx context.Context, dir string, arrayImages bool, refs []ima
 		return len(manifest), nil
 	}
 
-	// single slot
 	ref := refs[0]
 	entry, err := downloadOne(ctx, dir, "image", ref, conv)
 	if err != nil {
@@ -287,10 +267,6 @@ func saveImageRefs(ctx context.Context, dir string, arrayImages bool, refs []ima
 	return 1, nil
 }
 
-// downloadOne fetches ref, converts it with conv, writes
-// <dir>/<basename>.<ext>, verifies the file on disk, and returns its manifest
-// entry. basename is the image id for array images, or "image"/"avatar" for
-// single slots.
 func downloadOne(ctx context.Context, dir, basename string, ref imageRef, conv *imageConverter) (imageManifestEntry, error) {
 	data, _, err := downloadImage(ctx, ref.url)
 	if err != nil {
@@ -314,8 +290,7 @@ func downloadOne(ctx context.Context, dir, basename string, ref imageRef, conv *
 	}, nil
 }
 
-// dumpKeycapSets dumps keycap sets with their nested kits[] and per-kit
-// images. Returns (set count, image count).
+// dumpKeycapSets returns the set and image counts.
 func dumpKeycapSets(ctx context.Context, client *apiClient, outDir string, conv *imageConverter) (int, int, error) {
 	fmt.Println("listing keycap-sets...")
 	items, err := client.listAll(ctx, client.userPath("keycap-sets"))
@@ -380,7 +355,6 @@ func dumpKeycapSets(ctx context.Context, client *apiClient, outDir string, conv 
 	return total, imageCount, nil
 }
 
-// dumpLookups writes lookups/lookups.json for reference/diff. Never restored.
 func dumpLookups(ctx context.Context, client *apiClient, outDir string) error {
 	body, err := client.getRaw(ctx, "/v1/lookups")
 	if err != nil {

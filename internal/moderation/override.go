@@ -26,10 +26,10 @@ var ErrNotCurrent = errors.New("no item holds this image")
 // expired, whether S3 has deleted it yet or not.
 var ErrImageGone = errors.New("the image's file has expired")
 
-// Overrides changes moderation decisions by hand, for the operator CLI.
-// Each one is recorded as a review, which takes its rejection off the
-// list Rejections returns. An uphold or approve that succeeded but whose
-// review failed to record is recorded by running it again.
+// Overrides changes moderation decisions by hand. Each one is recorded as a
+// review, which takes its rejection off the list [Rejections] returns. An
+// uphold or approve whose review failed to record is recorded by running it
+// again.
 type Overrides struct {
 	s3      s3API
 	images  *Images
@@ -59,14 +59,11 @@ func (o *Overrides) Uphold(ctx context.Context, key string) error {
 	return o.reviews.Record(ctx, key, ActionUpheld, "")
 }
 
-// Approve marks a rejected image approved and puts its file back where
-// it's served: it's copied from the uploads bucket to the images bucket,
-// then deleted from the uploads bucket. already reports an image that was
-// already approved, and restored whether its file was put back.
-//
-// The status is read first, so a key no item holds is reported as such
-// rather than as an expired file. The file is put back before the status
-// write, so the image is never approved with no file to serve.
+// Approve marks a rejected image approved and moves its file from the
+// uploads bucket back to the images bucket. already reports an image that
+// was already approved, and restored whether its file was put back. The
+// file is put back before the status write, so the image is never approved
+// with no file to serve.
 func (o *Overrides) Approve(ctx context.Context, key string) (already, restored bool, err error) {
 	ref, err := imagekey.Parse(key)
 	if err != nil {
@@ -149,23 +146,17 @@ func expiryDate(header string) (time.Time, bool) {
 
 var expiryDatePattern = regexp.MustCompile(`expiry-date="([^"]+)"`)
 
-// Reject takes down an approved image: it marks it rejected with reason
-// and moves its file to the uploads bucket, whose lifecycle rule expires it
-// like any other rejection, counting from the takedown. gone reports a file
-// already deleted, which has nothing to move.
+// Reject takes down an approved image: it marks it rejected with reason and
+// moves its file to the uploads bucket, whose lifecycle rule expires it.
+// gone reports a file already deleted.
 //
-// The status is written before the file moves, so a pending image's file
-// is never moved. An already rejected image whose file is still in the
-// images bucket can only be a takedown interrupted before the move, so the
-// rerun moves it and records the takedown, completing it. already reports
-// one that was rejected with no file in the images bucket: a rejection
-// awaiting review, or a finished takedown. Its reason is left as it was and
-// nothing is recorded, so a queued rejection isn't cleared by mistake
-// (Uphold is for that).
-//
-// Every run invalidates the key's cached copies last, after the move that
-// stops the distribution serving the file and after the review is recorded,
-// so a run whose invalidation failed is completed by running it again.
+// The status is written before the file moves, so a pending image's file is
+// never moved. A rejected image whose file is still in the images bucket is
+// an interrupted takedown, which a rerun completes. already reports one
+// rejected with no file in the images bucket; its reason is left as it was
+// and nothing is recorded, so a queued rejection isn't cleared
+// ([Overrides.Uphold] is for that). The key's cached copies are invalidated
+// last, so a run whose invalidation failed is completed by running it again.
 func (o *Overrides) Reject(ctx context.Context, key, reason string) (already, gone bool, err error) {
 	if strings.TrimSpace(reason) == "" {
 		return false, false, errors.New("a rejection reason can't be blank")
@@ -194,9 +185,8 @@ func (o *Overrides) Reject(ctx context.Context, key, reason string) (already, go
 	return already, gone, nil
 }
 
-// moveToUploads copies key's file from the images bucket to the uploads
-// bucket, then deletes it from the images bucket. moved is false for a
-// file not in the images bucket, and gone reports one in neither bucket.
+// moveToUploads returns moved false for a file not in the images bucket,
+// and gone for one in neither bucket.
 func (o *Overrides) moveToUploads(ctx context.Context, key string) (moved, gone bool, err error) {
 	_, found, err := o.head(ctx, o.buckets.Images, key)
 	if err != nil {
@@ -218,12 +208,10 @@ func (o *Overrides) moveToUploads(ctx context.Context, key string) (moved, gone 
 }
 
 // RejectCopies takes down, with reason, every approved image of the same
-// owner's switches whose file is identical to key's, and returns their
-// keys. A switch split copies its approved image to the new switch, and
-// the copy keeps the file's ETag, so taking down one image would otherwise
-// leave its copies served. key's file is looked for in the images bucket,
-// then in the uploads bucket a takedown moves it to. It does nothing for a
-// key that isn't a switch image, or whose file is in neither bucket.
+// owner's switches whose file has key's ETag, and returns their keys: a
+// switch split copies its image. It does nothing for a key that isn't a
+// switch image, or whose file is in neither the images nor the uploads
+// bucket.
 func (o *Overrides) RejectCopies(ctx context.Context, key, reason string) ([]string, error) {
 	ref, err := imagekey.Parse(key)
 	if err != nil {
@@ -286,9 +274,8 @@ func (o *Overrides) rejectIfApproved(ctx context.Context, key, reason string) (b
 	return true, nil
 }
 
-// override moves the image at key from one status to the other. already
-// reports an image already at to, so a rerun after a partial failure
-// succeeds.
+// override reports already for an image already at to, so a rerun after a
+// partial failure succeeds.
 func (o *Overrides) override(ctx context.Context, ref imagekey.Ref, key string, from, to repository.ImageStatus, reason *string) (already bool, err error) {
 	ok, err := o.images.SetStatus(ctx, ref, key, from, to, reason)
 	if err != nil {
@@ -308,8 +295,6 @@ func (o *Overrides) override(ctx context.Context, ref imagekey.Ref, key string, 
 	return true, nil
 }
 
-// currentStatus returns the status of the image at key, failing unless an
-// item still holds it and it's at from or already at to.
 func (o *Overrides) currentStatus(ctx context.Context, ref imagekey.Ref, key string, from, to repository.ImageStatus) (repository.ImageStatus, error) {
 	status, current, err := o.images.Status(ctx, ref, key)
 	switch {

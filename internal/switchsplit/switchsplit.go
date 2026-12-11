@@ -119,8 +119,7 @@ func validate(ctx context.Context, purchases repository.BulkPurchases, req Reque
 	return errs
 }
 
-// divide returns the new switch holding req's counts from sw's purchases,
-// and what taking them does to sw's purchases. req must already be valid.
+// divide requires req to have passed validate.
 func divide(sw repository.Switch, req Request) (copied repository.Switch, changes repository.SplitChanges) {
 	taken := map[int]int{}
 	for _, e := range req.Entries {

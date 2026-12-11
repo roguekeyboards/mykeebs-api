@@ -3,10 +3,10 @@ package lookup
 // Category identifies a lookup category by name.
 type Category string
 
-// Category names, matching internal/lookup/data/.
+// Category names, one per file in data/.
 const (
-	// CategoryVisibility is listed like any other category but never
-	// validated against: [github.com/roguekeyboards/mykeebs-api/internal/repository.Visibility]
+	// CategoryVisibility is listed but never validated against, since
+	// [github.com/roguekeyboards/mykeebs-api/internal/repository.Visibility]
 	// is a closed enum.
 	CategoryVisibility                  Category = "visibility"
 	CategoryKeyboardPCBAssemblyType     Category = "keyboard_pcb_assembly_type"

@@ -1,7 +1,6 @@
-// Package consent serves the IdP consent/authorization page at GET /authorize,
-// which also handles OIDC logout requests, so MCP clients can authenticate
-// against mykeebs-api standalone without depending on mykeebs-web being deployed. The
-// page itself is built in github.com/roguekeyboards/mykeebs-consent.
+// Package consent serves the IdP consent page at GET /authorize, which also
+// handles OIDC logout requests, so MCP clients can authenticate standalone.
+// The page itself is built in github.com/roguekeyboards/mykeebs-consent.
 package consent
 
 import (
@@ -11,7 +10,8 @@ import (
 	consentpage "github.com/roguekeyboards/mykeebs-consent"
 )
 
-// Handler serves GET /authorize: mykeebs-api's IdP consent, login and logout page.
+// Handler serves the IdP consent, login and logout page. It exits the process
+// if the page can't be rendered.
 func Handler(idpConsentPublicToken, oidcIssuerBaseURL string) http.Handler {
 	page, err := consentpage.Page(consentpage.Config{
 		PublicToken:   idpConsentPublicToken,

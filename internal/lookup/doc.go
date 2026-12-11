@@ -1,7 +1,3 @@
-// Package lookup validates entity fields against approved lookup category
-// values, independent of any transport (REST, MCP). It's the one place
-// that knows which fields on which entities are open-vocabulary and which
-// lookup category each maps to;
-// [github.com/roguekeyboards/mykeebs-api/internal/repository] stays
-// data-access-only with no validation logic of its own.
+// Package lookup holds the approved lookup category values and validates
+// entity fields against them.
 package lookup

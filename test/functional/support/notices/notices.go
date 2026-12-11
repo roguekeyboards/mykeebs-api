@@ -67,9 +67,8 @@ func Listen(ctx context.Context) (*Listener, error) {
 		Resource:  queueName,
 	}.String()
 
-	// The policy is set at creation rather than afterwards: SQS can take up
-	// to a minute to apply a changed one, and a notice sent before it
-	// applies is refused.
+	// Set at creation: SQS can take a minute to apply a changed policy,
+	// refusing notices meanwhile.
 	policy, err := json.Marshal(map[string]any{
 		"Version": "2012-10-17",
 		"Statement": []map[string]any{{

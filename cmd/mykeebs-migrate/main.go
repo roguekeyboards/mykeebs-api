@@ -8,7 +8,7 @@ import (
 	"github.com/alecthomas/kong"
 )
 
-// Version is set at build time via -ldflags "-X main.Version=..." and recorded in a dump's manifest.json.
+// Version is set at build time via -ldflags "-X main.Version=...".
 var Version = "dev"
 
 func main() {

@@ -83,8 +83,6 @@ func KeyboardPCBsMap(pcbs []KeyboardPCB) map[string]KeyboardPCB {
 	return out
 }
 
-// sortedBySeq orders by seq, then id, so entries stored before they had a
-// seq (all 0) keep a stable order.
 func sortedBySeq[T any](m map[string]T, key func(T) (int, string)) []T {
 	out := make([]T, 0, len(m))
 	for _, v := range m {
@@ -119,7 +117,7 @@ type KeyboardImageEntry struct {
 	Seq  int              `dynamodbav:"seq" json:"-"`
 
 	// Status is empty on images stored before moderation; read it through
-	// [ImageStatus.Effective]. RejectionReason is set only when rejected.
+	// [ImageStatus.Effective].
 	Status          ImageStatus `dynamodbav:"status,omitempty" json:"-"`
 	RejectionReason *string     `dynamodbav:"rejection_reason,omitempty" json:"-"`
 }
@@ -130,7 +128,7 @@ type KeyboardImage struct {
 	Path    KeyboardImageKey
 	Seq     int
 
-	// Status is the entry's effective status, never empty.
+	// Status is never empty.
 	Status          ImageStatus
 	RejectionReason *string
 }
@@ -164,9 +162,8 @@ func KeyboardImagesMap(images []KeyboardImage) map[string]KeyboardImageEntry {
 	return out
 }
 
-// Keyboard is a mechanical keyboard in a user's collection. Purchase.Price
-// is the base price, excluding plates and PCBs that carry their own
-// purchase.
+// Keyboard is a mechanical keyboard. Purchase.Price is the base price,
+// excluding plates and PCBs that carry their own purchase.
 type Keyboard struct {
 	UserID string         `dynamodbav:"user_id" json:"-"`
 	ID     string         `dynamodbav:"id" json:"id"`
@@ -228,9 +225,8 @@ func (p *KeyboardPCB) Price() *float64 {
 	return p.Purchase.Price
 }
 
-// TotalCost sums the base price and every plate's and PCB's price, skipping
-// unknown ones, or returns nil if none is known. Rounded to cents, like
-// [KeycapSet.TotalCost].
+// TotalCost sums the base price and every plate's and PCB's known price,
+// rounded to cents, or returns nil if none is known.
 func (kb Keyboard) TotalCost() *float64 {
 	prices := []*float64{kb.Purchase.Price}
 	for _, p := range kb.Plates {
@@ -259,42 +255,35 @@ func (kb Keyboard) TotalCost() *float64 {
 
 // KeyboardRepository provides access to keyboards.
 type KeyboardRepository interface {
-	// List returns up to limit keyboards owned by ownerID whose Visibility
-	// is in visibilities, ordered by ID. cursor, if non-empty, resumes from
-	// a previous call's returned cursor; the returned cursor is empty when
-	// there are no more pages. Only the last page has fewer than limit,
-	// and it can be empty.
+	// List returns up to limit of ownerID's keyboards whose Visibility is
+	// in visibilities, ordered by ID. nextCursor is empty after the last
+	// page, which can be short or empty.
 	List(ctx context.Context, ownerID string, visibilities []Visibility, limit int, cursor string) (keyboards []Keyboard, nextCursor string, err error)
 
-	// Get returns the keyboard owned by ownerID with the given id, or
-	// ErrNotFound if it doesn't exist, whatever its visibility.
+	// Get ignores visibility. It returns ErrNotFound if the keyboard
+	// doesn't exist.
 	Get(ctx context.Context, ownerID, id string) (*Keyboard, error)
 
-	// Create stores kb (UserID is set from ctx, kb.ID must already be set).
-	// Returns ErrAlreadyExists on an ID collision.
+	// Create sets UserID from ctx; kb.ID must already be set. It returns
+	// ErrAlreadyExists on an ID collision.
 	Create(ctx context.Context, kb Keyboard) (*Keyboard, error)
 
-	// Update replaces the caller's keyboard (UserID is set from ctx, kb.ID
-	// must already be set to the keyboard being updated). Plates, PCBs and
-	// Images are left untouched. Returns ErrNotFound if no keyboard with
-	// that id exists for the caller.
+	// Update leaves Plates, PCBs and Images untouched. It returns
+	// ErrNotFound if the caller has no keyboard with kb.ID.
 	Update(ctx context.Context, kb Keyboard) (*Keyboard, error)
 
-	// AddPlate adds plate (plate.ID must already be set) to keyboardID's
-	// Plates with a server-assigned Seq that sorts it after every existing
-	// plate; plate.Seq is ignored. Returns the stored plate, ErrNotFound if
-	// the keyboard doesn't exist, or a wrapped duplicate-id error if
-	// plate.ID is already in use (practically unreachable given a fresh
-	// UUID).
+	// AddPlate adds plate after every existing one and returns it as
+	// stored; plate.ID must already be set and plate.Seq is ignored. It
+	// returns ErrNotFound if the keyboard doesn't exist, or a wrapped error
+	// if plate.ID is already in use.
 	AddPlate(ctx context.Context, keyboardID string, plate KeyboardPlate) (*KeyboardPlate, error)
 
-	// UpdatePlate replaces the plate matching plate.ID, keeping its Seq.
-	// Returns ErrNotFound if keyboardID or the plate doesn't exist.
+	// UpdatePlate keeps the plate's Seq. It returns ErrNotFound if
+	// keyboardID or the plate doesn't exist.
 	UpdatePlate(ctx context.Context, keyboardID string, plate KeyboardPlate) (*KeyboardPlate, error)
 
-	// DeletePlate removes plateID from keyboardID's Plates. Idempotent: a
-	// plateID not present is not an error. Returns ErrNotFound if
-	// keyboardID doesn't exist for the owner.
+	// DeletePlate is idempotent for a missing plateID. It returns
+	// ErrNotFound if keyboardID doesn't exist.
 	DeletePlate(ctx context.Context, keyboardID, plateID string) error
 
 	// AddPCB is AddPlate for PCBs.
@@ -306,44 +295,39 @@ type KeyboardRepository interface {
 	// DeletePCB is DeletePlate for PCBs.
 	DeletePCB(ctx context.Context, keyboardID, pcbID string) error
 
-	// Delete removes the caller's keyboard with the given id. Delete its image
-	// objects first: their keys are on the item. Idempotent.
+	// Delete is idempotent. Delete the image objects first: their keys are
+	// on the item.
 	Delete(ctx context.Context, id string) error
 
 	// DeleteAll removes every keyboard the caller owns. Delete their image
 	// objects first. Idempotent.
 	DeleteAll(ctx context.Context) error
 
-	// AddImage adds image (image.ImageID must be set) to the keyboard's Images
-	// map with a server-assigned Seq that sorts it after every existing image,
-	// with Status pending; image.Seq and image.Status are ignored. Returns
-	// ErrNotFound if the keyboard doesn't exist, ErrImageLimitReached if it
-	// already has MaxImagesPerItem images, or a wrapped duplicate-id error
-	// if image.ImageID is already present.
+	// AddImage adds image after every existing one, with Status pending;
+	// image.ImageID must be set, and image.Seq and image.Status are ignored.
+	// It returns ErrNotFound if the keyboard doesn't exist,
+	// ErrImageLimitReached if it already has [MaxImagesPerItem] images, or a
+	// wrapped error if image.ImageID is already present.
 	AddImage(ctx context.Context, keyboardID string, image KeyboardImage) error
 
-	// DeleteImage removes imageID from keyboardID's Images map and returns
-	// the key that was cleared, or nil if it wasn't there. Idempotent: an
-	// imageID not present is not an error. Returns ErrNotFound if keyboardID
-	// doesn't exist for the owner.
+	// DeleteImage returns the cleared key, or nil if imageID wasn't present.
+	// It returns ErrNotFound if keyboardID doesn't exist.
 	DeleteImage(ctx context.Context, keyboardID, imageID string) (*KeyboardImageKey, error)
 
-	// SetImageStatus sets the matching image's moderation status to `to` and
-	// its rejection reason to reason (cleared when nil), conditioned on Path
-	// still equalling forPath and the status still being from (a missing
-	// status counts as approved).
-	// Returns ok=false (not an error) if that condition fails or the item
-	// doesn't exist.
+	// SetImageStatus sets the image's status to `to` and its rejection
+	// reason to reason (cleared when nil), only while Path is forPath and
+	// the status is from (a missing status counts as approved). It returns
+	// ok=false, not an error, if that condition fails or the item doesn't
+	// exist.
 	SetImageStatus(ctx context.Context, ownerID, keyboardID, imageID string, forPath KeyboardImageKey, from, to ImageStatus, reason *string) (ok bool, err error)
 }
 
-// KeyboardImageKey is the object key an image is stored under in a
-// KeyboardImageStore.
+// KeyboardImageKey is a keyboard image's object key in a
+// [KeyboardImageStore].
 type KeyboardImageKey string
 
-// NewKeyboardImageKey builds the deterministic object key for imageID's
-// image within keyboardID. ownerID comes from ctx, not a parameter, so a
-// caller can't build a key addressing anyone else's prefix.
+// NewKeyboardImageKey takes the owner from ctx so a caller can't address
+// anyone else's prefix. It returns ErrNoUserID if ctx has no user.
 func NewKeyboardImageKey(ctx context.Context, keyboardID, imageID string) (KeyboardImageKey, error) {
 	ownerID, ok := apictx.UserID(ctx)
 	if !ok {

@@ -4,9 +4,7 @@ linters:
   default: standard
   settings:
     revive:
-      # Listing any rule here replaces revive's defaults rather than adding
-      # to them, so the whole default set is spelled out - otherwise
-      # configuring dot-imports alone silently disables the rest.
+      # Listing any rule replaces revive's defaults, so they're all spelled out.
       rules:
         - name: blank-imports
         - name: context-as-argument
@@ -55,16 +53,11 @@ linters:
     - unparam
   exclusions:
     rules:
-      # MCP tool handlers return propagated Go errors from ToolHandlerFor;
-      # modelcontextprotocol/go-sdk automatically converts non-nil error
-      # into CallToolResult{IsError: true} (in-band, not JSON-RPC failure).
+      # The MCP SDK turns a tool handler's error into an IsError result.
       - path: internal/mcp/
         linters:
           - nilerr
-      # Test stubs implementing a fixed signature (http.Handler, and the
-      # like) often ignore a parameter; the names still document the
-      # signature, so blanking them out reads worse than leaving them.
-      # Scoped to the one rule so tests keep the rest of revive.
+      # Test stubs keep a fixed signature's parameter names even when unused.
       - path: _test\.go
         linters:
           - revive

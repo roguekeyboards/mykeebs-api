@@ -255,9 +255,8 @@ func (r *SwitchRepository) Split(ctx context.Context, id string, copied reposito
 	return nil
 }
 
-// mapSplitConflict maps a Split TransactWriteItems cancellation to a
-// sentinel. Items are [copyPut, originalUpdate]. Returns nil if err isn't
-// a transaction cancellation.
+// mapSplitConflict maps a cancellation of [copyPut, originalUpdate] to a
+// sentinel, or nil if err isn't a transaction cancellation.
 func mapSplitConflict(err error) error {
 	txErr, ok := errors.AsType[*types.TransactionCanceledException](err)
 	if !ok {

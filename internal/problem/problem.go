@@ -14,16 +14,15 @@ type body struct {
 	BlockingBuildIDs []string       `json:"blocking_build_ids,omitempty"`
 }
 
-// InvalidParam is one field-level violation reported in a validation
-// problem's invalid_params member (RFC 9457 §3.2).
+// InvalidParam is one entry of a problem's invalid_params member (RFC 9457
+// §3.2).
 type InvalidParam struct {
 	Name   string `json:"name"`
 	Reason string `json:"reason"`
 }
 
-// Write writes an RFC 9457 application/problem+json response with the given
-// status, title, and detail. problemType should be a stable URI identifying
-// the problem category (e.g. "https://mykeebs.info/errors/internal-error").
+// Write writes an RFC 9457 application/problem+json response. problemType is a
+// stable URI naming the problem category.
 func Write(w http.ResponseWriter, status int, problemType, title, detail string) {
 	writeBody(w, status, body{
 		Type:   problemType,
@@ -33,8 +32,8 @@ func Write(w http.ResponseWriter, status int, problemType, title, detail string)
 	})
 }
 
-// ValidationFailed writes a 400 Problem response listing every field-level
-// violation in invalidParams, per RFC 9457 §3.2's invalid_params member.
+// ValidationFailed writes a 400 Problem response with invalidParams as its
+// invalid_params member.
 func ValidationFailed(w http.ResponseWriter, detail string, invalidParams []InvalidParam) {
 	writeBody(w, http.StatusBadRequest, body{
 		Type:          "https://mykeebs.info/errors/bad-request",
@@ -71,21 +70,17 @@ func Conflict(w http.ResponseWriter, detail string) {
 	Write(w, http.StatusConflict, "https://mykeebs.info/errors/conflict", "Conflict", detail)
 }
 
-// UsernameUnavailable writes a 409 Problem response for a create/update
-// whose requested username is already taken by another user. Unlike every
-// other 409 in this package it uses a distinct type URI, not
-// .../errors/conflict, so the frontend can branch on it to render the error
-// under the username field.
+// UsernameUnavailable writes a 409 Problem response for a username already
+// taken by another user, with its own type URI rather than
+// .../errors/conflict.
 func UsernameUnavailable(w http.ResponseWriter, detail string) {
 	Write(w, http.StatusConflict,
 		"https://mykeebs.info/errors/username-unavailable",
 		"Username Unavailable", detail)
 }
 
-// StillReferenced writes a 409 Problem response listing the ids of every
-// build blocking a delete in blocking_build_ids, per RFC 9457 §3.2's
-// pattern of extending Problem with an extension member (mirrors
-// ValidationFailed's invalid_params for the analogous validation case).
+// StillReferenced writes a 409 Problem response listing the builds blocking
+// a delete in its blocking_build_ids member.
 func StillReferenced(w http.ResponseWriter, detail string, blockingBuildIDs []string) {
 	writeBody(w, http.StatusConflict, body{
 		Type:             "https://mykeebs.info/errors/conflict",

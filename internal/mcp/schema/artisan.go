@@ -150,5 +150,4 @@ type DeleteArtisanImageInput struct {
 }
 
 // DeleteArtisanImageOutput is the delete_artisan_image tool's output.
-// Deleting is idempotent, so there is no payload.
 type DeleteArtisanImageOutput struct{}

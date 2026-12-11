@@ -19,15 +19,13 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// writePart writes part as JSON with status.
 func writePart(w http.ResponseWriter, status int, part any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(part)
 }
 
-// CreateKeyboardPlate returns 404 when {userId} isn't the caller or the
-// keyboard doesn't exist.
+// CreateKeyboardPlate returns a handler for POST /v1/users/{userId}/keyboards/{keyboardId}/plates.
 func CreateKeyboardPlate(keyboardRepo repository.KeyboardRepository, kr repoapi.Keyboard) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -77,8 +75,8 @@ func CreateKeyboardPlate(keyboardRepo repository.KeyboardRepository, kr repoapi.
 	}
 }
 
-// UpdateKeyboardPlate returns 404 when {userId} isn't the caller, or the
-// keyboard or plate doesn't exist.
+// UpdateKeyboardPlate returns a handler for PUT
+// /v1/users/{userId}/keyboards/{keyboardId}/plates/{plateId}.
 func UpdateKeyboardPlate(keyboardRepo repository.KeyboardRepository, kr repoapi.Keyboard) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -129,10 +127,8 @@ func UpdateKeyboardPlate(keyboardRepo repository.KeyboardRepository, kr repoapi.
 	}
 }
 
-// DeleteKeyboardPlate returns 404 when {userId} isn't the caller or the
-// keyboard doesn't exist, and 204 for a plate the keyboard doesn't have. It
-// applies the on_delete query param (default block) per
-// [cascadedelete.DeleteKeyboardPlate].
+// DeleteKeyboardPlate returns a handler for DELETE
+// /v1/users/{userId}/keyboards/{keyboardId}/plates/{plateId}.
 func DeleteKeyboardPlate(
 	keyboardRepo repository.KeyboardRepository,
 	buildRepo repository.BuildRepository,
@@ -159,7 +155,7 @@ func DeleteKeyboardPlate(
 	}
 }
 
-// CreateKeyboardPCB is CreateKeyboardPlate for PCBs.
+// CreateKeyboardPCB returns a handler for POST /v1/users/{userId}/keyboards/{keyboardId}/pcbs.
 func CreateKeyboardPCB(keyboardRepo repository.KeyboardRepository, kr repoapi.Keyboard) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -209,7 +205,8 @@ func CreateKeyboardPCB(keyboardRepo repository.KeyboardRepository, kr repoapi.Ke
 	}
 }
 
-// UpdateKeyboardPCB is UpdateKeyboardPlate for PCBs.
+// UpdateKeyboardPCB returns a handler for PUT
+// /v1/users/{userId}/keyboards/{keyboardId}/pcbs/{pcbId}.
 func UpdateKeyboardPCB(keyboardRepo repository.KeyboardRepository, kr repoapi.Keyboard) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
@@ -260,7 +257,8 @@ func UpdateKeyboardPCB(keyboardRepo repository.KeyboardRepository, kr repoapi.Ke
 	}
 }
 
-// DeleteKeyboardPCB is DeleteKeyboardPlate for PCBs.
+// DeleteKeyboardPCB returns a handler for DELETE
+// /v1/users/{userId}/keyboards/{keyboardId}/pcbs/{pcbId}.
 func DeleteKeyboardPCB(
 	keyboardRepo repository.KeyboardRepository,
 	buildRepo repository.BuildRepository,
@@ -287,8 +285,6 @@ func DeleteKeyboardPCB(
 	}
 }
 
-// writePartDeleteResult maps a part delete's outcome to a response: 409 if
-// blocked, 200 with the deleted build ids on cascade, 204 otherwise.
 func writePartDeleteResult(
 	w http.ResponseWriter, r *http.Request, result cascadedelete.Result, err error,
 	onDelete cascadedelete.OnDelete, kind string, logFields ...any,

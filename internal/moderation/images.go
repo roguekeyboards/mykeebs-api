@@ -83,7 +83,6 @@ func (i *Images) Status(ctx context.Context, ref imagekey.Ref, key string) (stat
 	return "", false, fmt.Errorf("unhandled entity %q", ref.Entity)
 }
 
-// absent maps a missing item to not current, and passes other errors on.
 func absent(err error) (repository.ImageStatus, bool, error) {
 	if errors.Is(err, repository.ErrNotFound) {
 		return "", false, nil
@@ -91,9 +90,8 @@ func absent(err error) (repository.ImageStatus, bool, error) {
 	return "", false, err
 }
 
-// SetStatus moves the image at key from one status to another, with the
-// conditional write each repository provides. ok is false when the slot
-// no longer holds key or its status is no longer from.
+// SetStatus moves the image at key from one status to another. ok is false
+// when the slot no longer holds key or its status is no longer from.
 func (i *Images) SetStatus(ctx context.Context, ref imagekey.Ref, key string, from, to repository.ImageStatus, reason *string) (ok bool, err error) {
 	switch ref.Entity {
 	case imagekey.Keyboard:

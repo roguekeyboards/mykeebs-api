@@ -12,7 +12,6 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// verifyStatus is the per-item outcome.
 type verifyStatus string
 
 const (
@@ -23,7 +22,6 @@ const (
 	statusImageHashMismatch  verifyStatus = "IMAGE_HASH_MISMATCH"
 )
 
-// verifyResult is one line of the report.
 type verifyResult struct {
 	entity string
 	oldID  string
@@ -32,8 +30,7 @@ type verifyResult struct {
 	detail string
 }
 
-// Run executes verify and prints a per-item report, exiting non-zero if
-// anything is not OK.
+// Run prints a per-item report and fails if any item isn't OK.
 func (c *VerifyCmd) Run(ctx context.Context) error {
 	token, err := resolveToken(c.Token, c.Issuer)
 	if err != nil {
@@ -95,8 +92,7 @@ func (c *VerifyCmd) Run(ctx context.Context) error {
 	return nil
 }
 
-// jsonScalars parses raw and drops id, user_id, every currency key and
-// dropKeys, leaving what a user supplied.
+// jsonScalars drops id, user_id, every currency key and dropKeys.
 func jsonScalars(raw []byte, dropKeys ...string) (map[string]any, error) {
 	var v map[string]any
 	if err := json.Unmarshal(raw, &v); err != nil {
@@ -109,8 +105,7 @@ func jsonScalars(raw []byte, dropKeys ...string) (map[string]any, error) {
 	return v, nil
 }
 
-// dropCurrency removes every currency key: it comes from the owner's
-// profile, which is checked on its own and which a dump may not have.
+// dropCurrency removes every currency key, since currency comes from the owner's profile.
 func dropCurrency(v any) {
 	switch t := v.(type) {
 	case map[string]any:
@@ -140,9 +135,6 @@ func compareScalars(dumpRaw, liveRaw []byte, dropKeys ...string) (bool, string) 
 	return false, "scalar fields differ from the dump"
 }
 
-// compareKeycapSets compares a keycap set's supplied fields, its kits in order
-// and its primary kit, through mapped's old-to-new kit ids. Kit images are
-// left to verifyKitImages.
 func compareKeycapSets(dumpRaw, liveRaw []byte, mapped *mappedKeycaps) (bool, string) {
 	var dump, live map[string]any
 	if err := json.Unmarshal(dumpRaw, &dump); err != nil {
@@ -188,9 +180,7 @@ func compareKeycapSets(dumpRaw, liveRaw []byte, mapped *mappedKeycaps) (bool, st
 	return compareScalars(dumpRaw, liveRaw, "order_status", "total_cost")
 }
 
-// compareKeyboards compares a keyboard's supplied fields after upgrading a
-// legacy dump. Part ids are server-generated and total_cost is derived, so
-// neither is compared; parts are compared in order.
+// compareKeyboards skips part ids and total_cost, which the server sets.
 func compareKeyboards(dumpRaw, liveRaw []byte) (bool, string) {
 	dumpRaw, err := upgradeKeyboardJSON(dumpRaw)
 	if err != nil {
@@ -253,8 +243,6 @@ func verifyKeyboards(ctx context.Context, client *apiClient, dumpDir string, m *
 	return out
 }
 
-// verifySingleImageItems verifies the collection dumped under sub, whose items
-// have a single image slot.
 func verifySingleImageItems(ctx context.Context, client *apiClient, dumpDir, sub, entity string, ids map[string]*mappedEntity) []verifyResult {
 	var out []verifyResult
 	for oldID, mapped := range ids {
@@ -397,8 +385,7 @@ func verifyArtisans(ctx context.Context, client *apiClient, dumpDir string, m *i
 	return out
 }
 
-// compareKeycapSetRef checks that the live item points at the restored copy
-// of the dumped one's keycap set. Returns "" on match.
+// compareKeycapSetRef returns "" on a match.
 func compareKeycapSetRef(dumpRaw, liveRaw []byte, m *idMap) string {
 	type withKeycapSet struct {
 		KeycapSet *api.KeycapSetRef `json:"keycap_set"`
@@ -465,8 +452,7 @@ func verifyBuilds(ctx context.Context, client *apiClient, dumpDir string, m *idM
 	return out
 }
 
-// compareBuildRefs checks that the live build's remapped references match what
-// the id map says they should be. Returns "" on match.
+// compareBuildRefs returns "" on a match.
 func compareBuildRefs(dump, live api.Build, m *idMap) string {
 	dumpType := dump.BuildType
 	if dumpType == "" {
@@ -577,8 +563,7 @@ func compareBuildRefs(dump, live api.Build, m *idMap) string {
 	return ""
 }
 
-// comparePartRef checks a build's plate or PCB ref against the keyboard's
-// part id map. Returns "" on match.
+// comparePartRef returns "" on a match.
 func comparePartRef(field string, dump, live *string, ids map[string]string) string {
 	switch {
 	case dump == nil && live == nil:
@@ -627,8 +612,6 @@ func flattenKits(p *[]api.BuildKeycapSetRef) []api.BuildKeycapKitEntry {
 	return out
 }
 
-// verifyArrayImages checks that the live entity has one image per dump
-// manifest entry, matched by the id map, each hash-matching the dump.
 func verifyArrayImages(ctx context.Context, itemDir string, liveBody []byte, mapped *mappedEntity) (verifyStatus, string) {
 	manifestPath := filepath.Join(itemDir, "images", "images.manifest.json")
 	var manifest []imageManifestEntry
@@ -666,8 +649,6 @@ func verifyArrayImages(ctx context.Context, itemDir string, liveBody []byte, map
 	return statusOK, ""
 }
 
-// verifyKitImages checks each live kit's image against its dumped kit's,
-// both ways.
 func verifyKitImages(ctx context.Context, setDir string, liveBody []byte, mapped *mappedKeycaps) (verifyStatus, string) {
 	var live struct {
 		Kits []struct {
@@ -700,8 +681,6 @@ func verifyKitImages(ctx context.Context, setDir string, liveBody []byte, mapped
 	return statusOK, ""
 }
 
-// verifySingleImage checks a single-slot image (switch/EC part/profile) against
-// liveURL. name is "image" or "avatar".
 func verifySingleImage(ctx context.Context, dir, name, liveURL string) (verifyStatus, string) {
 	manifestPath := filepath.Join(dir, name+".manifest.json")
 	if _, err := os.Stat(manifestPath); os.IsNotExist(err) {
@@ -720,7 +699,6 @@ func verifySingleImage(ctx context.Context, dir, name, liveURL string) (verifySt
 	return checkURLHash(ctx, liveURL, entry.SHA256)
 }
 
-// checkURLHash downloads url and compares the bytes' SHA-256 to wantSHA.
 func checkURLHash(ctx context.Context, url, wantSHA string) (verifyStatus, string) {
 	data, _, err := downloadImage(ctx, url)
 	if err != nil {

@@ -9,9 +9,8 @@ import (
 	logpkg "github.com/roguekeyboards/mykeebs-api/internal/log"
 )
 
-// Logging generates a request ID, builds a request-scoped slog.Logger, and
-// logs once at request start and once at request end (status/duration).
-// Per-internal-call logging is deliberately not done here to avoid noise.
+// Logging puts a request-scoped logger carrying a new request ID on the
+// context, and logs the request's start and its end with status and duration.
 func Logging(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requestID := uuid.NewString()
@@ -49,8 +48,7 @@ func (r *statusRecorder) WriteHeader(status int) {
 	r.ResponseWriter.WriteHeader(status)
 }
 
-// headerWritten reports whether w has already sent a response header. Only
-// the *statusRecorder Logging installs can report true.
+// headerWritten reports true only for the *statusRecorder Logging installs.
 func headerWritten(w http.ResponseWriter) bool {
 	rec, ok := w.(*statusRecorder)
 	return ok && rec.written

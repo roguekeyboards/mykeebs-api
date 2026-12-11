@@ -4,9 +4,8 @@ import (
 	"math"
 )
 
-// BulkPurchase is one order of a switch or EC part: where, how much and how
-// many, plus its order lifecycle. Price is the total for Quantity units,
-// not a per-unit price.
+// BulkPurchase is one order of a switch or EC part. Price is the total for
+// Quantity units, not a per-unit price.
 type BulkPurchase struct {
 	Vendor                *string  `dynamodbav:"vendor,omitempty" json:"vendor,omitempty"`
 	Price                 *float64 `dynamodbav:"price,omitempty" json:"price,omitempty"`

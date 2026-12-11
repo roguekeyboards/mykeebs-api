@@ -11,19 +11,14 @@ import (
 	"time"
 )
 
-// impersonationPath is where the Stytch dashboard's "Impersonate user" sends
-// its token: the path of the project's default Login redirect URL.
+// impersonationPath must be the path of the Stytch project's default Login redirect URL.
 const impersonationPath = "/impersonate"
 
-// sessionPath is where the impersonation page posts the session it got.
 const sessionPath = "/impersonate/session"
 
-// impersonationPage swaps the token in the redirect for a session JWT. Only
-// Stytch's browser SDK can do that without the project secret, and only from
-// a page on one of the project's authorized SDK domains. It loads the SDK
-// from jsDelivr rather than a copy kept here, and revokes the session once it
-// has the JWT: mykeebs-api checks the JWT itself, which still works until it
-// expires.
+// impersonationPage exchanges the redirect's token for a session JWT, which only
+// Stytch's browser SDK can do without the project secret. Revoking the session
+// leaves the JWT valid until it expires.
 var impersonationPage = template.Must(template.New("impersonate").Parse(`<!doctype html>
 <meta charset=utf-8><title>mykeebs-migrate</title>
 <body style="font-family:system-ui;margin:4rem auto;max-width:32rem"><p id=msg>Exchanging the impersonation token...</p>
@@ -47,8 +42,6 @@ msg.textContent = result.error ? 'Failed: ' + result.error
   : 'The terminal rejected the session.';
 </script>`))
 
-// impersonate waits on localhost:port for the redirect a Stytch dashboard
-// impersonation opens, and returns the session JWT the page exchanged it for.
 func impersonate(ctx context.Context, issuer, publicToken string, port int) (string, error) {
 	lc := net.ListenConfig{}
 	ln, err := lc.Listen(ctx, "tcp", fmt.Sprintf("localhost:%d", port))
@@ -73,9 +66,8 @@ func impersonate(ctx context.Context, issuer, publicToken string, port int) (str
 	return jwt, nil
 }
 
-// waitForSession serves the impersonation page on ln and returns the session
-// JWT it posts back. The post must carry the nonce the page was rendered
-// with, so another page in the browser can't hand over a token of its own.
+// waitForSession requires the nonce the page was rendered with, so another page
+// in the browser can't hand over a token of its own.
 func waitForSession(ctx context.Context, ln net.Listener, issuer, publicToken string) (string, error) {
 	nonce, err := randomURLSafe(24)
 	if err != nil {
@@ -86,7 +78,6 @@ func waitForSession(ctx context.Context, ln net.Listener, issuer, publicToken st
 		err error
 	}
 	done := make(chan result, 1)
-	// A second post (a reloaded tab) is refused rather than blocking.
 	send := func(r result) bool {
 		select {
 		case done <- r:
@@ -134,7 +125,7 @@ func waitForSession(ctx context.Context, ln net.Listener, issuer, publicToken st
 
 	srv := &http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: mux}
 	go func() { _ = srv.Serve(ln) }()
-	//nolint:contextcheck // shutdown deliberately uses a fresh ctx so it can drain after the caller's ctx is cancelled.
+	//nolint:contextcheck // shutdown must outlive the caller's ctx.
 	defer func() {
 		shutCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()

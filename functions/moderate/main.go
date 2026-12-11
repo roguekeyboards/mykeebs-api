@@ -1,5 +1,6 @@
-// Command moderate is the moderation function: S3 invokes it for each
-// image uploaded to the uploads bucket. See internal/moderation.
+// Command moderate wires
+// [github.com/roguekeyboards/mykeebs-api/internal/moderation] to the Lambda
+// that S3 invokes for each upload to the uploads bucket.
 package main
 
 import (

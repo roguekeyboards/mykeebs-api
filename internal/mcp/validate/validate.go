@@ -1,9 +1,6 @@
 // Package validate checks MCP tool input against the rules api/openapi.yaml
-// states, which REST's request validator enforces before a handler runs and
-// MCP has no equivalent for. Each input type in
-// [github.com/roguekeyboards/mykeebs-api/internal/mcp/schema] states its
-// own rules in a Validate method; approved lookup values are checked
-// separately by [github.com/roguekeyboards/mykeebs-api/internal/lookup].
+// states. Approved lookup values are checked by
+// [github.com/roguekeyboards/mykeebs-api/internal/lookup] instead.
 package validate
 
 import (

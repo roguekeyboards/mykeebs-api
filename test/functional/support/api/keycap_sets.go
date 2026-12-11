@@ -18,9 +18,8 @@ func NewKeycapSetsClient() *KeycapSetsClient {
 	return &KeycapSetsClient{client: NewClient()}
 }
 
-// List calls GET /v1/users/{ownerID}/keycap-sets. limit, if >= 0, is sent as
-// the limit query parameter; a negative limit omits it entirely, letting the
-// server apply its default.
+// List calls GET /v1/users/{ownerID}/keycap-sets. A negative limit omits the
+// limit query parameter.
 func (c *KeycapSetsClient) List(ctx context.Context, ownerID, token string, limit int) (*http.Response, error) {
 	path := "/v1/users/" + ownerID + "/keycap-sets"
 	if limit >= 0 {
@@ -44,14 +43,12 @@ func (c *KeycapSetsClient) Get(ctx context.Context, ownerID, id, token string) (
 	return c.client.Do(ctx, http.MethodGet, "/v1/users/"+ownerID+"/keycap-sets/"+id, token, nil)
 }
 
-// Create calls POST /v1/users/{ownerID}/keycap-sets with body as the raw
-// JSON request body.
+// Create calls POST /v1/users/{ownerID}/keycap-sets.
 func (c *KeycapSetsClient) Create(ctx context.Context, ownerID, token, body string) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodPost, "/v1/users/"+ownerID+"/keycap-sets", token, bytes.NewBufferString(body))
 }
 
-// Update calls PUT /v1/users/{ownerID}/keycap-sets/{keycapSetId} with body
-// as the raw JSON request body.
+// Update calls PUT /v1/users/{ownerID}/keycap-sets/{keycapSetId}.
 func (c *KeycapSetsClient) Update(ctx context.Context, ownerID, id, token, body string) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodPut, "/v1/users/"+ownerID+"/keycap-sets/"+id, token, bytes.NewBufferString(body))
 }
@@ -70,14 +67,12 @@ func (c *KeycapSetsClient) DeleteWithOnDelete(ctx context.Context, ownerID, id, 
 	return c.client.Do(ctx, http.MethodDelete, path, token, nil)
 }
 
-// CreateKit calls POST /v1/users/{ownerID}/keycap-sets/{setID}/kits with
-// body as the raw JSON request body.
+// CreateKit calls POST /v1/users/{ownerID}/keycap-sets/{setID}/kits.
 func (c *KeycapSetsClient) CreateKit(ctx context.Context, ownerID, setID, token, body string) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodPost, "/v1/users/"+ownerID+"/keycap-sets/"+setID+"/kits", token, bytes.NewBufferString(body))
 }
 
-// UpdateKit calls PUT /v1/users/{ownerID}/keycap-sets/{setID}/kits/{kitID}
-// with body as the raw JSON request body.
+// UpdateKit calls PUT /v1/users/{ownerID}/keycap-sets/{setID}/kits/{kitID}.
 func (c *KeycapSetsClient) UpdateKit(ctx context.Context, ownerID, setID, kitID, token, body string) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodPut, "/v1/users/"+ownerID+"/keycap-sets/"+setID+"/kits/"+kitID, token, bytes.NewBufferString(body))
 }
@@ -97,8 +92,7 @@ func (c *KeycapSetsClient) DeleteKitWithOnDelete(ctx context.Context, ownerID, s
 	return c.client.Do(ctx, http.MethodDelete, path, token, nil)
 }
 
-// SetKitImage calls POST /v1/users/{ownerID}/keycap-sets/{setID}/kits/{kitID}/image
-// with body as the raw JSON request body.
+// SetKitImage calls POST /v1/users/{ownerID}/keycap-sets/{setID}/kits/{kitID}/image.
 func (c *KeycapSetsClient) SetKitImage(ctx context.Context, ownerID, setID, kitID, token, body string) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodPost, "/v1/users/"+ownerID+"/keycap-sets/"+setID+"/kits/"+kitID+"/image", token, bytes.NewBufferString(body))
 }

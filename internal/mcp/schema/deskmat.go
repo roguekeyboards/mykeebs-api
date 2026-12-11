@@ -64,8 +64,7 @@ type DeleteDeskmatInput struct {
 	DeskmatID string `json:"deskmat_id" jsonschema:"the id of the deskmat to delete"`
 }
 
-// DeleteDeskmatOutput is the delete_deskmat tool output. Deleting is
-// idempotent, so there is no payload.
+// DeleteDeskmatOutput is the delete_deskmat tool output.
 type DeleteDeskmatOutput struct{}
 
 // DeskmatInput is the writable half of a deskmat, shared by create_deskmat
@@ -162,5 +161,4 @@ type DeleteDeskmatImageInput struct {
 }
 
 // DeleteDeskmatImageOutput is the delete_deskmat_image tool's output.
-// Deleting is idempotent, so there is no payload.
 type DeleteDeskmatImageOutput struct{}

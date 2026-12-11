@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Builds the mykeebs-migrate CLI into bin/. sam build only packages the Lambda, so
-# this standalone operational tool needs its own build step.
+# Builds the mykeebs-migrate CLI into bin/, which sam build doesn't.
 set -euo pipefail
 
 version="$(git describe --tags --always --dirty 2>/dev/null || echo dev)"

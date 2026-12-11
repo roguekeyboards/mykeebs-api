@@ -1,10 +1,7 @@
 # shellcheck shell=bash disable=SC2034
-# Sourced by setup.sh, deploy.sh and teardown.sh. Resolves the <env> argument
-# to its samconfig.toml section and exits unless the active AWS credentials
-# belong to the account that section deploys to.
-#
-# Sets MYKEEBS_ENV, STACK_NAME, REGION, S3_BUCKET, REPO_URI and REPO_NAME for the
-# caller (hence SC2034 disabled above).
+# Resolves the <env> argument to its samconfig.toml section and exits unless
+# the active AWS credentials belong to the account that section deploys to.
+# Sets MYKEEBS_ENV, STACK_NAME, REGION, S3_BUCKET, REPO_URI and REPO_NAME.
 
 MYKEEBS_ENV="${1:-dev-$(whoami)}"
 

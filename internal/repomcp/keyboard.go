@@ -9,9 +9,8 @@ import (
 // reports only HasImages, never a signed URL.
 type Keyboard struct{}
 
-// ToMCP maps a repository.Keyboard to its MCP tool shape. The owner always
-// sees their own prices (purchase.price, each part's purchase.price,
-// total_cost); a non-owner sees them only if ownerPrefs.ShowPriceToOthers.
+// ToMCP shows prices (purchase.price, each part's purchase.price, total_cost) to the owner
+// always, and to anyone else only if ownerPrefs.ShowPriceToOthers.
 func (k Keyboard) ToMCP(kb repository.Keyboard, isOwner bool, ownerPrefs repository.ProfilePreferences) schema.Keyboard {
 	out := schema.Keyboard{
 		ID:         kb.ID,
@@ -35,12 +34,8 @@ func (k Keyboard) ToMCP(kb repository.Keyboard, isOwner bool, ownerPrefs reposit
 	return out
 }
 
-// ToMCPSummary lifts order_status out of purchase, so a keyboard still on
-// order is visible while browsing a list. TotalCost rather than the base
-// price, so a keyboard with priced parts doesn't list low. It's shown per
-// ownerPrefs.ShowPriceToMe (owner) or ownerPrefs.ShowPriceToOthers
-// (non-owner) - unlike [Keyboard.ToMCP], the owner isn't unconditionally
-// shown it here.
+// ToMCPSummary lifts order_status out of purchase, and shows TotalCost rather than the base
+// price per ownerPrefs.ShowPriceToMe (owner) or ownerPrefs.ShowPriceToOthers (non-owner).
 func (k Keyboard) ToMCPSummary(kb repository.Keyboard, isOwner bool, ownerPrefs repository.ProfilePreferences) schema.KeyboardSummary {
 	summary := schema.KeyboardSummary{
 		ID:          kb.ID,
@@ -181,10 +176,7 @@ func (k Keyboard) purchaseToMCP(p repository.KeyboardPurchase, isOwner bool, own
 	return out
 }
 
-// FromMCP maps a create_keyboard/update_keyboard tool argument to its
-// repository shape. ID and UserID are left unset: the caller sets ID, and
-// UserID comes from ctx in the repository layer. Plates and PCBs have
-// their own tools, so the input carries neither.
+// FromMCP leaves ID, UserID, Plates and PCBs unset.
 func (k Keyboard) FromMCP(in schema.KeyboardInput) repository.Keyboard {
 	return repository.Keyboard{
 		Brand:      in.Brand,
@@ -221,7 +213,7 @@ func (k Keyboard) materialColorFromMCP(mc *schema.KeyboardMaterialColor) reposit
 	}
 }
 
-// PlateFromMCP maps a plate tool argument. ID is left for the caller to set.
+// PlateFromMCP leaves ID unset.
 func (k Keyboard) PlateFromMCP(in schema.KeyboardPlateInput) repository.KeyboardPlate {
 	return repository.KeyboardPlate{
 		Material:  in.Material,
@@ -231,7 +223,7 @@ func (k Keyboard) PlateFromMCP(in schema.KeyboardPlateInput) repository.Keyboard
 	}
 }
 
-// PCBFromMCP maps a PCB tool argument. ID is left for the caller to set.
+// PCBFromMCP leaves ID unset.
 func (k Keyboard) PCBFromMCP(in schema.KeyboardPCBInput) repository.KeyboardPCB {
 	return repository.KeyboardPCB{
 		Thickness:    in.Thickness,

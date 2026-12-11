@@ -8,14 +8,8 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// ValidateKeyboard returns every field on kb that isn't an approved value
-// for its lookup category. An unset field is skipped, not treated as
-// invalid.
-//
-// An already-invalid size is never cross-checked against Layout's approved
-// sizes: that check would always fail too, reporting a second, misleading
-// error blaming a perfectly valid layout instead of the real problem (size
-// itself).
+// ValidateKeyboard returns a [FieldError] for each set field on kb that isn't an
+// approved lookup value. Layout is checked against size only if size is valid.
 func ValidateKeyboard(ctx context.Context, kb repository.Keyboard) []FieldError {
 	var checks []fieldCheck
 	add := func(field string, value *string, category Category) {
@@ -51,9 +45,6 @@ func ValidateKeyboard(ctx context.Context, kb repository.Keyboard) []FieldError 
 	return fieldErrs
 }
 
-// validateKeyboardLayout also cross-checks layout's sizes against
-// CategoryKeyboardSize, so a keyboard can't pass its layout-vs-size check
-// against a size that was never itself approved.
 func validateKeyboardLayout(ctx context.Context, size *string, layout string) *FieldError {
 	category := CategoryKeyboardLayout
 
@@ -78,8 +69,8 @@ func validateKeyboardLayout(ctx context.Context, size *string, layout string) *F
 	return nil
 }
 
-// ValidateKeyboardPlate returns every field on p that isn't an approved
-// value for its lookup category. An unset field is skipped.
+// ValidateKeyboardPlate returns a [FieldError] for each set field on p that
+// isn't an approved lookup value.
 func ValidateKeyboardPlate(ctx context.Context, p repository.KeyboardPlate) []FieldError {
 	checks := []fieldCheck{{Field: "material", Value: p.Material, Category: CategoryKeyboardPlateMaterial}}
 	checks = appendPartPurchaseChecks(checks, p.Purchase)
@@ -87,8 +78,8 @@ func ValidateKeyboardPlate(ctx context.Context, p repository.KeyboardPlate) []Fi
 	return validateFields(ctx, checks)
 }
 
-// ValidateKeyboardPCB returns every field on p that isn't an approved value
-// for its lookup category. An unset field is skipped.
+// ValidateKeyboardPCB returns a [FieldError] for each set field on p that
+// isn't an approved lookup value.
 func ValidateKeyboardPCB(ctx context.Context, p repository.KeyboardPCB) []FieldError {
 	var checks []fieldCheck
 	for _, c := range []struct {

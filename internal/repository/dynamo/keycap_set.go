@@ -304,7 +304,6 @@ func (r *KeycapSetRepository) UpdateKit(ctx context.Context, setID string, kit r
 	if !ok {
 		return nil, repository.ErrNotFound
 	}
-	// name/purchase only, so image_path is left untouched.
 	update := expression.
 		Set(field(kitPath, "name"), expression.Value(kit.Name)).
 		Set(field(kitPath, "purchase"), expression.Value(kit.Purchase))

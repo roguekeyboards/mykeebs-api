@@ -7,7 +7,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support"
 )
 
-// SeedProfileOptions is the fixture shape for SeedProfile. Only Username is
+// SeedProfileOptions is the fixture for [SeedProfile]. Only Username is
 // required.
 type SeedProfileOptions struct {
 	Username        string

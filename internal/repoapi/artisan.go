@@ -15,13 +15,8 @@ type Artisan struct {
 	KeycapSetRepo repository.KeycapSetRepository
 }
 
-// ToAPI maps a repository.Artisan to its wire representation. The owner
-// always sees their own purchase.price; a non-owner sees it only if
-// ownerPrefs.ShowPriceToOthers. keycap_set is resolved from the owner's
-// keycap sets and left out when that set no longer exists. Returns an error
-// if a stored purchase date doesn't match dateLayout, the keycap set can't
-// be read, or the image fails to sign. usage is what the owner's current
-// builds use.
+// ToAPI shows purchase.price to the owner always, and to anyone else only if
+// ownerPrefs.ShowPriceToOthers. keycap_set is left out when that set no longer exists.
 func (a Artisan) ToAPI(
 	ctx context.Context, art repository.Artisan, isOwner bool, ownerPrefs repository.ProfilePreferences, usage availability.Usage,
 ) (api.Artisan, error) {

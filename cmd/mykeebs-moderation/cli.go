@@ -95,7 +95,6 @@ func (c *RejectionsCmd) Run(ctx context.Context, st *stack) error {
 	return nil
 }
 
-// reviewColumn describes how r was reviewed.
 func reviewColumn(r moderation.Rejection) string {
 	switch {
 	case r.Review == nil:
@@ -110,19 +109,15 @@ func reviewColumn(r moderation.Rejection) string {
 	return r.Review.Action + " " + r.Review.Time.Local().Format(time.DateTime)
 }
 
-// logRetention is ModerateFunctionLogGroup's RetentionInDays in
-// template.yaml: --since can't usefully reach further back.
+// logRetention must match ModerateFunctionLogGroup's RetentionInDays in template.yaml.
 const logRetention = 60 * 24 * time.Hour
 
-// defaultSince covers every rejected file not yet deleted: the lifecycle
-// rule deletes at the first midnight UTC after expiryDays, so a file can
-// outlive that by up to a day. It's capped at logRetention.
+// defaultSince adds a day, since the lifecycle rule deletes at the first
+// midnight UTC after expiryDays.
 func defaultSince(expiryDays int) string {
 	return fmt.Sprintf("%dd", min(expiryDays+1, int(logRetention/(24*time.Hour))))
 }
 
-// parseSince reads a --since value: whole days as "7d", or anything
-// time.ParseDuration accepts, up to logRetention.
 func parseSince(s string) (time.Duration, error) {
 	var d time.Duration
 	if days, ok := strings.CutSuffix(s, "d"); ok {
@@ -259,9 +254,7 @@ func (c *RejectCmd) Run(ctx context.Context, st *stack) error {
 	return err
 }
 
-// keyArg returns the object key an argument names: the key itself, or an
-// image link such as the signed URL the site loads it from, expired or
-// not. A link's path is the key, after the bucket for a path-style one.
+// keyArg accepts an object key or any link to it, expired or not.
 func keyArg(arg, bucket string) (string, error) {
 	if !strings.HasPrefix(arg, "https://") && !strings.HasPrefix(arg, "http://") {
 		return arg, nil
@@ -364,7 +357,6 @@ func (c *RedriveCmd) Run(ctx context.Context, st *stack) error {
 	return nil
 }
 
-// openBrowser opens url in the system browser, ignoring failures.
 func openBrowser(ctx context.Context, url string) {
 	var name string
 	var args []string

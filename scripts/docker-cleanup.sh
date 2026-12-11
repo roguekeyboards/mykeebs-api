@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Deletes what sam build and sam deploy leave in the local Docker store: the
 # per-deploy <repo>:<function>-<hash>-latest tags of images no longer current,
-# untagged images, and build cache beyond a fixed size. CI runners are thrown
-# away after each job, so it does nothing there. A failed step only warns: the
-# deploy before it has already succeeded.
+# untagged images, and build cache beyond a fixed size. Skipped in CI, whose
+# runners are thrown away. A failed step only warns: the deploy succeeded.
 set -uo pipefail
 
 [[ -n "${CI:-}" ]] && exit 0

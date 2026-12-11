@@ -21,15 +21,12 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// The rejection reasons for an image that can never be moderated, as
-// opposed to one a label rejected.
 const (
 	reasonNotWebP       = "not_webp"
 	reasonTooLarge      = "too_large"
 	reasonUnprocessable = "unprocessable"
 )
 
-// s3API is the subset of the S3 client the moderator and Overrides use.
 type s3API interface {
 	HeadObject(ctx context.Context, in *s3.HeadObjectInput, opts ...func(*s3.Options)) (*s3.HeadObjectOutput, error)
 	GetObject(ctx context.Context, in *s3.GetObjectInput, opts ...func(*s3.Options)) (*s3.GetObjectOutput, error)
@@ -42,8 +39,6 @@ type invalidator interface {
 	Invalidate(ctx context.Context, paths ...string) error
 }
 
-// rekognitionAPI is the subset of the Rekognition client the moderator
-// uses.
 type rekognitionAPI interface {
 	DetectModerationLabels(ctx context.Context, in *rekognition.DetectModerationLabelsInput, opts ...func(*rekognition.Options)) (*rekognition.DetectModerationLabelsOutput, error)
 }
@@ -97,8 +92,8 @@ func (m *Moderator) moderate(ctx context.Context, key string) error {
 		return nil
 	}
 
-	// Read first: a deleted, replaced, duplicate or already-decided image
-	// isn't sent to Rekognition again.
+	// Read first, so a deleted, replaced or already-decided image isn't sent
+	// to Rekognition again.
 	status, current, err := m.images.Status(ctx, ref, key)
 	if err != nil {
 		return fmt.Errorf("reading the status of %q: %w", key, err)
@@ -224,8 +219,6 @@ func (m *Moderator) detect(ctx context.Context, key string, data []byte) (*rekog
 	return out, nil
 }
 
-// unmoderatableReason is the rejection reason for err if it marks an image
-// that can never be moderated, or "" if it doesn't.
 func unmoderatableReason(err error) string {
 	switch {
 	case errors.Is(err, errNotWebP):

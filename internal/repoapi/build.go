@@ -28,14 +28,9 @@ type Build struct {
 	ArtisanRepo    repository.ArtisanRepository
 }
 
-// ToAPI resolves every part the build references into a denormalized
-// object, so a client can render the build without follow-up requests. A
-// part that can't be resolved, any other repository error, a malformed
-// BuildDate, or an image failing to sign fails it.
-//
-// The owner always sees Stabs.Price and TotalCost; anyone else only if
-// ownerPrefs.ShowPriceToOthers. Every part belongs to the build's owner, so
-// ownerPrefs governs prices across the whole build.
+// ToAPI resolves every part the build references into a denormalized object, and fails if
+// any part can't be resolved. The owner always sees prices; anyone else only if
+// ownerPrefs.ShowPriceToOthers.
 func (b Build) ToAPI(ctx context.Context, build repository.Build, isOwner bool, ownerPrefs repository.ProfilePreferences) (api.Build, error) {
 	showPrice := ownerPrefs.ShowPriceSingle(isOwner)
 	buildDate, err := b.dateToAPI(build.BuildDate)
@@ -265,8 +260,6 @@ func (b Build) keycapKitEntriesToRepo(entries *[]api.BuildKeycapKitEntry) []repo
 	return out
 }
 
-// keyboardRefToAPI resolves keyboardID into a denormalized reference plus
-// the keyboard itself.
 func (b Build) keyboardRefToAPI(
 	ctx context.Context, ownerID, keyboardID string,
 ) (api.BuildKeyboardRef, *repository.Keyboard, error) {
@@ -385,11 +378,8 @@ func (b Build) switchEntriesResolvedToAPI(
 	return &out, sumKnownCosts(costs...), nil
 }
 
-// keycapSetRefsToAPI groups entries by keycap set, in the order each set
-// first appears, and resolves each set and its kits into a denormalized
-// reference via one KeycapSetRepo.Get per set, run concurrently across
-// sets. A kit listed more than once appears, and is priced, once. Also
-// returns the summed price across kits with a known price.
+// keycapSetRefsToAPI groups entries by keycap set, in the order each set first appears. A kit
+// listed more than once appears, and is priced, once. It also returns the summed known price.
 func (b Build) keycapSetRefsToAPI(
 	ctx context.Context, ownerID string, entries []repository.BuildKeycapKitEntry,
 ) (*[]api.BuildKeycapSetRef, *float64, error) {
@@ -429,8 +419,6 @@ func (b Build) keycapSetRefsToAPI(
 	return &out, sumKnownCosts(slices.Concat(costs...)...), nil
 }
 
-// keycapSetRefToAPI resolves setID and the given kits within it, returning
-// each kit's price alongside.
 func (b Build) keycapSetRefToAPI(
 	ctx context.Context, ownerID, setID string, kitIDs []string,
 ) (api.BuildKeycapSetRef, []*float64, error) {

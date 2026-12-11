@@ -20,7 +20,7 @@ type DynamoTable struct {
 }
 
 // NewDynamoTable returns a DynamoTable for tableName at
-// support.DynamoDBEndpointURL().
+// [support.DynamoDBEndpointURL].
 func NewDynamoTable(ctx context.Context, tableName string) *DynamoTable {
 	endpoint := support.DynamoDBEndpointURL()
 
@@ -42,8 +42,7 @@ func NewDynamoTable(ctx context.Context, tableName string) *DynamoTable {
 	return &DynamoTable{client: client, tableName: tableName}
 }
 
-// PutItem marshals item with attributevalue and writes it to the table,
-// overwriting any existing item at the same key.
+// PutItem overwrites any existing item at the same key.
 func (t *DynamoTable) PutItem(ctx context.Context, item any) error {
 	av, err := attributevalue.MarshalMap(item)
 	if err != nil {
@@ -57,8 +56,7 @@ func (t *DynamoTable) PutItem(ctx context.Context, item any) error {
 	return err
 }
 
-// DeleteItem deletes the item at key, a map of string key attributes. A
-// missing item is not an error.
+// DeleteItem deletes the item at key. A missing item is not an error.
 func (t *DynamoTable) DeleteItem(ctx context.Context, key map[string]string) error {
 	avKey := make(map[string]types.AttributeValue, len(key))
 	for k, v := range key {

@@ -7,8 +7,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// ErrMissing means the route isn't wrapped in
-// [github.com/roguekeyboards/mykeebs-api/internal/middleware.OwnerPreferences].
+// ErrMissing means ctx carries no owner preferences.
 var ErrMissing = errors.New("no owner preferences on context")
 
 type key struct{}

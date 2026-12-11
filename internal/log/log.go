@@ -45,8 +45,8 @@ func WithLogger(c context.Context, l *slog.Logger) context.Context {
 	return context.WithValue(c, loggerKey{}, l)
 }
 
-// FromContext returns the request-scoped logger stored by WithLogger, or the
-// default logger if none is present (e.g. outside a request, in tests).
+// FromContext returns the logger [WithLogger] put on c, or [slog.Default]
+// if there is none.
 func FromContext(c context.Context) *slog.Logger {
 	if l, ok := c.Value(loggerKey{}).(*slog.Logger); ok {
 		return l

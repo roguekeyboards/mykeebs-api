@@ -13,10 +13,8 @@ type ECPart struct {
 	Images repository.ECPartImageStore
 }
 
-// ToAPI maps a repository.ECPart to its wire representation. The owner
-// always sees their own purchases' prices; a non-owner sees them only if
-// ownerPrefs.ShowPriceToOthers. Returns an error if a stored purchase date
-// doesn't match dateLayout, or the image fails to sign.
+// ToAPI shows purchase prices to the owner always, and to anyone else only if
+// ownerPrefs.ShowPriceToOthers.
 func (e ECPart) ToAPI(ctx context.Context, p repository.ECPart, isOwner bool, ownerPrefs repository.ProfilePreferences) (api.ECPart, error) {
 	purchases, err := bulkPurchasesToAPI(p.Purchases, isOwner, ownerPrefs)
 	if err != nil {

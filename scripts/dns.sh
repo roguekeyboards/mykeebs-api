@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Points an environment's custom domains at its stack: a DNS-only CNAME in
 # Cloudflare for CustomDomainName, ImagesDomainName and UploadsDomainName,
-# whichever its samconfig.toml section sets. Needs cf auth login. Run by
-# setup.sh after the first deploy; safe to rerun.
+# whichever its samconfig.toml section sets. Needs cf auth login. Safe to
+# rerun.
 set -euo pipefail
 
 # shellcheck source=scripts/samconfig-env.sh

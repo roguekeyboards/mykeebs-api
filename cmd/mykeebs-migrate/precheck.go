@@ -10,11 +10,8 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// checkImageLimits walks every image restore would upload and reports each
-// one the API would reject - not WebP, over the size cap, empty, or past an
-// item's image count cap - before restore writes anything, rather than failing
-// partway through. Sizes come from the files on disk, not the manifest, so a
-// file shrunk in place after the dump is judged by what will be sent.
+// checkImageLimits takes sizes from the files on disk, not the manifest, since
+// a file may have been shrunk in place after the dump.
 func checkImageLimits(dumpDir string) error {
 	var problems []string
 
@@ -99,8 +96,7 @@ func checkImageLimits(dumpDir string) error {
 	return nil
 }
 
-// checkImage returns a description of why the API would reject path, an
-// image of content type ct, or "" if it wouldn't.
+// checkImage returns why the API would reject path, or "" if it wouldn't.
 func checkImage(path, ct string) (string, error) {
 	if ct != "image/webp" {
 		return fmt.Sprintf("%s is %s, and the API accepts only image/webp", path, ct), nil

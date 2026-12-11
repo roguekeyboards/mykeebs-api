@@ -60,25 +60,21 @@ type UpdateKeyboardOutput struct {
 	Keyboard Keyboard `json:"keyboard" jsonschema:"the updated keyboard"`
 }
 
-// DeleteKeyboardInput is the delete_keyboard tool input. OnDelete controls
-// what happens if the keyboard is still referenced by a build: "block"
-// (the default when omitted) fails the call; "cascade" deletes the
-// keyboard and every referencing build.
+// DeleteKeyboardInput is the delete_keyboard tool input. OnDelete "block" (the default)
+// fails if a build still uses the keyboard; "cascade" also deletes those builds.
 type DeleteKeyboardInput struct {
 	KeyboardID string `json:"keyboard_id" jsonschema:"the id of the keyboard to delete"`
 	OnDelete   string `json:"on_delete,omitempty" jsonschema:"how to handle a keyboard still referenced by a build: block (default) or cascade"`
 }
 
-// DeleteKeyboardOutput is the delete_keyboard tool output. DeletedBuildIDs
-// is populated only when on_delete was "cascade" and at least one build
-// referenced the keyboard.
+// DeleteKeyboardOutput is the delete_keyboard tool output. DeletedBuildIDs lists the
+// builds a cascade deleted.
 type DeleteKeyboardOutput struct {
 	DeletedBuildIDs []string `json:"deleted_build_ids,omitempty" jsonschema:"ids of builds also deleted, when on_delete was cascade"`
 }
 
 // KeyboardInput is the writable half of a keyboard, shared by
-// create_keyboard and update_keyboard. Plates and PCBs have their own
-// tools, like keycap kits.
+// create_keyboard and update_keyboard. Plates and PCBs have their own tools.
 type KeyboardInput struct {
 	Brand      string                 `json:"brand" jsonschema:"the keyboard's brand"`
 	Name       string                 `json:"name" jsonschema:"the keyboard's name"`
@@ -158,7 +154,7 @@ type KeyboardPCBInput struct {
 }
 
 // KeyboardPartPurchase is a plate's or PCB's own purchase, independent of
-// the keyboard's - extras are often bought from another vendor.
+// the keyboard's.
 type KeyboardPartPurchase struct {
 	Vendor                *string  `json:"vendor,omitempty" jsonschema:"where the part was bought"`
 	Price                 *float64 `json:"price,omitempty" jsonschema:"price paid"`
@@ -238,7 +234,6 @@ type DeleteKeyboardImageInput struct {
 }
 
 // DeleteKeyboardImageOutput is the delete_keyboard_image tool's output.
-// Deleting is idempotent, so there is no payload.
 type DeleteKeyboardImageOutput struct{}
 
 // CreateKeyboardPlateInput is the create_keyboard_plate tool input.
@@ -265,10 +260,8 @@ type UpdateKeyboardPlateOutput struct {
 	Plate KeyboardPlate `json:"plate" jsonschema:"the updated plate"`
 }
 
-// DeleteKeyboardPlateInput is the delete_keyboard_plate tool input.
-// OnDelete controls what happens if a build uses the plate: "block" (the
-// default when omitted) fails the call; "cascade" deletes the plate and
-// every build using it.
+// DeleteKeyboardPlateInput is the delete_keyboard_plate tool input. OnDelete "block" (the default)
+// fails if a build still uses the plate; "cascade" also deletes those builds.
 type DeleteKeyboardPlateInput struct {
 	KeyboardID string `json:"keyboard_id" jsonschema:"the id of the keyboard the plate belongs to"`
 	PlateID    string `json:"plate_id" jsonschema:"the id of the plate to delete"`

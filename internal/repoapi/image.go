@@ -14,8 +14,6 @@ type imageSigner[K any] interface {
 	SignGet(ctx context.Context, key K) (string, error)
 }
 
-// imageToAPI maps an item's single image. It's nil unless path is set and
-// the caller may see the image, and has no URL once the image is rejected.
 func imageToAPI[K any](
 	ctx context.Context, signer imageSigner[K], path *K, status repository.ImageStatus, reason *string, isOwner bool,
 ) (*api.Image, error) {
@@ -43,9 +41,7 @@ type galleryImage struct {
 	signGet func(context.Context) (string, error)
 }
 
-// galleryImagesToAPI keeps the images the caller may see and signs a GET
-// URL for each one not rejected, concurrently. images must already be
-// ordered by Seq.
+// galleryImagesToAPI expects images ordered by Seq.
 func galleryImagesToAPI[T any](ctx context.Context, images []T, isOwner bool, read func(T) galleryImage) (*[]api.GalleryImage, error) {
 	var visible []galleryImage
 	for _, img := range images {
@@ -85,8 +81,6 @@ func galleryImagesToAPI[T any](ctx context.Context, images []T, isOwner bool, re
 	return &out, nil
 }
 
-// imageStatusToAPI is the moderation status and rejection reason the
-// caller sees: both are the owner's alone.
 func imageStatusToAPI(status repository.ImageStatus, reason *string, isOwner bool) (*api.ImageStatus, *string) {
 	if !isOwner {
 		return nil, nil

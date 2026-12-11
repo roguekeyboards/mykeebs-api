@@ -5,8 +5,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/lookup"
 )
 
-// Lookup maps lookup.Lookup to its wire representation. It has no
-// dependencies - lookups are static, deploy-time data.
+// Lookup maps lookup.Lookup to its wire representation.
 type Lookup struct{}
 
 // ToAPI maps a lookup.Lookup to its wire representation.

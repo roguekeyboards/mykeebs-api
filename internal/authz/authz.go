@@ -11,7 +11,7 @@ import (
 // ReadableVisibilities reports which visibility tiers the caller identified
 // by ctx (anonymous if no user ID is set) may read in ownerID's collection:
 //
-//   - ownerID == caller's subject: all tiers (it's their own collection).
+//   - ownerID == caller's subject: all tiers.
 //   - no caller (anonymous): public only.
 //   - caller present but ownerID differs: public + authenticated.
 func ReadableVisibilities(ctx context.Context, ownerID string) []repository.Visibility {

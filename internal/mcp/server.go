@@ -18,7 +18,7 @@ import (
 )
 
 // Handlers holds the MCP endpoint and its RFC 9728 Protected Resource
-// Metadata handler, for the router to mount.
+// Metadata handler.
 type Handlers struct {
 	Streamable       http.Handler
 	MetadataPath     string
@@ -33,9 +33,8 @@ const (
 	RootMetadataPath = "/.well-known/oauth-protected-resource"
 )
 
-// New builds the MCP server. verifier authenticates every /mcp request,
-// issuerURL is the issuer its metadata advertises, and version is
-// advertised to clients on connect.
+// New builds the MCP server. issuerURL is the issuer its metadata advertises,
+// and version is advertised to clients on connect.
 func New(
 	switchRepo repository.SwitchRepository,
 	switchImageStore repository.SwitchImageStore,
@@ -58,10 +57,8 @@ func New(
 	verifier *auth.Verifier,
 	issuerURL, version string,
 ) Handlers {
-	// No listChanged: the SDK's default advertises it, inviting clients to
-	// open a subscriptions/listen POST the server holds open, and Lambda
-	// buffers responses, so that POST can only end in a timeout. The tool
-	// list never changes at runtime anyway.
+	// The SDK advertises listChanged by default, inviting a held-open
+	// subscriptions/listen POST that Lambda's response buffering can only time out.
 	mcpServer := sdkmcp.NewServer(&sdkmcp.Implementation{Name: "mykeebs-api", Version: version}, &sdkmcp.ServerOptions{
 		Capabilities: &sdkmcp.ServerCapabilities{Tools: &sdkmcp.ToolCapabilities{}},
 	})
@@ -73,9 +70,8 @@ func New(
 		func(*http.Request) *sdkmcp.Server { return mcpServer },
 		&sdkmcp.StreamableHTTPOptions{
 			Stateless: true,
-			// aws-lambda-web-adapter proxies over 127.0.0.1 with the real
-			// Host header, which DNS-rebinding protection rejects. That
-			// attack needs a browser, not a Lambda proxy.
+			// aws-lambda-web-adapter proxies over 127.0.0.1 with the real Host
+			// header, which DNS-rebinding protection rejects.
 			DisableLocalhostProtection: true,
 		},
 	)
@@ -88,7 +84,6 @@ func New(
 	}
 }
 
-// identityMiddleware adds the caller's user ID to the request logger.
 func identityMiddleware() sdkmcp.Middleware {
 	return func(next sdkmcp.MethodHandler) sdkmcp.MethodHandler {
 		return func(ctx context.Context, method string, req sdkmcp.Request) (sdkmcp.Result, error) {
@@ -110,9 +105,8 @@ func ResourceURL(r *http.Request) string {
 	return middleware.Origin(r) + "/mcp"
 }
 
-// metadataHandler builds the "resource" field from the request: passing
-// the API's domain to this function in template.yaml would be a circular
-// dependency.
+// metadataHandler takes "resource" from the request because passing the API's
+// domain in from template.yaml would be a circular dependency.
 func metadataHandler(issuerURL string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {

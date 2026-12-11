@@ -13,12 +13,8 @@ import (
 	"github.com/aws/smithy-go"
 )
 
-// reviewMsg marks an operator's review line, as "moderated image" marks
-// the moderation function's decision lines.
 const reviewMsg = "operator review"
 
-// reviewStream is the log stream review lines go to, in the moderation
-// function's log group, so they're kept as long as its decisions.
 const reviewStream = "operator-reviews"
 
 // The actions a review records.

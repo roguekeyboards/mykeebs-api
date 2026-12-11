@@ -54,12 +54,8 @@ jobs:
 
   functional-test:
     name: Functional Test
-    # Native arm64, matching ApiFunction's real deployed architecture
-    # (template.yaml's Architectures: [arm64]) - avoids QEMU-emulated
-    # cross-compilation, which failed outright under sam build's Docker
-    # build ("exec format error") and would in any case be slower/burn
-    # more billed minutes per run than a native arm64 runner for the same
-    # per-minute rate (Linux runners aren't multiplier-penalized by arch).
+    # Native arm64, like the functions: sam build's QEMU cross-build fails
+    # with "exec format error".
     runs-on: ubuntu-26.04-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -80,12 +76,8 @@ jobs:
       - name: Log in to Amazon ECR
         uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
 
-      # functions/api/Dockerfile pulls its base images from public.ecr.aws
-      # (Lambda provided runtime, aws-lambda-adapter) - anonymous pulls from
-      # shared GitHub-hosted runner IPs hit "toomanyrequests: Rate exceeded"
-      # in practice; authenticating (even with no special permissions beyond
-      # ecr-public:GetAuthorizationToken) raises the effective rate limit
-      # since it's tied to the calling identity, not just source IP.
+      # Anonymous public.ecr.aws pulls from shared runner IPs hit
+      # "toomanyrequests"; an authenticated pull is rate-limited per identity.
       - name: Log in to Amazon ECR Public
         uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
         with:
@@ -94,10 +86,8 @@ jobs:
       - name: sam build
         run: sam build --config-env ci
 
-      # The JWKS/discovery JSON go to the public mykeebs-jwks bucket for the
-      # deployed authorizer to fetch; the signing key stays on the runner. The
-      # region-specific S3 host is the issuer - API Gateway's authorizer won't
-      # follow the generic host's 307 redirect - and the S3 keys mirror it 1:1.
+      # The issuer is the region-specific S3 host: API Gateway's authorizer
+      # won't follow the generic host's 307 redirect.
       - name: Generate OIDC signing material
         id: oidc
         run: |

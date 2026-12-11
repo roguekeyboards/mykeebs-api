@@ -18,12 +18,9 @@ import (
 	"time"
 )
 
-// redirectPath is the path component of the registered localhost redirect URI
-// (http://localhost:8765/authorize.html). The host+port+path must match a
-// redirect URI registered on the IdP exactly.
+// redirectPath must match a redirect URI registered on the IdP.
 const redirectPath = "/authorize.html"
 
-// oidcMetadata is the subset of the issuer's discovery document we use.
 type oidcMetadata struct {
 	Issuer                string `json:"issuer"`
 	AuthorizationEndpoint string `json:"authorization_endpoint"`
@@ -31,7 +28,7 @@ type oidcMetadata struct {
 	RegistrationEndpoint  string `json:"registration_endpoint"`
 }
 
-// Run executes the browser login flow and caches the resulting access token.
+// Run caches the access token from a browser login.
 func (c *LoginCmd) Run(ctx context.Context) error {
 	redirectURI := fmt.Sprintf("http://localhost:%d%s", c.Port, redirectPath)
 
@@ -107,11 +104,8 @@ func (c *LoginCmd) Run(ctx context.Context) error {
 	return nil
 }
 
-// discoverOIDC resolves the issuer's endpoints. It reads RFC 8414
-// Authorization Server Metadata (/.well-known/oauth-authorization-server)
-// first, since that is where this IdP advertises registration_endpoint, and
-// falls back to the OIDC document (/.well-known/openid-configuration). Fields
-// missing from the primary doc are backfilled from the fallback.
+// discoverOIDC prefers RFC 8414 metadata, where this IdP advertises
+// registration_endpoint, and fills in missing fields from the OIDC document.
 func discoverOIDC(ctx context.Context, issuer string) (oidcMetadata, error) {
 	base := strings.TrimRight(issuer, "/")
 	primary, errPrimary := fetchMetadata(ctx, base+"/.well-known/oauth-authorization-server")
@@ -141,7 +135,6 @@ func discoverOIDC(ctx context.Context, issuer string) (oidcMetadata, error) {
 	return meta, nil
 }
 
-// fetchMetadata GETs one metadata URL and decodes it.
 func fetchMetadata(ctx context.Context, metadataURL string) (oidcMetadata, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, metadataURL, nil)
 	if err != nil {
@@ -162,8 +155,6 @@ func fetchMetadata(ctx context.Context, metadataURL string) (oidcMetadata, error
 	return meta, nil
 }
 
-// registerClient does an RFC 7591 dynamic client registration for a native app
-// (public client, auth-code grant) and returns the issued client_id.
 func registerClient(ctx context.Context, registrationEndpoint, redirectURI string) (string, error) {
 	body := map[string]any{
 		"client_name":                "mykeebs-migrate CLI",
@@ -202,14 +193,12 @@ func registerClient(ctx context.Context, registrationEndpoint, redirectURI strin
 	return out.ClientID, nil
 }
 
-// newPKCEPair returns a verifier and its S256 challenge.
 func newPKCEPair() (verifier, challenge string) {
 	v, _ := randomURLSafe(48)
 	sum := sha256.Sum256([]byte(v))
 	return v, base64.RawURLEncoding.EncodeToString(sum[:])
 }
 
-// randomURLSafe returns n random bytes, base64url without padding.
 func randomURLSafe(n int) (string, error) {
 	b := make([]byte, n)
 	if _, err := rand.Read(b); err != nil {
@@ -218,7 +207,6 @@ func randomURLSafe(n int) (string, error) {
 	return base64.RawURLEncoding.EncodeToString(b), nil
 }
 
-// buildAuthURL assembles the authorization request URL.
 func buildAuthURL(authEndpoint, clientID, redirectURI, challenge, state string) string {
 	q := url.Values{}
 	q.Set("response_type", "code")
@@ -231,8 +219,6 @@ func buildAuthURL(authEndpoint, clientID, redirectURI, challenge, state string) 
 	return authEndpoint + "?" + q.Encode()
 }
 
-// waitForCode serves the single redirect on ln, validates state, and returns
-// the authorization code.
 func waitForCode(ctx context.Context, ln net.Listener, wantState string) (string, error) {
 	type result struct {
 		code string
@@ -269,7 +255,7 @@ func waitForCode(ctx context.Context, ln net.Listener, wantState string) (string
 		}),
 	}
 	go func() { _ = srv.Serve(ln) }()
-	//nolint:contextcheck // shutdown deliberately uses a fresh ctx so it can drain after the caller's ctx is cancelled.
+	//nolint:contextcheck // shutdown must outlive the caller's ctx.
 	defer func() {
 		shutCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
@@ -286,9 +272,6 @@ func waitForCode(ctx context.Context, ln net.Listener, wantState string) (string
 	}
 }
 
-// browserPage renders a fixed one-line status page. msg is escaped before
-// interpolation so it is safe even though it currently only carries our own
-// strings.
 var browserPage = template.Must(template.New("page").Parse(
 	`<!doctype html><meta charset=utf-8><title>mykeebs-migrate</title>` +
 		`<body style="font-family:system-ui;margin:4rem auto;max-width:32rem"><p>{{.}}</p></body>`))
@@ -298,15 +281,12 @@ func writeBrowserMessage(w http.ResponseWriter, msg string) {
 	_ = browserPage.Execute(w, msg)
 }
 
-// tokenResponse is the token endpoint's success body.
 type tokenResponse struct {
 	AccessToken string `json:"access_token"`
 	ExpiresIn   int    `json:"expires_in"`
 	TokenType   string `json:"token_type"`
 }
 
-// exchangeCode swaps an authorization code for tokens using PKCE (no client
-// secret; this is a public native client).
 func exchangeCode(ctx context.Context, tokenEndpoint, clientID, redirectURI, code, verifier string) (tokenResponse, error) {
 	form := url.Values{}
 	form.Set("grant_type", "authorization_code")
@@ -340,7 +320,6 @@ func exchangeCode(ctx context.Context, tokenEndpoint, clientID, redirectURI, cod
 	return tok, nil
 }
 
-// openBrowser opens url in the system browser, ignoring failures.
 func openBrowser(ctx context.Context, url string) {
 	var name string
 	var args []string

@@ -30,23 +30,14 @@ Conditions:
   ExpireByAge: !Equals [!Ref ExpireBy, age]
 
 Resources:
-  # Age-based expiry matches on tagStatus "any", not a tag prefix: sam
-  # build/deploy tags images apifunction-<content-hash>-latest, so a
-  # tagPrefixList of "pr-" (an earlier version) never matched anything.
-  #
-  # Count-based expiry exists because age alone has no floor - it would
-  # expire a live environment's deployed image out from under its Lambda
-  # function if deploys went quiet for longer than the threshold.
-  #
-  # (ECR's own "description" field has a 255-char limit, hence the
-  # reasoning living here.)
+  # Age-based expiry matches tagStatus "any": SAM's tags have no stable prefix.
+  # Age alone has no floor, so a live environment expires by count instead.
   #
   # RepositoryPolicyText declares the pull grant Lambda would otherwise add
-  # itself at CreateFunction. Left undeclared, CloudFormation deletes that
-  # grant on any update to this resource, and the function fails with
-  # ImageAccessDenied the next time it is reactivated from Inactive. Function
-  # names are <stack name>: exactly RepositoryName for a per-env
-  # repo, mykeebs-api-pr-<N> for mykeebs-api-ci's shared one.
+  # itself at CreateFunction. Left undeclared, CloudFormation deletes it on
+  # any update here, and the function fails with ImageAccessDenied the next
+  # time it is reactivated from Inactive. Function names are the stack name:
+  # RepositoryName for a per-env repo, mykeebs-api-pr-<N> for CI's shared one.
   ApiRepository:
     Type: AWS::ECR::Repository
     DeletionPolicy: Retain

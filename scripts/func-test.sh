@@ -1,10 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Table names/API URL/OIDC issuer+audience+signing-key path are real,
-# stack-derived (or run-generated) values from a floci or CI deploy, not fixed
-# local names - func-setup.sh writes them to .env.floci, which we source below;
-# ci.yml sets them itself for its real deployed stack, so only source
-# .env.floci when it exists.
+# CI sets the stack's values itself; locally they come from func-setup.sh.
 ENV_FILE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/.env.floci"
 if [[ -f "$ENV_FILE" ]]; then
   # shellcheck disable=SC1090

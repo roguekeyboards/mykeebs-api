@@ -17,8 +17,6 @@ func statusIs(status expression.NameBuilder, from repository.ImageStatus) expres
 	return cond
 }
 
-// statusUpdate sets statusName to to, and reasonName to reason or removes
-// it.
 func statusUpdate(statusName, reasonName expression.NameBuilder, to repository.ImageStatus, reason *string) expression.UpdateBuilder {
 	return setOrRemoveName(expression.Set(statusName, expression.Value(to)), reasonName, reason)
 }

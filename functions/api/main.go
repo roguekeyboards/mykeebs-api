@@ -1,7 +1,5 @@
-// Command api is the mykeebs-api API server. It is a plain net/http server with no
-// Lambda-specific code — in production it runs behind the aws-lambda-web-adapter
-// extension, which translates API Gateway events into real HTTP requests
-// against this process.
+// Command api is the mykeebs-api server: a plain net/http server that runs on
+// Lambda behind the aws-lambda-web-adapter extension.
 package main
 
 import (
@@ -35,9 +33,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/uploadlimit"
 )
 
-// Version is set at build time via -ldflags "-X main.Version=...", derived
-// from `git describe --tags --always --dirty` (see functions/api/Dockerfile).
-// Defaults to "dev" when built without that flag (e.g. `go build` directly).
+// Version is set at build time via -ldflags "-X main.Version=...".
 var Version = "dev"
 
 // port must match AWS_LWA_PORT in template.yaml.
@@ -102,8 +98,6 @@ func main() {
 
 	handler := router.New(verifier, switchRepo, switchImageStore, ecPartRepo, ecPartImageStore, deskmatRepo, deskmatImageStore, artisanRepo, artisanImageStore, keyboardRepo, keyboardImageStore, keycapSetRepo, keycapKitImageStore, buildRepo, buildImageStore, profileRepo, profileImageStore, ownerImageStore, deleteNotices, uploads, cfg.OIDCIssuerURL, cfg.IDPConsentPublicToken, Version)
 
-	// ReadHeaderTimeout bounds a slow/malicious client independently of
-	// Lambda's own per-invocation timeout.
 	srv := &http.Server{
 		Addr:              ":" + port,
 		Handler:           handler,
@@ -116,8 +110,8 @@ func main() {
 	}
 }
 
-// loadImageSigningKey reads the image signing key and its CloudFront public
-// key ID in one call, so a key rotation can't pair a new key with an old ID.
+// loadImageSigningKey reads the key and its ID in one call, so a rotation can't
+// pair a new key with an old ID.
 func loadImageSigningKey(ctx context.Context, client *ssm.Client, keyParam, keyIDParam string) (string, crypto.Signer, error) {
 	out, err := client.GetParameters(ctx, &ssm.GetParametersInput{
 		Names:          []string{keyParam, keyIDParam},

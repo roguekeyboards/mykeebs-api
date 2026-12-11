@@ -22,15 +22,12 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/uploadlimit"
 )
 
-// validateProfileInput normalizes p before checking it.
 func validateProfileInput(w http.ResponseWriter, p *repository.Profile) (ok bool) {
 	profilevalidate.Normalize(p)
 	return writeProfileErrors(w, profilevalidate.Validate(*p))
 }
 
-// GetProfile returns the profile for {identifier} (an IdP subject or a
-// username). Anonymous callers are allowed. A non-discoverable profile, or
-// an identifier matching nothing, is 404 (not 403) for anyone but the owner.
+// GetProfile returns a handler for GET /v1/profile/{identifier}.
 func GetProfile(repo repository.ProfileRepository, pr repoapi.Profile) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		identifier := r.PathValue("identifier")
@@ -59,10 +56,7 @@ func GetProfile(repo repository.ProfileRepository, pr repoapi.Profile) http.Hand
 	}
 }
 
-// ListProfiles returns a page of discoverable profiles. username /
-// discord_username are mutually-exclusive begins-with filters (both is a
-// 400); a next_cursor can't be reused across filters (also a 400).
-// Anonymous callers are allowed.
+// ListProfiles returns a handler for GET /v1/profiles.
 func ListProfiles(repo repository.ProfileRepository, pr repoapi.Profile) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		limit := parseListLimit(r)
@@ -120,10 +114,7 @@ func ListProfiles(repo repository.ProfileRepository, pr repoapi.Profile) http.Ha
 	}
 }
 
-// CreateProfile creates the caller's profile. {identifier} must be the
-// caller's own subject (anything else is 404, not 403). A second create is
-// 409 .../errors/conflict; a username taken by another user is 409
-// .../errors/username-unavailable.
+// CreateProfile returns a handler for POST /v1/profile/{identifier}.
 func CreateProfile(repo repository.ProfileRepository, pr repoapi.Profile) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		userID := r.PathValue("identifier")
@@ -176,11 +167,8 @@ func CreateProfile(repo repository.ProfileRepository, pr repoapi.Profile) http.H
 	}
 }
 
-// UpdateProfile replaces the caller's profile. {identifier} must be the
-// caller's own subject, and a caller with no profile yet is 404 (both not
-// 403). Full replace: an omitted body field is cleared, the avatar
-// untouched. A username taken by another user is 409
-// .../errors/username-unavailable.
+// UpdateProfile returns a handler for PUT /v1/profile/{identifier}. An omitted body field is
+// cleared; the avatar is untouched.
 func UpdateProfile(repo repository.ProfileRepository, pr repoapi.Profile) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		userID := r.PathValue("identifier")
@@ -224,10 +212,8 @@ func UpdateProfile(repo repository.ProfileRepository, pr repoapi.Profile) http.H
 	}
 }
 
-// DeleteProfile deletes the caller's whole account per
-// [accountdelete.Account.Delete]. It returns 404, not 403, unless
-// {identifier} is the caller's own subject, and 204 for a caller with no
-// profile.
+// DeleteProfile returns a handler for DELETE /v1/profile/{identifier}. It deletes the caller's
+// whole account.
 func DeleteProfile(account accountdelete.Account) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		userID := r.PathValue("identifier")
@@ -245,10 +231,8 @@ func DeleteProfile(account accountdelete.Account) http.HandlerFunc {
 	}
 }
 
-// SetProfileImage returns a presigned PUT URL for the caller's avatar. It
-// presigns before recording the new path, and deletes the previous object
-// before the pointer moves, as in [SetSwitchImage]. Each URL counts against
-// the daily upload limit.
+// SetProfileImage returns a handler for POST /v1/profile/{identifier}/image. It orders its writes
+// as [SetSwitchImage] does.
 func SetProfileImage(repo repository.ProfileRepository, images repository.ProfileImageStore, uploads *uploadlimit.Limiter) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		userID := r.PathValue("identifier")
@@ -309,9 +293,8 @@ func SetProfileImage(repo repository.ProfileRepository, images repository.Profil
 	}
 }
 
-// DeleteProfileImage returns 404, not 403, unless {identifier} is the
-// caller's own subject. It deletes the object before the record, and returns
-// 204 for a profile with no avatar.
+// DeleteProfileImage returns a handler for DELETE /v1/profile/{identifier}/image. It deletes the
+// object before the record.
 func DeleteProfileImage(repo repository.ProfileRepository, images repository.ProfileImageStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		userID := r.PathValue("identifier")

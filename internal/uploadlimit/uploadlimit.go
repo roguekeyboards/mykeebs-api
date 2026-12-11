@@ -23,8 +23,7 @@ func New(counter repository.UploadCounter, limit int64) *Limiter {
 }
 
 // Reserve counts one upload against today. It returns
-// [repository.ErrUploadLimitReached] once today's limit has been reached;
-// call it before presigning, so a refused request issues no URL.
+// [repository.ErrUploadLimitReached] once today's limit has been reached.
 func (l *Limiter) Reserve(ctx context.Context) error {
 	day := l.now().UTC().Truncate(24 * time.Hour)
 	return l.counter.Increment(ctx, day.Format(time.DateOnly), l.limit, day.Add(48*time.Hour))
