@@ -34,7 +34,7 @@ require (
 	github.com/oapi-codegen/runtime v1.10.0
 	github.com/onsi/ginkgo/v2 v2.35.0
 	github.com/onsi/gomega v1.44.0
-	github.com/roguekeyboards/mykeebs-consent v1.0.2
+	github.com/roguekeyboards/mykeebs-consent v1.0.3
 	github.com/roguekeyboards/oidc-testkit v1.0.7
 	github.com/stretchr/testify v1.12.1
 	go.yaml.in/yaml/v4 v4.0.0
