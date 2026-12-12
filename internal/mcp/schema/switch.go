@@ -2,11 +2,11 @@ package schema
 
 // ListSwitchesInput is the list_switches tool arguments.
 type ListSwitchesInput struct {
-	UserID string `json:"user_id,omitempty" jsonschema:"whose collection to list; omit for your own"`
+	UserID string `json:"user_id,omitempty" jsonschema:"whose collection to list, by user_id from list_profiles; omit for your own"`
 	Limit  *int   `json:"limit,omitempty" jsonschema:"maximum number of switches to return (1-100, default 20)"`
 	Cursor string `json:"cursor,omitempty" jsonschema:"resume from a previous call's next_cursor"`
 
-	MinAvailableQuantity *int `json:"min_available_quantity,omitempty" jsonschema:"only return switches with at least this many available (at least 1). Applied to each page after it's read, so a page can hold fewer than limit, even none, while next_cursor is still set"`
+	MinAvailableQuantity *int `json:"min_available_quantity,omitempty" jsonschema:"only return switches with at least this many available (at least 1); filters each page, so a page can be short or even empty while next_cursor is set"`
 }
 
 // ListSwitchesOutput is the list_switches tool result.
@@ -20,19 +20,19 @@ type SwitchSummary struct {
 	ID                string   `json:"id" jsonschema:"the switch's unique id"`
 	Brand             string   `json:"brand" jsonschema:"the switch's brand"`
 	Name              string   `json:"name" jsonschema:"the switch's name"`
-	Type              string   `json:"type" jsonschema:"the switch type, e.g. linear or tactile"`
-	AvailableQuantity int      `json:"available_quantity" jsonschema:"how many are free for a new build: the quantities of Delivered purchases, less the switches on each keyboard's current build (its newest by build_date, one without a build_date counting as oldest); never below 0"`
-	OrderStatus       *string  `json:"order_status,omitempty" jsonschema:"derived from every purchase's order_status: the least-progressed status wins (Planned < Ordered < Shipped < Delivered); a Cancelled purchase is ignored unless every purchase is Cancelled; omitted if no purchase has a status set"`
-	HasImage          bool     `json:"has_image" jsonschema:"whether this switch has an image you can see (its owner sees it whatever its moderation status, anyone else only once approved)"`
+	Type              string   `json:"type" jsonschema:"the switch type, e.g. Linear or Tactile"`
+	AvailableQuantity int      `json:"available_quantity" jsonschema:"how many are free for a new build: the Delivered purchases' quantities less those on each keyboard's current build (its newest by build_date); never below 0"`
+	OrderStatus       *string  `json:"order_status,omitempty" jsonschema:"the least-progressed order_status across purchases (Planned < Ordered < Shipped < Delivered); a Cancelled purchase is ignored unless every purchase is Cancelled"`
+	HasImage          bool     `json:"has_image" jsonschema:"whether this switch has an image you can see"`
 	Price             *float64 `json:"price,omitempty" jsonschema:"total paid across purchases not Cancelled with a known price; present for the owner only if their show_price_to_me preference is set, and for any other caller only if the owner's show_price_to_others is"`
 	Currency          *string  `json:"currency,omitempty" jsonschema:"the owner's display currency (an ISO 4217 code) for price; present exactly when price is"`
-	Visibility        *string  `json:"visibility,omitempty" jsonschema:"who can read this switch; one of \"public\", \"authenticated\", \"private\"; only ever present for the switch's owner"`
+	Visibility        *string  `json:"visibility,omitempty" jsonschema:"who can read this switch: public, authenticated or private; only present for the switch's owner"`
 }
 
 // GetSwitchInput is the get_switch tool arguments.
 type GetSwitchInput struct {
 	SwitchID string `json:"switch_id" jsonschema:"the switch's unique id"`
-	UserID   string `json:"user_id,omitempty" jsonschema:"whose collection to read from; omit for your own"`
+	UserID   string `json:"user_id,omitempty" jsonschema:"the owner's user_id; omit for your own"`
 }
 
 // GetSwitchOutput is the get_switch tool result.
@@ -48,7 +48,7 @@ type CreateSwitchInput struct {
 
 // CreateSwitchOutput is the create_switch tool result.
 type CreateSwitchOutput struct {
-	Switch Switch `json:"switch" jsonschema:"the created switch, including its server-generated id"`
+	Switch Switch `json:"switch" jsonschema:"the created switch"`
 }
 
 // UpdateSwitchInput is the update_switch tool arguments.
@@ -86,11 +86,11 @@ type SwitchInput struct {
 	FactoryLubed *bool                 `json:"factory_lubed,omitempty" jsonschema:"whether the switch ships pre-lubed"`
 	Material     *SwitchMaterial       `json:"material,omitempty" jsonschema:"housing and stem materials; each must be an approved switch_material lookup value"`
 	Force        *SwitchForce          `json:"force,omitempty" jsonschema:"actuation and bottom-out force, in grams"`
-	Spring       *SwitchSpring         `json:"spring,omitempty" jsonschema:"spring material, plus its length and travel distances in mm"`
+	Spring       *SwitchSpring         `json:"spring,omitempty" jsonschema:"spring material (an approved switch_spring_material lookup value), plus its length and travel distances in mm"`
 	Mods         *SwitchMods           `json:"mods,omitempty" jsonschema:"how you modded the switch; material, force and spring keep describing it as bought"`
-	Purchases    []SwitchPurchaseInput `json:"purchases,omitempty" jsonschema:"every order of this switch, each with where it was bought and the order's status; an empty purchase is dropped"`
+	Purchases    []SwitchPurchaseInput `json:"purchases,omitempty" jsonschema:"every order of this switch, each with where it was bought and the order's status"`
 	Notes        *string               `json:"notes,omitempty" jsonschema:"free-form notes"`
-	Visibility   string                `json:"visibility" jsonschema:"who can read this switch; one of \"public\", \"authenticated\", \"private\""`
+	Visibility   string                `json:"visibility" jsonschema:"who can read this switch: public (anyone), authenticated (any signed-in user) or private (only you)"`
 }
 
 // Switch is a switch as the MCP tools return it.
@@ -99,7 +99,7 @@ type Switch struct {
 	Brand             string           `json:"brand" jsonschema:"the switch's brand"`
 	Manufacturer      *string          `json:"manufacturer,omitempty" jsonschema:"who physically manufactures the switch, if different from the brand"`
 	Name              string           `json:"name" jsonschema:"the switch's name"`
-	Type              string           `json:"type" jsonschema:"the switch type, e.g. linear or tactile"`
+	Type              string           `json:"type" jsonschema:"the switch type, e.g. Linear or Tactile"`
 	Pins              *int             `json:"pins,omitempty" jsonschema:"pin count, typically 3 or 5"`
 	FactoryLubed      *bool            `json:"factory_lubed,omitempty" jsonschema:"whether the switch ships pre-lubed"`
 	Material          *SwitchMaterial  `json:"material,omitempty" jsonschema:"housing and stem materials"`
@@ -108,16 +108,16 @@ type Switch struct {
 	Mods              *SwitchMods      `json:"mods,omitempty" jsonschema:"how the owner modded the switch; material, force and spring keep describing it as bought"`
 	Purchases         []SwitchPurchase `json:"purchases,omitempty" jsonschema:"every order of this switch, each with where it was bought and the order's status"`
 	TotalQuantity     *int             `json:"total_quantity,omitempty" jsonschema:"the sum of the quantities of purchases not Cancelled; omitted if every purchase is Cancelled or there are none"`
-	AvailableQuantity int              `json:"available_quantity" jsonschema:"how many are free for a new build: the quantities of Delivered purchases, less the switches on each keyboard's current build (its newest by build_date, one without a build_date counting as oldest); never below 0"`
-	OrderStatus       *string          `json:"order_status,omitempty" jsonschema:"the least-progressed order_status across purchases; a Cancelled purchase is ignored unless every purchase is Cancelled"`
+	AvailableQuantity int              `json:"available_quantity" jsonschema:"how many are free for a new build: the Delivered purchases' quantities less those on each keyboard's current build (its newest by build_date); never below 0"`
+	OrderStatus       *string          `json:"order_status,omitempty" jsonschema:"the least-progressed order_status across purchases (Planned < Ordered < Shipped < Delivered); a Cancelled purchase is ignored unless every purchase is Cancelled"`
 	TotalCost         *float64         `json:"total_cost,omitempty" jsonschema:"the total price of purchases not Cancelled; shown under the same rules as purchase prices"`
 	Currency          *string          `json:"currency,omitempty" jsonschema:"the owner's display currency (an ISO 4217 code) for total_cost; present exactly when total_cost is"`
 	Notes             *string          `json:"notes,omitempty" jsonschema:"free-form notes"`
-	Visibility        *string          `json:"visibility,omitempty" jsonschema:"who can read this switch; one of \"public\", \"authenticated\", \"private\"; only ever present for the switch's owner"`
-	HasImage          bool             `json:"has_image" jsonschema:"whether this switch has an image you can see (its owner sees it whatever its moderation status, anyone else only once approved)"`
+	Visibility        *string          `json:"visibility,omitempty" jsonschema:"who can read this switch: public, authenticated or private; only present for the switch's owner"`
+	HasImage          bool             `json:"has_image" jsonschema:"whether this switch has an image you can see"`
 
-	ImageStatus          *string `json:"image_status,omitempty" jsonschema:"the image's moderation status: pending until it's checked, then approved or rejected; only ever present for the switch's owner"`
-	ImageRejectionReason *string `json:"image_rejection_reason,omitempty" jsonschema:"why a rejected image was rejected: the moderation label; not_webp when the file isn't a WebP; too_large when its longest side is over 2560px; or unprocessable when the file couldn't be checked; only ever present for the switch's owner"`
+	ImageStatus          *string `json:"image_status,omitempty" jsonschema:"the image's moderation status: pending, approved or rejected; only present for the switch's owner"`
+	ImageRejectionReason *string `json:"image_rejection_reason,omitempty" jsonschema:"why the image was rejected: a moderation label, not_webp, too_large (longest side over 2560px) or unprocessable; only present for the switch's owner"`
 }
 
 // SwitchMaterial is a switch's housing and stem materials.
@@ -177,7 +177,7 @@ type SwitchSpringMod struct {
 // were bought.
 type SwitchPurchase struct {
 	Vendor                *string  `json:"vendor,omitempty" jsonschema:"where the switches were bought"`
-	Price                 *float64 `json:"price,omitempty" jsonschema:"price paid"`
+	Price                 *float64 `json:"price,omitempty" jsonschema:"the total paid for quantity switches"`
 	Currency              *string  `json:"currency,omitempty" jsonschema:"the owner's display currency (an ISO 4217 code) for price; present exactly when price is"`
 	OrderDate             *string  `json:"order_date,omitempty" jsonschema:"when it was ordered (YYYY-MM-DD)"`
 	DeliveryDate          *string  `json:"delivery_date,omitempty" jsonschema:"when it arrived (YYYY-MM-DD)"`
@@ -188,12 +188,12 @@ type SwitchPurchase struct {
 
 // SwitchPurchaseInput is the writable form of SwitchPurchase.
 type SwitchPurchaseInput struct {
-	Vendor                *string  `json:"vendor,omitempty" jsonschema:"where the switches were bought"`
-	Price                 *float64 `json:"price,omitempty" jsonschema:"price paid"`
+	Vendor                *string  `json:"vendor,omitempty" jsonschema:"where the switches were bought; must be an approved vendor lookup value"`
+	Price                 *float64 `json:"price,omitempty" jsonschema:"the total paid for quantity switches"`
 	OrderDate             *string  `json:"order_date,omitempty" jsonschema:"when it was ordered (YYYY-MM-DD)"`
 	DeliveryDate          *string  `json:"delivery_date,omitempty" jsonschema:"when it arrived (YYYY-MM-DD); can't be before order_date"`
 	EstimatedDeliveryDate *string  `json:"estimated_delivery_date,omitempty" jsonschema:"when it's expected to arrive (YYYY-MM-DD), e.g. the last day of the quarter a group buy lists; can't be before order_date"`
-	OrderStatus           *string  `json:"order_status,omitempty" jsonschema:"where the order stands, e.g. Ordered or Delivered"`
+	OrderStatus           *string  `json:"order_status,omitempty" jsonschema:"where the order stands; must be an approved order_status lookup value"`
 	Quantity              int      `json:"quantity" jsonschema:"how many were bought, at least 1"`
 }
 
@@ -206,7 +206,7 @@ type SplitSwitchInput struct {
 
 // SwitchSplitPurchase takes count switches from one purchase.
 type SwitchSplitPurchase struct {
-	Purchase int `json:"purchase" jsonschema:"the index of a Delivered purchase in the switch's purchases"`
+	Purchase int `json:"purchase" jsonschema:"the 0-based index of a Delivered purchase in the switch's purchases"`
 	Count    int `json:"count" jsonschema:"how many to take, at least 1 and at most the purchase's quantity"`
 }
 
@@ -218,13 +218,13 @@ type SplitSwitchOutput struct {
 // SetSwitchImageInput is the set_switch_image tool's input.
 type SetSwitchImageInput struct {
 	SwitchID    string `json:"switch_id" jsonschema:"the id of the switch to set the image on"`
-	ContentType string `json:"content_type" jsonschema:"the image's MIME type; must be image/webp, the only approved image_content_type lookup value"`
-	SizeBytes   int64  `json:"size_bytes" jsonschema:"the image's exact size in bytes, at most 1572864 (1.5 MB). The upload must send exactly this many bytes"`
+	ContentType string `json:"content_type" jsonschema:"must be image/webp, the only approved image_content_type lookup value"`
+	SizeBytes   int64  `json:"size_bytes" jsonschema:"the image's exact size in bytes, at most 1572864 (1.5 MB); the upload must send exactly this many bytes"`
 }
 
 // SetSwitchImageOutput is the set_switch_image tool's output.
 type SetSwitchImageOutput struct {
-	UploadURL string `json:"upload_url" jsonschema:"a freshly-minted, short-lived presigned URL to PUT the image bytes to directly, using the requested content_type as the Content-Type header, an If-None-Match: * header, and a body of exactly size_bytes; single-use, so do not cache or persist it, and it expires within minutes"`
+	UploadURL string `json:"upload_url" jsonschema:"a presigned URL to PUT the image bytes to; single-use and short-lived, so don't store it"`
 }
 
 // DeleteSwitchImageInput is the delete_switch_image tool's input.

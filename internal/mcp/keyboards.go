@@ -27,17 +27,17 @@ var errKeyboardAlreadyExists = errors.New("keyboard already exists")
 
 var listKeyboardsTool = &mcp.Tool{
 	Name:        "list_keyboards",
-	Description: "Lists keyboards in a user's collection, most useful for browsing. Returns an abbreviated shape; call get_keyboard for a single keyboard's full details. Omit user_id to list your own keyboards.",
+	Description: "Lists keyboards in a user's collection. Returns an abbreviated shape; call get_keyboard for a single keyboard's full details. Omit user_id to list your own keyboards.",
 }
 
 var getKeyboardTool = &mcp.Tool{
 	Name:        "get_keyboard",
-	Description: "Returns the full details of one keyboard, including its case design, plates, PCBs, purchase history and total_cost (the base purchase price plus every plate's and PCB's price). Omit user_id to read from your own collection.",
+	Description: "Returns the full details of one keyboard, including its plates and PCBs. Omit user_id to read from your own collection.",
 }
 
 var createKeyboardTool = &mcp.Tool{
 	Name:        "create_keyboard",
-	Description: "Adds a keyboard to your own collection. Add its plates and PCBs afterwards with create_keyboard_plate and create_keyboard_pcb. The purchase price is the base price, excluding any plate or PCB that gets its own purchase. size, layout, the design materials and the purchase vendor/status must be approved lookup values - call list_lookups and get_lookup to see them. layout must additionally be valid for the chosen size; get_lookup(\"keyboard_layout\") lists the sizes each layout allows.",
+	Description: "Adds a keyboard to your own collection. Add its plates and PCBs afterwards with create_keyboard_plate and create_keyboard_pcb. size, layout, the design materials and the purchase vendor/status must be approved lookup values - call list_lookups and get_lookup to see them. layout must additionally be valid for the chosen size; get_lookup(\"keyboard_layout\") lists the sizes each layout allows.",
 }
 
 var updateKeyboardTool = &mcp.Tool{
@@ -52,12 +52,12 @@ var deleteKeyboardTool = &mcp.Tool{
 
 var listKeyboardImagesTool = &mcp.Tool{
 	Name:        "list_keyboard_images",
-	Description: "Lists the ids of a keyboard's images. get_keyboard/list_keyboards only report whether any exist via has_images - call this to get their ids, e.g. before deleting one. Its owner gets every image with its moderation status; anyone else gets approved images only.",
+	Description: "Lists the ids of a keyboard's images, e.g. for delete_keyboard_image. Its owner gets every image with its moderation status; anyone else gets approved images only.",
 }
 
 var addKeyboardImageTool = &mcp.Tool{
 	Name:        "add_keyboard_image",
-	Description: "Adds an image to a keyboard in your own collection. Doesn't upload the image itself - PUT the image bytes to the returned upload_url using the same content_type as the Content-Type header, an If-None-Match: * header, and a body of exactly size_bytes. The upload_url is for one upload: another PUT to it gets 412, or is accepted and ignored once the image is approved. The image must be a WebP, at most 2560px on its longest side and at most 1.5 MB: before calling this, check the image and convert it to WebP and resize it if it isn't, or tell the user it can't be uploaded. An upload that isn't really a WebP, or is over 2560px, is rejected. If image uploads aren't available at the moment, this fails without issuing a URL; try again later. A new image starts pending until it's checked, and only you can see it until it's approved. A rejected image is shown only to you, with the reason, and still counts toward the image limit until you delete it. A keyboard may have at most 10 images.",
+	Description: "Adds an image to a keyboard in your own collection. Doesn't upload the image itself - PUT the image bytes to the returned single-use upload_url with content_type as the Content-Type header, an If-None-Match: * header, and a body of exactly size_bytes. The image must be a WebP, at most 2560px on its longest side and at most 1.5 MB: convert or resize it first, or tell the user it can't be uploaded. If uploads are unavailable, this fails without a URL; try again later. A new image is visible only to you until it's approved. A rejected image is shown only to you, with the reason, and still counts toward the image limit until you delete it. A keyboard may have at most 10 images.",
 }
 
 var deleteKeyboardImageTool = &mcp.Tool{

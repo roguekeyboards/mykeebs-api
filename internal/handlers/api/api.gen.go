@@ -267,15 +267,15 @@ func (e DeleteSwitchParamsOnDelete) Valid() bool {
 
 // Artisan defines model for Artisan.
 type Artisan struct {
-	// Available Derived, read-only: whether the artisan is free for a new build. True when its purchase.order_status is Delivered and it isn't on any keyboard's current build (its newest by build_date; one without a build_date counts as oldest).
+	// Available Whether the artisan is free for a new build: Delivered and not on any keyboard's current build (its newest by build_date; an undated build counts as oldest).
 	Available bool    `json:"available"`
 	Colorway  *string `json:"colorway,omitempty"`
 	Id        string  `json:"id"`
 
-	// Image Managed via the dedicated image endpoint, not via PUT on the artisan itself — see POST/DELETE .../artisans/{artisanId}/image.
+	// Image Its owner sees it whatever its status; anyone else sees it only once approved.
 	Image *Image `json:"image,omitempty"`
 
-	// KeycapSet The keycap set this artisan goes with. Absent when none was given or that set has since been deleted.
+	// KeycapSet Absent when none was given or that set was deleted.
 	KeycapSet *KeycapSetRef `json:"keycap_set,omitempty"`
 	Maker     string        `json:"maker"`
 	Material  *string       `json:"material,omitempty"`
@@ -288,7 +288,7 @@ type Artisan struct {
 	Row      *string   `json:"row,omitempty"`
 	Size     *string   `json:"size,omitempty"`
 
-	// Visibility Who can read this artisan. Only ever present for the artisan's owner - no preference can expose it to another caller.
+	// Visibility Present only for the owner.
 	Visibility *Visibility `json:"visibility,omitempty"`
 }
 
@@ -310,9 +310,7 @@ type ArtisanInput struct {
 	Notes *string `json:"notes,omitempty"`
 
 	// Profile Open vocabulary — validated against the "keycap_profile" lookup at request time.
-	Profile *string `json:"profile,omitempty"`
-
-	// Purchase Full purchase-lifecycle tracking, with separate order/delivery dates and status.
+	Profile  *string        `json:"profile,omitempty"`
 	Purchase *PurchaseInput `json:"purchase,omitempty"`
 
 	// Row Open vocabulary — validated against the "keycap_row" lookup at request time. Leave it out for a uniform profile such as DSA.
@@ -321,7 +319,7 @@ type ArtisanInput struct {
 	// Size Open vocabulary — validated against the "keycap_size" lookup at request time.
 	Size *string `json:"size,omitempty"`
 
-	// Visibility Who can read this item via its GET routes (create/update/delete always require the caller to be the item's owner, regardless of visibility). "public": readable with no authentication at all. "authenticated": readable by any signed-in user, but not anonymous callers. "private": readable only by the owner. There is no per-user allowlist/sharing mechanism beyond these three tiers — visibility is not scoped to specific other users.
+	// Visibility Who can read the item: "public" anyone, including anonymous callers; "authenticated" any signed-in user; "private" only the owner. Reading an item the caller can't read returns 404, not 403. Only the owner can write it.
 	Visibility Visibility `json:"visibility"`
 }
 
@@ -329,64 +327,59 @@ type ArtisanInput struct {
 type ArtisanListPage struct {
 	Items *[]Artisan `json:"items,omitempty"`
 
-	// NextCursor Pass as cursor to fetch the next page. Omitted on the last page.
+	// NextCursor Absent on the last page.
 	NextCursor *string `json:"next_cursor,omitempty"`
 }
 
-// Build The read representation of a build. Unlike BuildInput, keyboard, switches[].switch, ec_parts[].ec_part and artisans are denormalized into resolved reference objects rather than bare ids, and BuildInput's keycap_kits are grouped by set into keycap_sets, so a client can render a build without follow-up requests. The build's visibility governs everything shown in it: a caller who can read the build sees its referenced parts' details even if they couldn't read those parts directly.
+// Build Unlike BuildInput, references are resolved into objects and keycap_kits are grouped by set into keycap_sets. A caller who can read the build sees its parts' details even if it can't read those parts directly.
 type Build struct {
 	Artisans  *[]BuildArtisanRef  `json:"artisans,omitempty"`
 	BuildDate *openapi_types.Date `json:"build_date,omitempty"`
 
-	// BuildType The build's "build_type" lookup value, e.g. MX or EC.
+	// BuildType e.g. MX or EC.
 	BuildType     string              `json:"build_type"`
 	CaseMountType *BuildCaseMountType `json:"case_mount_type,omitempty"`
 
-	// Currency The owner's display currency, for labelling total_cost. Present exactly when total_cost is.
-	//
+	// Currency Present exactly when total_cost is.
 	//
 	// Example: USD
 	Currency *Currency                   `json:"currency,omitempty"`
 	EcParts  *[]BuildECPartEntryResolved `json:"ec_parts,omitempty"`
 	Foam     *bool                       `json:"foam,omitempty"`
 	Id       string                      `json:"id"`
+	Images   *[]GalleryImage             `json:"images,omitempty"`
+	Keyboard BuildKeyboardRef            `json:"keyboard"`
 
-	// Images Managed via the dedicated image endpoints below, not via PUT on the build itself — see POST/DELETE .../builds/{buildId}/images[/{imageId}].
-	Images *[]GalleryImage `json:"images,omitempty"`
-
-	// Keyboard A build's denormalized Keyboard reference.
-	Keyboard BuildKeyboardRef `json:"keyboard"`
-
-	// KeycapSets The keycap sets whose kits the build uses, in the order each set first appears in the build's keycap_kits.
+	// KeycapSets In the order each set first appears in keycap_kits.
 	KeycapSets *[]BuildKeycapSetRef `json:"keycap_sets,omitempty"`
 	Notes      *string              `json:"notes,omitempty"`
 
-	// Pcb A build's denormalized PCB, one of its keyboard's pcbs. Omitted if the keyboard no longer has the PCB.
+	// Pcb Absent if the keyboard no longer has the PCB.
 	Pcb *BuildPCBRef `json:"pcb,omitempty"`
 
-	// Plate A build's denormalized plate, one of its keyboard's plates. Omitted if the keyboard no longer has the plate.
+	// Plate Absent if the keyboard no longer has the plate.
 	Plate *BuildPlateRef `json:"plate,omitempty"`
 
 	// Stabs The read form of BuildStabsInput.
 	Stabs    *BuildStabs                 `json:"stabs,omitempty"`
 	Switches *[]BuildSwitchEntryResolved `json:"switches,omitempty"`
 
-	// TotalCost Total cost of the build's priced components (the keyboard's base price, its plate and PCB, switches or EC parts, keycap kits, artisans, stabs). Components with no known price are excluded rather than treated as zero, so this may undercount.
+	// TotalCost The keyboard's base price plus its plate, PCB, switches or EC parts, keycap kits, artisans and stabs. Unpriced parts are left out, so it may undercount.
 	//
 	//
 	// Example: 123.45
 	TotalCost *Money `json:"total_cost,omitempty"`
 
-	// Visibility Who can read this build. Only ever present for the build's owner - no preference can expose it to another caller.
+	// Visibility Present only for the owner.
 	Visibility *Visibility `json:"visibility,omitempty"`
 }
 
-// BuildArtisanRef A build's denormalized artisan reference.
+// BuildArtisanRef defines model for BuildArtisanRef.
 type BuildArtisanRef struct {
 	Colorway *string `json:"colorway,omitempty"`
 	Id       string  `json:"id"`
 
-	// ImageUrl A signed URL for the referenced artisan's image, if it has an approved one. It's valid for 12 to 24 hours and unchanged for up to 12. Don't persist it; fetch the item again for a new one once it expires.
+	// ImageUrl The artisan's image if approved, signed like Image.url.
 	ImageUrl *string `json:"image_url,omitempty"`
 	Maker    string  `json:"maker"`
 	Name     string  `json:"name"`
@@ -394,7 +387,7 @@ type BuildArtisanRef struct {
 
 // BuildCaseMountType defines model for BuildCaseMountType.
 type BuildCaseMountType struct {
-	// Durometer Open vocabulary — validated against the "build_durometer" lookup at request time. Allowed only with a type whose build_case_mount_type lookup entry has supports_durometer set; otherwise the request fails with 400.
+	// Durometer Open vocabulary — validated against the "build_durometer" lookup at request time. Allowed only with a type whose lookup entry has supports_durometer.
 	Durometer *string `json:"durometer,omitempty"`
 
 	// Type Open vocabulary — validated against the "build_case_mount_type" lookup at request time.
@@ -411,28 +404,24 @@ type BuildECPartEntry struct {
 
 // BuildECPartEntryResolved defines model for BuildECPartEntryResolved.
 type BuildECPartEntryResolved struct {
-	Count int `json:"count"`
-
-	// EcPart A build's denormalized EC part reference.
+	Count  int            `json:"count"`
 	EcPart BuildECPartRef `json:"ec_part"`
 }
 
-// BuildECPartRef A build's denormalized EC part reference.
+// BuildECPartRef defines model for BuildECPartRef.
 type BuildECPartRef struct {
 	Brand string `json:"brand"`
 	Id    string `json:"id"`
 
-	// ImageUrl A signed URL for the referenced part's image, if it has an approved one. It's valid for 12 to 24 hours and unchanged for up to 12. Don't persist it; fetch the item again for a new one once it expires.
-	ImageUrl *string `json:"image_url,omitempty"`
-	Name     string  `json:"name"`
-
-	// PartType Which building block an EC part is. Decides which one of domes, sliders, housings, springs or rings the part may carry.
+	// ImageUrl The part's image if approved, signed like Image.url.
+	ImageUrl *string    `json:"image_url,omitempty"`
+	Name     string     `json:"name"`
 	PartType ECPartType `json:"part_type"`
 }
 
 // BuildInput defines model for BuildInput.
 type BuildInput struct {
-	// Artisans IDs of the caller's Artisan resources on this build. Each is one keycap, so an artisan is listed at most once.
+	// Artisans IDs of the caller's artisans on this build.
 	Artisans  *[]string           `json:"artisans,omitempty"`
 	BuildDate *openapi_types.Date `json:"build_date,omitempty"`
 
@@ -447,24 +436,24 @@ type BuildInput struct {
 	KeycapKits *[]BuildKeycapKitEntry `json:"keycap_kits,omitempty"`
 	Notes      *string                `json:"notes,omitempty"`
 
-	// Pcb The id of the keyboard's PCB that's installed. Must be one of the keyboard's pcbs, or the request fails with 400.
+	// Pcb The id of one of the keyboard's pcbs.
 	Pcb *string `json:"pcb,omitempty"`
 
-	// Plate The id of the keyboard's plate that's installed. Must be one of the keyboard's plates, or the request fails with 400.
+	// Plate The id of one of the keyboard's plates.
 	Plate    *string             `json:"plate,omitempty"`
 	Stabs    *BuildStabsInput    `json:"stabs,omitempty"`
 	Switches *[]BuildSwitchEntry `json:"switches,omitempty"`
 
-	// Visibility Who can read this item via its GET routes (create/update/delete always require the caller to be the item's owner, regardless of visibility). "public": readable with no authentication at all. "authenticated": readable by any signed-in user, but not anonymous callers. "private": readable only by the owner. There is no per-user allowlist/sharing mechanism beyond these three tiers — visibility is not scoped to specific other users.
+	// Visibility Who can read the item: "public" anyone, including anonymous callers; "authenticated" any signed-in user; "private" only the owner. Reading an item the caller can't read returns 404, not 403. Only the owner can write it.
 	Visibility Visibility `json:"visibility"`
 }
 
-// BuildKeyboardRef A build's denormalized Keyboard reference.
+// BuildKeyboardRef defines model for BuildKeyboardRef.
 type BuildKeyboardRef struct {
 	Brand string `json:"brand"`
 	Id    string `json:"id"`
 
-	// ImageUrl A signed URL for the referenced keyboard's first approved image, if it has one. It's valid for 12 to 24 hours and unchanged for up to 12. Don't persist it; fetch the item again for a new one once it expires.
+	// ImageUrl The keyboard's first approved image, signed like Image.url.
 	ImageUrl *string `json:"image_url,omitempty"`
 	Layout   *string `json:"layout,omitempty"`
 	Name     string  `json:"name"`
@@ -476,21 +465,19 @@ type BuildKeycapKitEntry struct {
 	// KeycapSet ID of a KeycapSet resource.
 	KeycapSet string `json:"keycap_set"`
 
-	// Kit kit_id of one of that keycap set's kits (see KeycapKit.kit_id).
+	// Kit The kit_id of one of that set's kits.
 	Kit string `json:"kit"`
 }
 
-// BuildKeycapKitRef A build's denormalized KeycapKit reference.
+// BuildKeycapKitRef defines model for BuildKeycapKitRef.
 type BuildKeycapKitRef struct {
-	// ImageUrl A signed URL for the referenced kit's image, if it has an approved one. It's valid for 12 to 24 hours and unchanged for up to 12. Don't persist it; fetch the item again for a new one once it expires.
+	// ImageUrl The kit's image if approved, signed like Image.url.
 	ImageUrl *string `json:"image_url,omitempty"`
-
-	// KitId kit_id of the referenced kit (see KeycapKit.kit_id).
-	KitId string `json:"kit_id"`
-	Name  string `json:"name"`
+	KitId    string  `json:"kit_id"`
+	Name     string  `json:"name"`
 }
 
-// BuildKeycapSetRef A build's denormalized KeycapSet reference, holding the kits of that set the build uses.
+// BuildKeycapSetRef A keycap set and the kits of it the build uses.
 type BuildKeycapSetRef struct {
 	Brand   string              `json:"brand"`
 	Id      string              `json:"id"`
@@ -503,42 +490,41 @@ type BuildKeycapSetRef struct {
 type BuildListPage struct {
 	Items *[]Build `json:"items,omitempty"`
 
-	// NextCursor Pass as cursor to fetch the next page. Omitted on the last page.
+	// NextCursor Absent on the last page.
 	NextCursor *string `json:"next_cursor,omitempty"`
 }
 
-// BuildPCBRef A build's denormalized PCB, one of its keyboard's pcbs. Omitted if the keyboard no longer has the PCB.
+// BuildPCBRef Absent if the keyboard no longer has the PCB.
 type BuildPCBRef struct {
 	Assembly     *string `json:"assembly,omitempty"`
 	Connectivity *string `json:"connectivity,omitempty"`
 	Firmware     *string `json:"firmware,omitempty"`
 	Id           string  `json:"id"`
 
-	// Thickness Thickness in mm.
+	// Thickness In mm.
 	Thickness *float64 `json:"thickness,omitempty"`
 }
 
-// BuildPlateRef A build's denormalized plate, one of its keyboard's plates. Omitted if the keyboard no longer has the plate.
+// BuildPlateRef Absent if the keyboard no longer has the plate.
 type BuildPlateRef struct {
 	Color    *string `json:"color,omitempty"`
 	Id       string  `json:"id"`
 	Material string  `json:"material"`
 
-	// Thickness Thickness in mm.
+	// Thickness In mm.
 	Thickness *float64 `json:"thickness,omitempty"`
 }
 
 // BuildStabs The read form of BuildStabsInput.
 type BuildStabs struct {
-	// Currency The owner's display currency, for labelling price. Present exactly when price is.
-	//
+	// Currency Present exactly when price is.
 	//
 	// Example: USD
 	Currency  *Currency `json:"currency,omitempty"`
 	MountType *string   `json:"mount_type,omitempty"`
 	Name      *string   `json:"name,omitempty"`
 
-	// Price A non-negative amount. Its currency is given by the sibling currency field.
+	// Price Its currency is given by the sibling currency field.
 	//
 	// Example: 123.45
 	Price *Money `json:"price,omitempty"`
@@ -552,7 +538,7 @@ type BuildStabsInput struct {
 	// Name Open vocabulary — validated against the "build_stabilizer" lookup at request time.
 	Name *string `json:"name,omitempty"`
 
-	// Price A non-negative amount. Its currency is given by the sibling currency field.
+	// Price Its currency is given by the sibling currency field.
 	//
 	// Example: 123.45
 	Price *Money `json:"price,omitempty"`
@@ -568,22 +554,20 @@ type BuildSwitchEntry struct {
 
 // BuildSwitchEntryResolved defines model for BuildSwitchEntryResolved.
 type BuildSwitchEntryResolved struct {
-	Count int `json:"count"`
-
-	// Switch A build's denormalized Switch reference.
+	Count  int            `json:"count"`
 	Switch BuildSwitchRef `json:"switch"`
 }
 
-// BuildSwitchRef A build's denormalized Switch reference.
+// BuildSwitchRef defines model for BuildSwitchRef.
 type BuildSwitchRef struct {
 	Brand string `json:"brand"`
 	Id    string `json:"id"`
 
-	// ImageUrl A signed URL for the referenced switch's image, if it has an approved one. It's valid for 12 to 24 hours and unchanged for up to 12. Don't persist it; fetch the item again for a new one once it expires.
+	// ImageUrl The switch's image if approved, signed like Image.url.
 	ImageUrl     *string `json:"image_url,omitempty"`
 	Manufacturer *string `json:"manufacturer,omitempty"`
 
-	// Modded Whether the switch has any mods recorded (see Switch.mods).
+	// Modded Whether the switch has any mods.
 	Modded bool   `json:"modded"`
 	Name   string `json:"name"`
 	Type   string `json:"type"`
@@ -591,8 +575,7 @@ type BuildSwitchRef struct {
 
 // BulkPurchase The read form of BulkPurchaseInput.
 type BulkPurchase struct {
-	// Currency The owner's display currency, for labelling price. Present exactly when price is.
-	//
+	// Currency Present exactly when price is.
 	//
 	// Example: USD
 	Currency              *Currency           `json:"currency,omitempty"`
@@ -601,62 +584,54 @@ type BulkPurchase struct {
 	OrderDate             *openapi_types.Date `json:"order_date,omitempty"`
 	OrderStatus           *string             `json:"order_status,omitempty"`
 
-	// Price The total paid for quantity items, not the per-item price.
-	//
+	// Price The total paid, not the per-item price.
 	//
 	// Example: 123.45
-	Price *Money `json:"price,omitempty"`
-
-	// Quantity How many were bought.
+	Price    *Money  `json:"price,omitempty"`
 	Quantity int     `json:"quantity"`
 	Vendor   *string `json:"vendor,omitempty"`
 }
 
-// BulkPurchaseInput Same purchase-lifecycle tracking as PurchaseInput, plus a quantity, for things bought in bulk: switches and EC parts.
+// BulkPurchaseInput defines model for BulkPurchaseInput.
 type BulkPurchaseInput struct {
 	// DeliveryDate Can't be before order_date.
 	DeliveryDate *openapi_types.Date `json:"delivery_date,omitempty"`
 
-	// EstimatedDeliveryDate When it's expected to arrive, e.g. the last day of the quarter a group buy lists. Can't be before order_date.
+	// EstimatedDeliveryDate Expected arrival, e.g. the last day of a group buy's estimated quarter. Can't be before order_date.
 	EstimatedDeliveryDate *openapi_types.Date `json:"estimated_delivery_date,omitempty"`
 	OrderDate             *openapi_types.Date `json:"order_date,omitempty"`
 
 	// OrderStatus Open vocabulary — validated against the "order_status" lookup at request time.
 	OrderStatus *string `json:"order_status,omitempty"`
 
-	// Price The total paid for quantity items, not the per-item price.
-	//
+	// Price The total paid, not the per-item price.
 	//
 	// Example: 123.45
-	Price *Money `json:"price,omitempty"`
-
-	// Quantity How many were bought.
-	Quantity int `json:"quantity"`
+	Price    *Money `json:"price,omitempty"`
+	Quantity int    `json:"quantity"`
 
 	// Vendor Open vocabulary — validated against the "vendor" lookup at request time.
 	Vendor *string `json:"vendor,omitempty"`
 }
 
-// CascadeDeleteResult Returned by a delete call made with on_delete=cascade, listing the ids of every build that was deleted alongside the requested item.
+// CascadeDeleteResult The builds a delete with on_delete=cascade also deleted.
 type CascadeDeleteResult struct {
 	DeletedBuildIds []string `json:"deleted_build_ids"`
 }
 
-// Currency An ISO 4217 currency code, from the item owner's preferences.currency. Display-only: mykeebs-api stores no currency with a price and does no conversion.
+// Currency The item owner's preferences.currency, an ISO 4217 code. A label only: prices aren't converted.
 //
 // Example: USD
 type Currency = string
 
 // Deskmat defines model for Deskmat.
 type Deskmat struct {
-	Brand    string   `json:"brand"`
-	HeightMm *float64 `json:"height_mm,omitempty"`
-	Id       string   `json:"id"`
+	Brand    string          `json:"brand"`
+	HeightMm *float64        `json:"height_mm,omitempty"`
+	Id       string          `json:"id"`
+	Images   *[]GalleryImage `json:"images,omitempty"`
 
-	// Images Managed via the dedicated image endpoints, not via PUT on the deskmat itself — see POST/DELETE .../deskmats/{deskmatId}/images[/{imageId}].
-	Images *[]GalleryImage `json:"images,omitempty"`
-
-	// KeycapSet The keycap set this deskmat goes with. Absent when none was given or that set has since been deleted.
+	// KeycapSet Absent when none was given or that set was deleted.
 	KeycapSet *KeycapSetRef `json:"keycap_set,omitempty"`
 	Material  *string       `json:"material,omitempty"`
 	Name      string        `json:"name"`
@@ -667,7 +642,7 @@ type Deskmat struct {
 	StitchedEdges *bool     `json:"stitched_edges,omitempty"`
 	ThicknessMm   *float64  `json:"thickness_mm,omitempty"`
 
-	// Visibility Who can read this deskmat. Only ever present for the deskmat's owner - no preference can expose it to another caller.
+	// Visibility Present only for the owner.
 	Visibility *Visibility `json:"visibility,omitempty"`
 	WidthMm    *float64    `json:"width_mm,omitempty"`
 }
@@ -681,16 +656,14 @@ type DeskmatInput struct {
 	KeycapSetId *string `json:"keycap_set_id,omitempty"`
 
 	// Material Open vocabulary — validated against the "deskmat_material" lookup at request time.
-	Material *string `json:"material,omitempty"`
-	Name     string  `json:"name"`
-	Notes    *string `json:"notes,omitempty"`
-
-	// Purchase Full purchase-lifecycle tracking, with separate order/delivery dates and status.
+	Material      *string        `json:"material,omitempty"`
+	Name          string         `json:"name"`
+	Notes         *string        `json:"notes,omitempty"`
 	Purchase      *PurchaseInput `json:"purchase,omitempty"`
 	StitchedEdges *bool          `json:"stitched_edges,omitempty"`
 	ThicknessMm   *float64       `json:"thickness_mm,omitempty"`
 
-	// Visibility Who can read this item via its GET routes (create/update/delete always require the caller to be the item's owner, regardless of visibility). "public": readable with no authentication at all. "authenticated": readable by any signed-in user, but not anonymous callers. "private": readable only by the owner. There is no per-user allowlist/sharing mechanism beyond these three tiers — visibility is not scoped to specific other users.
+	// Visibility Who can read the item: "public" anyone, including anonymous callers; "authenticated" any signed-in user; "private" only the owner. Reading an item the caller can't read returns 404, not 403. Only the owner can write it.
 	Visibility Visibility `json:"visibility"`
 	WidthMm    *float64   `json:"width_mm,omitempty"`
 }
@@ -699,7 +672,7 @@ type DeskmatInput struct {
 type DeskmatListPage struct {
 	Items *[]Deskmat `json:"items,omitempty"`
 
-	// NextCursor Pass as cursor to fetch the next page. Omitted on the last page.
+	// NextCursor Absent on the last page.
 	NextCursor *string `json:"next_cursor,omitempty"`
 }
 
@@ -710,7 +683,7 @@ type ECDomes struct {
 	// Material Open vocabulary — validated against the "ec_dome_material" lookup at request time.
 	Material *string `json:"material,omitempty"`
 
-	// Weight Nominal dome weight in grams.
+	// Weight Nominal, in grams.
 	Weight *float64 `json:"weight,omitempty"`
 }
 
@@ -727,8 +700,7 @@ type ECHousings struct {
 type ECPart struct {
 	Brand string `json:"brand"`
 
-	// Currency The owner's display currency, for labelling total_cost. Present exactly when total_cost is.
-	//
+	// Currency Present exactly when total_cost is.
 	//
 	// Example: USD
 	Currency *Currency   `json:"currency,omitempty"`
@@ -736,24 +708,22 @@ type ECPart struct {
 	Housings *ECHousings `json:"housings,omitempty"`
 	Id       string      `json:"id"`
 
-	// Image Managed via the dedicated image endpoint, not via PUT on the part itself — see POST/DELETE .../ec-parts/{ecPartId}/image.
+	// Image Its owner sees it whatever its status; anyone else sees it only once approved.
 	Image *Image  `json:"image,omitempty"`
 	Name  string  `json:"name"`
 	Notes *string `json:"notes,omitempty"`
 
-	// OrderStatus Derived, read-only summary of every purchase's order_status: the least-progressed status among them wins (Planned < Ordered < Shipped < Delivered). A Cancelled purchase is excluded from that comparison unless every purchase is Cancelled, in which case this is Cancelled too. Omitted if no purchase has an order_status.
-	OrderStatus *string `json:"order_status,omitempty"`
+	// OrderStatus The least-progressed order_status among the purchases (Planned < Ordered < Shipped < Delivered), ignoring Cancelled ones unless all are Cancelled. Absent if no purchase has one.
+	OrderStatus *string    `json:"order_status,omitempty"`
+	PartType    ECPartType `json:"part_type"`
 
-	// PartType Which building block an EC part is. Decides which one of domes, sliders, housings, springs or rings the part may carry.
-	PartType ECPartType `json:"part_type"`
-
-	// Purchases Every order of this part. A build's EC parts are costed at the average price per part across those not Cancelled.
+	// Purchases A build's EC parts are costed at the average per-part price of the purchases not Cancelled.
 	Purchases *[]BulkPurchase `json:"purchases,omitempty"`
 	Rings     *ECRings        `json:"rings,omitempty"`
 	Sliders   *ECSliders      `json:"sliders,omitempty"`
 	Springs   *ECSprings      `json:"springs,omitempty"`
 
-	// TotalCost Total paid across the purchases not Cancelled with a known price. Purchases with no known price are excluded rather than treated as zero, so this may undercount.
+	// TotalCost Total paid across the purchases not Cancelled. Unpriced ones are left out, so it may undercount.
 	//
 	//
 	// Example: 123.45
@@ -762,28 +732,24 @@ type ECPart struct {
 	// TotalQuantity The sum of the quantities of purchases not Cancelled. Absent when every purchase is Cancelled or there are none.
 	TotalQuantity *int `json:"total_quantity,omitempty"`
 
-	// Visibility Who can read this EC part. Only ever present for the part's owner - no preference can expose it to another caller.
+	// Visibility Present only for the owner.
 	Visibility *Visibility `json:"visibility,omitempty"`
 }
 
 // ECPartInput At most the one of domes, sliders, housings, springs or rings that part_type names may be set; any other is rejected with 400.
 type ECPartInput struct {
-	Brand    string      `json:"brand"`
-	Domes    *ECDomes    `json:"domes,omitempty"`
-	Housings *ECHousings `json:"housings,omitempty"`
-	Name     string      `json:"name"`
-	Notes    *string     `json:"notes,omitempty"`
-
-	// PartType Which building block an EC part is. Decides which one of domes, sliders, housings, springs or rings the part may carry.
-	PartType ECPartType `json:"part_type"`
-
-	// Purchases Every order of this part, e.g. a second kit bought later.
+	Brand     string               `json:"brand"`
+	Domes     *ECDomes             `json:"domes,omitempty"`
+	Housings  *ECHousings          `json:"housings,omitempty"`
+	Name      string               `json:"name"`
+	Notes     *string              `json:"notes,omitempty"`
+	PartType  ECPartType           `json:"part_type"`
 	Purchases *[]BulkPurchaseInput `json:"purchases,omitempty"`
 	Rings     *ECRings             `json:"rings,omitempty"`
 	Sliders   *ECSliders           `json:"sliders,omitempty"`
 	Springs   *ECSprings           `json:"springs,omitempty"`
 
-	// Visibility Who can read this item via its GET routes (create/update/delete always require the caller to be the item's owner, regardless of visibility). "public": readable with no authentication at all. "authenticated": readable by any signed-in user, but not anonymous callers. "private": readable only by the owner. There is no per-user allowlist/sharing mechanism beyond these three tiers — visibility is not scoped to specific other users.
+	// Visibility Who can read the item: "public" anyone, including anonymous callers; "authenticated" any signed-in user; "private" only the owner. Reading an item the caller can't read returns 404, not 403. Only the owner can write it.
 	Visibility Visibility `json:"visibility"`
 }
 
@@ -791,14 +757,14 @@ type ECPartInput struct {
 type ECPartListPage struct {
 	Items *[]ECPart `json:"items,omitempty"`
 
-	// NextCursor Pass as cursor to fetch the next page. Omitted on the last page.
+	// NextCursor Absent on the last page.
 	NextCursor *string `json:"next_cursor,omitempty"`
 }
 
 // ECPartSize The key size a slider or housing fits.
 type ECPartSize string
 
-// ECPartType Which building block an EC part is. Decides which one of domes, sliders, housings, springs or rings the part may carry.
+// ECPartType defines model for ECPartType.
 type ECPartType string
 
 // ECRings defines model for ECRings.
@@ -806,7 +772,7 @@ type ECRings struct {
 	// Material Open vocabulary — validated against the "ec_ring_material" lookup at request time.
 	Material *string `json:"material,omitempty"`
 
-	// Thickness Ring thickness in mm.
+	// Thickness In mm.
 	Thickness *float64 `json:"thickness,omitempty"`
 }
 
@@ -831,60 +797,58 @@ type ECSprings struct {
 	Material *string `json:"material,omitempty"`
 }
 
-// GalleryImage One of an item's several images. Its owner sees every image with its status; anyone else sees only approved images.
+// GalleryImage defines model for GalleryImage.
 type GalleryImage struct {
-	// ImageId Server-generated identifier for this image, unique within its item.
+	// ImageId Unique within its item.
 	ImageId string `json:"image_id"`
 
 	// RejectionReason Only on a rejected image, and only for its owner: the moderation label that rejected it; `not_webp` when the file isn't a WebP; `too_large` when its longest side is over 2560px; or `unprocessable` when the file couldn't be checked at all.
 	RejectionReason *string `json:"rejection_reason,omitempty"`
 
-	// Status Where an image stands in moderation, shown only to its owner. A new upload is pending until it's checked, then approved or rejected. Only an approved image has a URL. A rejected one still counts toward the item's image limit until it's deleted.
+	// Status The image's moderation status, shown only to its owner. A rejected image counts toward the item's image limit until deleted.
 	Status *ImageStatus `json:"status,omitempty"`
 
-	// Url A signed URL for the image, valid for 12 to 24 hours and unchanged for up to 12. Don't persist it; fetch the item again for a new one once it expires. Absent when the image was rejected.
+	// Url A signed URL, valid for 12 to 24 hours and unchanged for up to 12. Don't persist it; fetch the item again for a new one. Absent unless the image is approved.
 	Url *string `json:"url,omitempty"`
 }
 
 // GalleryImageUpload defines model for GalleryImageUpload.
 type GalleryImageUpload struct {
-	// ImageId Server-generated identifier for the newly-created image.
 	ImageId string `json:"image_id"`
 
-	// UploadUrl Presigned S3 PUT URL. Short-lived — upload promptly.
+	// UploadUrl A presigned PUT URL, valid for 15 minutes.
 	UploadUrl string `json:"upload_url"`
 }
 
-// Image An image and its moderation status. Its owner sees it whatever its status; anyone else sees it only once approved.
+// Image Its owner sees it whatever its status; anyone else sees it only once approved.
 type Image struct {
 	// RejectionReason Only on a rejected image, and only for its owner: the moderation label that rejected it; `not_webp` when the file isn't a WebP; `too_large` when its longest side is over 2560px; or `unprocessable` when the file couldn't be checked at all.
 	RejectionReason *string `json:"rejection_reason,omitempty"`
 
-	// Status Where an image stands in moderation, shown only to its owner. A new upload is pending until it's checked, then approved or rejected. Only an approved image has a URL. A rejected one still counts toward the item's image limit until it's deleted.
+	// Status The image's moderation status, shown only to its owner. A rejected image counts toward the item's image limit until deleted.
 	Status *ImageStatus `json:"status,omitempty"`
 
-	// Url A signed URL for the image, valid for 12 to 24 hours and unchanged for up to 12. Don't persist it; fetch the item again for a new one once it expires. Absent when the image was rejected.
+	// Url A signed URL, valid for 12 to 24 hours and unchanged for up to 12. Don't persist it; fetch the item again for a new one. Absent unless the image is approved.
 	Url *string `json:"url,omitempty"`
 }
 
-// ImageStatus Where an image stands in moderation, shown only to its owner. A new upload is pending until it's checked, then approved or rejected. Only an approved image has a URL. A rejected one still counts toward the item's image limit until it's deleted.
+// ImageStatus The image's moderation status, shown only to its owner. A rejected image counts toward the item's image limit until deleted.
 type ImageStatus string
 
 // ImageUpload defines model for ImageUpload.
 type ImageUpload struct {
-	// UploadUrl Presigned S3 PUT URL. Short-lived — upload promptly.
+	// UploadUrl A presigned PUT URL, valid for 15 minutes.
 	UploadUrl string `json:"upload_url"`
 }
 
-// ImageUploadRequest Request body for every image-upload endpoint. The upload is two-step: this call allocates a slot and returns a presigned PUT URL, then the client PUTs the bytes to that URL with a matching Content-Type and exactly size_bytes of body. Images must be WebP, at most 2560px on their longest side and at most 1.5 MB; convert and resize anything else before uploading. An upload that isn't really a WebP, or is over 2560px, is rejected in moderation.
+// ImageUploadRequest Uploading is two steps: this call returns a presigned PUT URL, then the client PUTs the image to it with Content-Type content_type and a body of exactly size_bytes. Images must be WebP and at most 2560px on their longest side, or moderation rejects them.
 type ImageUploadRequest struct {
 	// ContentType Open vocabulary — validated against the "image_content_type" lookup at request time.
 	//
 	// Example: image/webp
 	ContentType string `json:"content_type"`
 
-	// SizeBytes The exact size of the image in bytes. Images are capped at 1.5 MB (1,572,864 bytes). The presigned URL is signed for this size, so a PUT whose body is any other length is refused.
-	//
+	// SizeBytes The image's exact size. A PUT of any other length is refused.
 	//
 	// Example: 524288
 	SizeBytes int64 `json:"size_bytes"`
@@ -894,50 +858,42 @@ type ImageUploadRequest struct {
 type Keyboard struct {
 	Brand string `json:"brand"`
 
-	// Currency The owner's display currency, for labelling total_cost. Present exactly when total_cost is.
-	//
+	// Currency Present exactly when total_cost is.
 	//
 	// Example: USD
 	Currency *Currency       `json:"currency,omitempty"`
 	Design   *KeyboardDesign `json:"design,omitempty"`
 	Id       string          `json:"id"`
+	Images   *[]GalleryImage `json:"images,omitempty"`
+	Layout   *string         `json:"layout,omitempty"`
+	Name     string          `json:"name"`
+	Notes    *string         `json:"notes,omitempty"`
 
-	// Images Managed via the dedicated image endpoints below, not via PUT on the keyboard itself — see POST/DELETE .../keyboards/{keyboardId}/images[/{imageId}].
-	Images *[]GalleryImage `json:"images,omitempty"`
-	Layout *string         `json:"layout,omitempty"`
-	Name   string          `json:"name"`
-	Notes  *string         `json:"notes,omitempty"`
-
-	// Pcbs In the order they were added. Managed via the dedicated PCB endpoints, not via PUT on the keyboard itself — see POST/PUT/DELETE .../keyboards/{keyboardId}/pcbs[/{pcbId}].
+	// Pcbs In the order added.
 	Pcbs *[]KeyboardPCB `json:"pcbs,omitempty"`
 
-	// Plates In the order they were added. Managed via the dedicated plate endpoints, not via PUT on the keyboard itself — see POST/PUT/DELETE .../keyboards/{keyboardId}/plates[/{plateId}].
+	// Plates In the order added.
 	Plates *[]KeyboardPlate `json:"plates,omitempty"`
 
-	// Purchase The keyboard's own purchase. Its price is the base price, excluding any plate or PCB that carries its own purchase.
+	// Purchase Its price excludes any plate or PCB with its own purchase.
 	Purchase *Purchase `json:"purchase,omitempty"`
 	Size     *string   `json:"size,omitempty"`
 
-	// TotalCost The base price plus the price of every plate and PCB. Parts with no known price are excluded rather than treated as zero, so this may undercount.
+	// TotalCost The base price plus every plate's and PCB's. Unpriced parts are left out, so it may undercount.
 	//
 	//
 	// Example: 123.45
 	TotalCost *Money `json:"total_cost,omitempty"`
 
-	// Visibility Who can read this keyboard. Only ever present for the keyboard's owner - no preference can expose it to another caller.
+	// Visibility Present only for the owner.
 	Visibility *Visibility `json:"visibility,omitempty"`
 }
 
 // KeyboardDesign defines model for KeyboardDesign.
 type KeyboardDesign struct {
-	// BottomCase A physical part described by material and color.
 	BottomCase *MaterialColor `json:"bottom_case,omitempty"`
-
-	// TopCase A physical part described by material and color.
-	TopCase *MaterialColor `json:"top_case,omitempty"`
-
-	// Weight A physical part described by material and color.
-	Weight *MaterialColor `json:"weight,omitempty"`
+	TopCase    *MaterialColor `json:"top_case,omitempty"`
+	Weight     *MaterialColor `json:"weight,omitempty"`
 }
 
 // KeyboardInput defines model for KeyboardInput.
@@ -945,18 +901,18 @@ type KeyboardInput struct {
 	Brand  string          `json:"brand"`
 	Design *KeyboardDesign `json:"design,omitempty"`
 
-	// Layout Open vocabulary — validated against the "keyboard_layout" lookup at request time, including that the chosen layout is valid for the keyboard's size.
+	// Layout Open vocabulary — validated against the "keyboard_layout" lookup at request time. Must be a layout valid for size.
 	Layout *string `json:"layout,omitempty"`
 	Name   string  `json:"name"`
 	Notes  *string `json:"notes,omitempty"`
 
-	// Purchase The keyboard's own purchase. Its price is the base price, excluding any plate or PCB that carries its own purchase.
+	// Purchase Its price excludes any plate or PCB with its own purchase.
 	Purchase *PurchaseInput `json:"purchase,omitempty"`
 
 	// Size Open vocabulary — validated against the "keyboard_size" lookup at request time.
 	Size *string `json:"size,omitempty"`
 
-	// Visibility Who can read this item via its GET routes (create/update/delete always require the caller to be the item's owner, regardless of visibility). "public": readable with no authentication at all. "authenticated": readable by any signed-in user, but not anonymous callers. "private": readable only by the owner. There is no per-user allowlist/sharing mechanism beyond these three tiers — visibility is not scoped to specific other users.
+	// Visibility Who can read the item: "public" anyone, including anonymous callers; "authenticated" any signed-in user; "private" only the owner. Reading an item the caller can't read returns 404, not 403. Only the owner can write it.
 	Visibility Visibility `json:"visibility"`
 }
 
@@ -964,7 +920,7 @@ type KeyboardInput struct {
 type KeyboardListPage struct {
 	Items *[]Keyboard `json:"items,omitempty"`
 
-	// NextCursor Pass as cursor to fetch the next page. Omitted on the last page.
+	// NextCursor Absent on the last page.
 	NextCursor *string `json:"next_cursor,omitempty"`
 }
 
@@ -974,13 +930,13 @@ type KeyboardPCB struct {
 	Connectivity *string `json:"connectivity,omitempty"`
 	Firmware     *string `json:"firmware,omitempty"`
 
-	// Id Server-generated when the PCB is added, unique within the keyboard. Builds reference the PCB by it.
+	// Id Unique within the keyboard. A build's pcb field takes it.
 	Id string `json:"id"`
 
 	// Purchase The read form of PurchaseInput.
 	Purchase *Purchase `json:"purchase,omitempty"`
 
-	// Thickness Thickness in mm.
+	// Thickness In mm.
 	Thickness *float64 `json:"thickness,omitempty"`
 }
 
@@ -995,10 +951,10 @@ type KeyboardPCBInput struct {
 	// Firmware Open vocabulary — validated against the "keyboard_pcb_firmware" lookup at request time.
 	Firmware *string `json:"firmware,omitempty"`
 
-	// Purchase Omit for a PCB that came with the keyboard at no extra cost. Its price counts toward the keyboard's total_cost, and toward a build's total_cost when the build uses this PCB.
+	// Purchase Omit for a PCB included with the keyboard. Its price adds to the keyboard's total_cost and to that of a build using it.
 	Purchase *PurchaseInput `json:"purchase,omitempty"`
 
-	// Thickness Thickness in mm.
+	// Thickness In mm.
 	//
 	// Example: 1.6
 	Thickness *float64 `json:"thickness,omitempty"`
@@ -1008,29 +964,28 @@ type KeyboardPCBInput struct {
 type KeyboardPlate struct {
 	Color *string `json:"color,omitempty"`
 
-	// Id Server-generated when the plate is added, unique within the keyboard. Builds reference the plate by it.
+	// Id Unique within the keyboard. A build's plate field takes it.
 	Id       string `json:"id"`
 	Material string `json:"material"`
 
 	// Purchase The read form of PurchaseInput.
 	Purchase *Purchase `json:"purchase,omitempty"`
 
-	// Thickness Thickness in mm.
+	// Thickness In mm.
 	Thickness *float64 `json:"thickness,omitempty"`
 }
 
 // KeyboardPlateInput defines model for KeyboardPlateInput.
 type KeyboardPlateInput struct {
-	// Color Free text.
 	Color *string `json:"color,omitempty"`
 
 	// Material Open vocabulary — validated against the "keyboard_plate_material" lookup at request time.
 	Material string `json:"material"`
 
-	// Purchase Omit for a plate that came with the keyboard at no extra cost. Its price counts toward the keyboard's total_cost, and toward a build's total_cost when the build uses this plate.
+	// Purchase Omit for a plate included with the keyboard. Its price adds to the keyboard's total_cost and to that of a build using it.
 	Purchase *PurchaseInput `json:"purchase,omitempty"`
 
-	// Thickness Thickness in mm.
+	// Thickness In mm.
 	//
 	// Example: 1.5
 	Thickness *float64 `json:"thickness,omitempty"`
@@ -1038,10 +993,10 @@ type KeyboardPlateInput struct {
 
 // KeycapKit defines model for KeycapKit.
 type KeycapKit struct {
-	// Image Managed via the dedicated image endpoint, not via PUT on the kit itself — see POST/DELETE .../keycap-sets/{keycapSetId}/kits/{kitId}/image.
+	// Image Its owner sees it whatever its status; anyone else sees it only once approved.
 	Image *Image `json:"image,omitempty"`
 
-	// KitId Server-generated identifier for this kit, unique within the keycap set.
+	// KitId Unique within the keycap set.
 	KitId string `json:"kit_id"`
 	Name  string `json:"name"`
 
@@ -1054,47 +1009,44 @@ type KeycapKitInput struct {
 	// Name e.g. "Base", "Extension", "Accents".
 	Name string `json:"name"`
 
-	// Primary Omit to leave the set's primary kit designation untouched. true makes this kit the set's primary kit, replacing whichever kit held that designation before. false clears the designation, but only if this kit is the current primary - otherwise it's a no-op. Deliberately has no default: a missing field must stay distinguishable from an explicit false.
-	Primary *bool `json:"primary,omitempty"`
-
-	// Purchase Full purchase-lifecycle tracking, with separate order/delivery dates and status.
+	// Primary true makes this kit the set's primary kit. false clears the designation if this kit holds it. Omit to leave it unchanged.
+	Primary  *bool          `json:"primary,omitempty"`
 	Purchase *PurchaseInput `json:"purchase,omitempty"`
 }
 
 // KeycapSet defines model for KeycapSet.
 type KeycapSet struct {
-	// Available Derived, read-only: whether the set is free for a new build. True when one of its base kits has purchase.order_status Delivered and isn't on any keyboard's current build (its newest by build_date; one without a build_date counts as oldest). The base kits are the primary kit, if set; otherwise the only kit, if the set has one; otherwise every kit whose name contains "base", in any case. A set with no base kit is never available. Other kits don't count, so an add-on still shipping doesn't hide a delivered base.
+	// Available Whether the set is free for a new build: one of its base kits is Delivered and not on any keyboard's current build (its newest by build_date; an undated build counts as oldest). The base kits are the primary kit if there is one, else the only kit, else every kit whose name contains "base" in any case. Other kits don't count.
 	Available bool   `json:"available"`
 	Brand     string `json:"brand"`
 
-	// Currency The owner's display currency, for labelling total_cost. Present exactly when total_cost is.
-	//
+	// Currency Present exactly when total_cost is.
 	//
 	// Example: USD
 	Currency *Currency `json:"currency,omitempty"`
 	Id       string    `json:"id"`
 
-	// Kits In the order they were added. Managed via the dedicated kit endpoints below, not via PUT on the set itself — see POST/PUT/DELETE .../keycap-sets/{keycapSetId}/kits[/{kitId}].
+	// Kits In the order added.
 	Kits         *[]KeycapKit `json:"kits,omitempty"`
 	LegendMethod *string      `json:"legend_method,omitempty"`
 	Material     *string      `json:"material,omitempty"`
 	Name         string       `json:"name"`
 	Notes        *string      `json:"notes,omitempty"`
 
-	// OrderStatus Derived, read-only summary of every kit's purchase.order_status: the least-progressed status among them wins (Planned < Ordered < Shipped < Delivered), so the set isn't shown as Delivered while a kit is still en route. A kit with status Cancelled is excluded from that comparison unless every kit is Cancelled, in which case this is Cancelled too. Omitted if no kit has an order_status set, or the set has no kits.
+	// OrderStatus The least-progressed purchase.order_status among the kits (Planned < Ordered < Shipped < Delivered), ignoring Cancelled kits unless all are Cancelled. Absent if no kit has one.
 	OrderStatus *string `json:"order_status,omitempty"`
 
-	// PrimaryKitId The kit_id, among this set's kits, whose image represents the set in a list view. Omitted if never set, or if the kit it named no longer exists — match against kits[].kit_id to find that kit's image.
+	// PrimaryKitId The kit whose image represents the set. Absent if unset or that kit was deleted.
 	PrimaryKitId *string `json:"primary_kit_id,omitempty"`
 	Profile      *string `json:"profile,omitempty"`
 
-	// TotalCost Total cost of the set's kits with a known purchase price. Kits with no known price are excluded rather than treated as zero, so this may undercount.
+	// TotalCost The sum of the kits' prices. Unpriced kits are left out, so it may undercount.
 	//
 	//
 	// Example: 123.45
 	TotalCost *Money `json:"total_cost,omitempty"`
 
-	// Visibility Who can read this keycap set. Only ever present for the set's owner - no preference can expose it to another caller.
+	// Visibility Present only for the owner.
 	Visibility *Visibility `json:"visibility,omitempty"`
 }
 
@@ -1113,7 +1065,7 @@ type KeycapSetInput struct {
 	// Profile Open vocabulary — validated against the "keycap_profile" lookup at request time.
 	Profile *string `json:"profile,omitempty"`
 
-	// Visibility Who can read this item via its GET routes (create/update/delete always require the caller to be the item's owner, regardless of visibility). "public": readable with no authentication at all. "authenticated": readable by any signed-in user, but not anonymous callers. "private": readable only by the owner. There is no per-user allowlist/sharing mechanism beyond these three tiers — visibility is not scoped to specific other users.
+	// Visibility Who can read the item: "public" anyone, including anonymous callers; "authenticated" any signed-in user; "private" only the owner. Reading an item the caller can't read returns 404, not 403. Only the owner can write it.
 	Visibility Visibility `json:"visibility"`
 }
 
@@ -1121,11 +1073,11 @@ type KeycapSetInput struct {
 type KeycapSetListPage struct {
 	Items *[]KeycapSet `json:"items,omitempty"`
 
-	// NextCursor Pass as cursor to fetch the next page. Omitted on the last page.
+	// NextCursor Absent on the last page.
 	NextCursor *string `json:"next_cursor,omitempty"`
 }
 
-// KeycapSetRef A denormalized KeycapSet reference.
+// KeycapSetRef defines model for KeycapSetRef.
 type KeycapSetRef struct {
 	Brand   string  `json:"brand"`
 	Id      string  `json:"id"`
@@ -1142,23 +1094,22 @@ type Lookup struct {
 	Values []any `json:"values"`
 }
 
-// MaterialColor A physical part described by material and color.
+// MaterialColor defines model for MaterialColor.
 type MaterialColor struct {
-	// Color Free text.
 	Color *string `json:"color,omitempty"`
 
-	// Material Open vocabulary — validated against the relevant *_material lookup at request time.
+	// Material Open vocabulary — validated against the "keyboard_case_material" lookup (top_case, bottom_case) or the "keyboard_weight_material" lookup (weight) at request time.
 	Material *string `json:"material,omitempty"`
 }
 
-// Money A non-negative amount. Its currency is given by the sibling currency field.
+// Money Its currency is given by the sibling currency field.
 //
 // Example: 123.45
 type Money = float64
 
 // Problem RFC 9457 Problem Details.
 type Problem struct {
-	// BlockingBuildIds Present on a 409 response caused by the item still being referenced by one or more builds. Lists the ids of the blocking builds.
+	// BlockingBuildIds On a 409 for an item builds still reference: the ids of those builds.
 	BlockingBuildIds *[]string `json:"blocking_build_ids,omitempty"`
 	Detail           *string   `json:"detail,omitempty"`
 	Instance         *string   `json:"instance,omitempty"`
@@ -1178,22 +1129,20 @@ type Problem struct {
 
 // Profile defines model for Profile.
 type Profile struct {
-	// Avatar Managed via the dedicated image endpoints, not via a body PUT — see POST/DELETE .../profile/{identifier}/image.
+	// Avatar Its owner sees it whatever its status; anyone else sees it only once approved.
 	Avatar          *Image  `json:"avatar,omitempty"`
 	Bio             *string `json:"bio,omitempty"`
 	DiscordUsername *string `json:"discord_username,omitempty"`
 
-	// Discoverable Whether this profile appears in GET /v1/profiles and is resolvable by anyone at GET /v1/profile/{identifier}. When false, only the owner can read it.
+	// Discoverable Whether the profile is listed by GET /v1/profiles and readable by anyone. When false, only the owner can read it.
 	Discoverable bool           `json:"discoverable"`
 	Links        *[]ProfileLink `json:"links,omitempty"`
 
-	// Preferences Only ever present for the profile's owner.
+	// Preferences Present only for the owner.
 	Preferences *ProfilePreferences `json:"preferences,omitempty"`
 
-	// UserId The profile owner's IdP subject. Use it as the {userId} path segment on the collection routes (GET /v1/users/{userId}/keyboards, /v1/users/{userId}/builds, etc.). Resolve a profile by username here first, then read that user's collections by this id.
-	UserId string `json:"user_id"`
-
-	// Username Used as /u/{username} in the frontend and as an identifier on GET /v1/profile/{identifier}.
+	// UserId The owner's IdP subject: the {userId} for this user's collection routes.
+	UserId   string `json:"user_id"`
 	Username string `json:"username"`
 }
 
@@ -1201,26 +1150,26 @@ type Profile struct {
 type ProfileInput struct {
 	Bio *string `json:"bio,omitempty"`
 
-	// DiscordUsername Not verified against Discord's directory, but must match the shape of a Discord @handle: 2-32 chars, lowercase letters, digits, period, or underscore, no leading/trailing period or underscore, no consecutive periods.
+	// DiscordUsername Must have a Discord handle's shape: 2–32 lowercase letters, digits, periods or underscores, not starting or ending with a period or underscore, with no consecutive periods. Not checked against Discord.
 	DiscordUsername *string `json:"discord_username,omitempty"`
 
-	// Discoverable Whether this profile appears in GET /v1/profiles and is resolvable by anyone at GET /v1/profile/{identifier}. When false, only the owner can read it. Omitted on a PUT means false (full-replace semantics).
+	// Discoverable Whether the profile is listed by GET /v1/profiles and readable by anyone. When false, only the owner can read it.
 	Discoverable *bool          `json:"discoverable,omitempty"`
 	Links        *[]ProfileLink `json:"links,omitempty"`
 
-	// Preferences Omitted (not partially specified - a write is a full replace, same as every other field here) means every preference reverts to its default.
+	// Preferences Omitted means every preference reverts to its default.
 	Preferences *ProfilePreferences `json:"preferences,omitempty"`
 
-	// Username Lowercase letters, digits, hyphen, period, underscore; 3–32 characters; no leading/trailing period, hyphen, or underscore; no consecutive periods. A Discord-compatible superset, so any Discord @handle (3+ chars) is a valid username. Unique across all profiles, case-sensitively (the charset has no uppercase). Used as /u/{username} in the frontend and as an identifier on GET /v1/profile/{identifier}.
+	// Username Unique across profiles. No consecutive periods. Any Discord handle of 3 or more characters is a valid username.
 	Username string `json:"username"`
 }
 
 // ProfileLink defines model for ProfileLink.
 type ProfileLink struct {
-	// Name Display label for the link, e.g. "Twitch" or "My Discord".
+	// Name e.g. "Twitch" or "My Discord".
 	Name string `json:"name"`
 
-	// Url An https URL. http, scheme-relative, and non-http(s) schemes are rejected.
+	// Url Must be an https URL.
 	Url string `json:"url"`
 }
 
@@ -1228,26 +1177,25 @@ type ProfileLink struct {
 type ProfileListPage struct {
 	Items *[]Profile `json:"items,omitempty"`
 
-	// NextCursor Pass as cursor to fetch the next page. Omitted on the last page.
+	// NextCursor Absent on the last page.
 	NextCursor *string `json:"next_cursor,omitempty"`
 }
 
 // ProfilePreferences defines model for ProfilePreferences.
 type ProfilePreferences struct {
-	// Currency An ISO 4217 currency code (case-insensitive on write, always returned uppercase). Display-only: a hint for which currency a client should label or convert prices in. mykeebs-api does not store a currency alongside any item's price and performs no conversion itself.
+	// Currency An ISO 4217 code, case-insensitive on write and returned uppercase. The currency prices are labelled in; they aren't converted.
 	Currency string `json:"currency"`
 
-	// ShowPriceToMe Whether the owner is shown price fields on their own items in list responses (GET /v1/users/{userId}/{collection}). Does not affect single-item GET — an owner always sees their own item's price there, since editing requires knowing the current value.
+	// ShowPriceToMe Whether the owner sees prices on their own items in list responses. A single-item GET always shows the owner its prices.
 	ShowPriceToMe bool `json:"show_price_to_me"`
 
-	// ShowPriceToOthers Whether other callers (subject to the item's own visibility rules) are shown this owner's item prices, on both single-item GET and list responses.
+	// ShowPriceToOthers Whether other callers see prices on the owner's items.
 	ShowPriceToOthers bool `json:"show_price_to_others"`
 }
 
 // Purchase The read form of PurchaseInput.
 type Purchase struct {
-	// Currency The owner's display currency, for labelling price. Present exactly when price is.
-	//
+	// Currency Present exactly when price is.
 	//
 	// Example: USD
 	Currency              *Currency           `json:"currency,omitempty"`
@@ -1256,26 +1204,26 @@ type Purchase struct {
 	OrderDate             *openapi_types.Date `json:"order_date,omitempty"`
 	OrderStatus           *string             `json:"order_status,omitempty"`
 
-	// Price A non-negative amount. Its currency is given by the sibling currency field.
+	// Price Its currency is given by the sibling currency field.
 	//
 	// Example: 123.45
 	Price  *Money  `json:"price,omitempty"`
 	Vendor *string `json:"vendor,omitempty"`
 }
 
-// PurchaseInput Full purchase-lifecycle tracking, with separate order/delivery dates and status.
+// PurchaseInput defines model for PurchaseInput.
 type PurchaseInput struct {
 	// DeliveryDate Can't be before order_date.
 	DeliveryDate *openapi_types.Date `json:"delivery_date,omitempty"`
 
-	// EstimatedDeliveryDate When it's expected to arrive, e.g. the last day of the quarter a group buy lists. Can't be before order_date.
+	// EstimatedDeliveryDate Expected arrival, e.g. the last day of a group buy's estimated quarter. Can't be before order_date.
 	EstimatedDeliveryDate *openapi_types.Date `json:"estimated_delivery_date,omitempty"`
 	OrderDate             *openapi_types.Date `json:"order_date,omitempty"`
 
 	// OrderStatus Open vocabulary — validated against the "order_status" lookup at request time.
 	OrderStatus *string `json:"order_status,omitempty"`
 
-	// Price A non-negative amount. Its currency is given by the sibling currency field.
+	// Price Its currency is given by the sibling currency field.
 	//
 	// Example: 123.45
 	Price *Money `json:"price,omitempty"`
@@ -1286,12 +1234,11 @@ type PurchaseInput struct {
 
 // Switch defines model for Switch.
 type Switch struct {
-	// AvailableQuantity Derived, read-only: how many are free for a new build: the sum of the quantities of Delivered purchases, less the switches on each keyboard's current build (its newest by build_date; one without a build_date counts as oldest). Older builds of a keyboard don't count. Never below 0.
+	// AvailableQuantity How many are free for a new build: the Delivered purchases' quantities, less the switches on each keyboard's current build (its newest by build_date; an undated build counts as oldest). Never below 0.
 	AvailableQuantity int    `json:"available_quantity"`
 	Brand             string `json:"brand"`
 
-	// Currency The owner's display currency, for labelling total_cost. Present exactly when total_cost is.
-	//
+	// Currency Present exactly when total_cost is.
 	//
 	// Example: USD
 	Currency     *Currency    `json:"currency,omitempty"`
@@ -1299,17 +1246,17 @@ type Switch struct {
 	Force        *SwitchForce `json:"force,omitempty"`
 	Id           string       `json:"id"`
 
-	// Image Managed via the dedicated image endpoint, not via PUT on the switch itself — see POST/DELETE .../switches/{switchId}/image.
+	// Image Its owner sees it whatever its status; anyone else sees it only once approved.
 	Image        *Image          `json:"image,omitempty"`
 	Manufacturer *string         `json:"manufacturer,omitempty"`
 	Material     *SwitchMaterial `json:"material,omitempty"`
 
-	// Mods How the owner modded this switch. material, force and spring keep describing the switch as bought.
+	// Mods How the owner modded the switch. material, force and spring still describe it as bought.
 	Mods  *SwitchMods `json:"mods,omitempty"`
 	Name  string      `json:"name"`
 	Notes *string     `json:"notes,omitempty"`
 
-	// OrderStatus Derived, read-only summary of every purchase's order_status: the least-progressed status among them wins (Planned < Ordered < Shipped < Delivered). A Cancelled purchase is excluded from that comparison unless every purchase is Cancelled, in which case this is Cancelled too. Omitted if no purchase has an order_status.
+	// OrderStatus The least-progressed order_status among the purchases (Planned < Ordered < Shipped < Delivered), ignoring Cancelled ones unless all are Cancelled. Absent if no purchase has one.
 	OrderStatus *string `json:"order_status,omitempty"`
 
 	// Pins PCB mount pin count.
@@ -1317,11 +1264,11 @@ type Switch struct {
 	// Example: 5
 	Pins *int `json:"pins,omitempty"`
 
-	// Purchases Every order of this switch. A build's switches are costed at the average price per switch across those not Cancelled.
+	// Purchases A build's switches are costed at the average per-switch price of the purchases not Cancelled.
 	Purchases *[]BulkPurchase `json:"purchases,omitempty"`
 	Spring    *SwitchSpring   `json:"spring,omitempty"`
 
-	// TotalCost Total paid across the purchases not Cancelled with a known price. Purchases with no known price are excluded rather than treated as zero, so this may undercount.
+	// TotalCost Total paid across the purchases not Cancelled. Unpriced ones are left out, so it may undercount.
 	//
 	//
 	// Example: 123.45
@@ -1331,7 +1278,7 @@ type Switch struct {
 	TotalQuantity *int   `json:"total_quantity,omitempty"`
 	Type          string `json:"type"`
 
-	// Visibility Who can read this switch. Only ever present for the switch's owner - no preference can expose it to another caller.
+	// Visibility Present only for the owner.
 	Visibility *Visibility `json:"visibility,omitempty"`
 }
 
@@ -1343,16 +1290,16 @@ type SwitchFilm struct {
 	// Material Open vocabulary — validated against the "switch_film_material" lookup at request time.
 	Material *string `json:"material,omitempty"`
 
-	// Thickness Thickness in mm.
+	// Thickness In mm.
 	Thickness *float64 `json:"thickness,omitempty"`
 }
 
 // SwitchForce defines model for SwitchForce.
 type SwitchForce struct {
-	// Actuation Actuation force in grams (nominal value).
+	// Actuation Nominal, in grams.
 	Actuation *float64 `json:"actuation,omitempty"`
 
-	// BottomOut Bottom-out force in grams (nominal value).
+	// BottomOut Nominal, in grams.
 	BottomOut *float64 `json:"bottom_out,omitempty"`
 }
 
@@ -1364,7 +1311,7 @@ type SwitchInput struct {
 	Manufacturer *string         `json:"manufacturer,omitempty"`
 	Material     *SwitchMaterial `json:"material,omitempty"`
 
-	// Mods How the owner modded this switch. material, force and spring keep describing the switch as bought.
+	// Mods How the owner modded the switch. material, force and spring still describe it as bought.
 	Mods  *SwitchMods `json:"mods,omitempty"`
 	Name  string      `json:"name"`
 	Notes *string     `json:"notes,omitempty"`
@@ -1372,16 +1319,14 @@ type SwitchInput struct {
 	// Pins PCB mount pin count.
 	//
 	// Example: 5
-	Pins *int `json:"pins,omitempty"`
-
-	// Purchases Every order of this switch, e.g. a restock bought later.
+	Pins      *int                 `json:"pins,omitempty"`
 	Purchases *[]BulkPurchaseInput `json:"purchases,omitempty"`
 	Spring    *SwitchSpring        `json:"spring,omitempty"`
 
 	// Type Open vocabulary — validated against the "switch_type" lookup at request time.
 	Type string `json:"type"`
 
-	// Visibility Who can read this item via its GET routes (create/update/delete always require the caller to be the item's owner, regardless of visibility). "public": readable with no authentication at all. "authenticated": readable by any signed-in user, but not anonymous callers. "private": readable only by the owner. There is no per-user allowlist/sharing mechanism beyond these three tiers — visibility is not scoped to specific other users.
+	// Visibility Who can read the item: "public" anyone, including anonymous callers; "authenticated" any signed-in user; "private" only the owner. Reading an item the caller can't read returns 404, not 403. Only the owner can write it.
 	Visibility Visibility `json:"visibility"`
 }
 
@@ -1389,7 +1334,7 @@ type SwitchInput struct {
 type SwitchListPage struct {
 	Items *[]Switch `json:"items,omitempty"`
 
-	// NextCursor Pass as cursor to fetch the next page. Omitted on the last page.
+	// NextCursor Absent on the last page.
 	NextCursor *string `json:"next_cursor,omitempty"`
 }
 
@@ -1405,7 +1350,7 @@ type SwitchMaterial struct {
 	TopHousing *string `json:"top_housing,omitempty"`
 }
 
-// SwitchMods How the owner modded this switch. material, force and spring keep describing the switch as bought.
+// SwitchMods How the owner modded the switch. material, force and spring still describe it as bought.
 type SwitchMods struct {
 	// Film Film added between the housings.
 	Film   *SwitchFilm      `json:"film,omitempty"`
@@ -1433,28 +1378,28 @@ type SwitchSplitPurchase struct {
 
 // SwitchSpring defines model for SwitchSpring.
 type SwitchSpring struct {
-	// Length Length of the stock spring in mm.
+	// Length In mm.
 	Length *float64 `json:"length,omitempty"`
 
 	// Material Open vocabulary — validated against the "switch_spring_material" lookup at request time.
 	Material *string `json:"material,omitempty"`
 
-	// PreTravel Pre-travel distance in mm.
+	// PreTravel In mm.
 	PreTravel *float64 `json:"pre_travel,omitempty"`
 
-	// TotalTravel Total travel distance in mm.
+	// TotalTravel In mm.
 	TotalTravel *float64 `json:"total_travel,omitempty"`
 }
 
 // SwitchSpringMod defines model for SwitchSpringMod.
 type SwitchSpringMod struct {
-	// Actuation Actuation force in grams (nominal value).
+	// Actuation Nominal, in grams.
 	Actuation *float64 `json:"actuation,omitempty"`
 
-	// BottomOut Bottom-out force in grams (nominal value).
+	// BottomOut Nominal, in grams.
 	BottomOut *float64 `json:"bottom_out,omitempty"`
 
-	// Length Length in mm.
+	// Length In mm.
 	Length *float64 `json:"length,omitempty"`
 
 	// Lube Open vocabulary — validated against the "switch_lube" lookup at request time.
@@ -1479,7 +1424,7 @@ type SwitchStemMod struct {
 	Name *string `json:"name,omitempty"`
 }
 
-// Visibility Who can read this item via its GET routes (create/update/delete always require the caller to be the item's owner, regardless of visibility). "public": readable with no authentication at all. "authenticated": readable by any signed-in user, but not anonymous callers. "private": readable only by the owner. There is no per-user allowlist/sharing mechanism beyond these three tiers — visibility is not scoped to specific other users.
+// Visibility Who can read the item: "public" anyone, including anonymous callers; "authenticated" any signed-in user; "private" only the owner. Reading an item the caller can't read returns 404, not 403. Only the owner can write it.
 type Visibility string
 
 // ArtisanId defines model for ArtisanId.
@@ -1503,7 +1448,7 @@ type DeskmatId = string
 // ECPartId defines model for ECPartId.
 type ECPartId = string
 
-// ECPartTypeFilter Which building block an EC part is. Decides which one of domes, sliders, housings, springs or rings the part may carry.
+// ECPartTypeFilter defines model for ECPartTypeFilter.
 type ECPartTypeFilter = ECPartType
 
 // KeyboardId defines model for KeyboardId.
@@ -1538,16 +1483,15 @@ type UploadsUnavailableResponse = Problem
 
 // ListProfilesParams defines parameters for ListProfiles.
 type ListProfilesParams struct {
-	// Limit Maximum number of items to return.
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 
-	// Cursor Opaque pagination cursor from a previous response's next_cursor.
+	// Cursor A previous response's next_cursor.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 
-	// Username Case-insensitive begins-with filter on username. Mutually exclusive with discord_username.
+	// Username Case-insensitive username prefix. Can't be combined with discord_username.
 	Username *string `form:"username,omitempty" json:"username,omitempty"`
 
-	// DiscordUsername Case-insensitive begins-with filter on discord_username. Mutually exclusive with username.
+	// DiscordUsername Case-insensitive Discord username prefix; profiles without one are left out. Can't be combined with username.
 	DiscordUsername *string `form:"discord_username,omitempty" json:"discord_username,omitempty"`
 }
 
@@ -1555,17 +1499,15 @@ type ListProfilesParams struct {
 type ListArtisansParams struct {
 	// KeycapSetId If set, only return artisans that go with this keycap set.
 	KeycapSetId *ArtisanKeycapSetIdFilter `form:"keycap_set_id,omitempty" json:"keycap_set_id,omitempty"`
+	Limit       *Limit                    `form:"limit,omitempty" json:"limit,omitempty"`
 
-	// Limit Maximum number of items to return.
-	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
-
-	// Cursor Opaque pagination cursor from a previous response's next_cursor.
+	// Cursor A previous response's next_cursor.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // DeleteArtisanParams defines parameters for DeleteArtisan.
 type DeleteArtisanParams struct {
-	// OnDelete How to handle an artisan still used by one or more builds.
+	// OnDelete What to do if builds use the artisan: "block" fails with 409; "cascade" deletes those builds too.
 	OnDelete *DeleteArtisanParamsOnDelete `form:"on_delete,omitempty" json:"on_delete,omitempty"`
 }
 
@@ -1574,22 +1516,19 @@ type DeleteArtisanParamsOnDelete string
 
 // ListBuildsParams defines parameters for ListBuilds.
 type ListBuildsParams struct {
-	// KeyboardId If set, only return builds whose keyboard field is this keyboard's id.
+	// KeyboardId If set, only return builds of this keyboard.
 	KeyboardId *BuildKeyboardIdFilter `form:"keyboard_id,omitempty" json:"keyboard_id,omitempty"`
+	Limit      *Limit                 `form:"limit,omitempty" json:"limit,omitempty"`
 
-	// Limit Maximum number of items to return.
-	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
-
-	// Cursor Opaque pagination cursor from a previous response's next_cursor.
+	// Cursor A previous response's next_cursor.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // ListDeskmatsParams defines parameters for ListDeskmats.
 type ListDeskmatsParams struct {
-	// Limit Maximum number of items to return.
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 
-	// Cursor Opaque pagination cursor from a previous response's next_cursor.
+	// Cursor A previous response's next_cursor.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
@@ -1597,17 +1536,15 @@ type ListDeskmatsParams struct {
 type ListECPartsParams struct {
 	// PartType If set, only return EC parts of this type.
 	PartType *ECPartTypeFilter `form:"part_type,omitempty" json:"part_type,omitempty"`
+	Limit    *Limit            `form:"limit,omitempty" json:"limit,omitempty"`
 
-	// Limit Maximum number of items to return.
-	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
-
-	// Cursor Opaque pagination cursor from a previous response's next_cursor.
+	// Cursor A previous response's next_cursor.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // DeleteECPartParams defines parameters for DeleteECPart.
 type DeleteECPartParams struct {
-	// OnDelete How to handle an EC part still used by one or more builds.
+	// OnDelete What to do if builds use the EC part: "block" fails with 409; "cascade" deletes those builds too.
 	OnDelete *DeleteECPartParamsOnDelete `form:"on_delete,omitempty" json:"on_delete,omitempty"`
 }
 
@@ -1616,16 +1553,15 @@ type DeleteECPartParamsOnDelete string
 
 // ListKeyboardsParams defines parameters for ListKeyboards.
 type ListKeyboardsParams struct {
-	// Limit Maximum number of items to return.
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 
-	// Cursor Opaque pagination cursor from a previous response's next_cursor.
+	// Cursor A previous response's next_cursor.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // DeleteKeyboardParams defines parameters for DeleteKeyboard.
 type DeleteKeyboardParams struct {
-	// OnDelete How to handle a keyboard still referenced by one or more builds.
+	// OnDelete What to do if builds use the keyboard: "block" fails with 409; "cascade" deletes those builds too.
 	OnDelete *DeleteKeyboardParamsOnDelete `form:"on_delete,omitempty" json:"on_delete,omitempty"`
 }
 
@@ -1634,7 +1570,7 @@ type DeleteKeyboardParamsOnDelete string
 
 // DeleteKeyboardPCBParams defines parameters for DeleteKeyboardPCB.
 type DeleteKeyboardPCBParams struct {
-	// OnDelete How to handle a PCB one or more builds use.
+	// OnDelete What to do if builds use the PCB: "block" fails with 409; "cascade" deletes those builds too.
 	OnDelete *DeleteKeyboardPCBParamsOnDelete `form:"on_delete,omitempty" json:"on_delete,omitempty"`
 }
 
@@ -1643,7 +1579,7 @@ type DeleteKeyboardPCBParamsOnDelete string
 
 // DeleteKeyboardPlateParams defines parameters for DeleteKeyboardPlate.
 type DeleteKeyboardPlateParams struct {
-	// OnDelete How to handle a plate one or more builds use.
+	// OnDelete What to do if builds use the plate: "block" fails with 409; "cascade" deletes those builds too.
 	OnDelete *DeleteKeyboardPlateParamsOnDelete `form:"on_delete,omitempty" json:"on_delete,omitempty"`
 }
 
@@ -1652,16 +1588,15 @@ type DeleteKeyboardPlateParamsOnDelete string
 
 // ListKeycapSetsParams defines parameters for ListKeycapSets.
 type ListKeycapSetsParams struct {
-	// Limit Maximum number of items to return.
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 
-	// Cursor Opaque pagination cursor from a previous response's next_cursor.
+	// Cursor A previous response's next_cursor.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // DeleteKeycapSetParams defines parameters for DeleteKeycapSet.
 type DeleteKeycapSetParams struct {
-	// OnDelete How to handle a set still referenced by one or more builds.
+	// OnDelete What to do if builds use any of the set's kits: "block" fails with 409; "cascade" deletes those builds too.
 	OnDelete *DeleteKeycapSetParamsOnDelete `form:"on_delete,omitempty" json:"on_delete,omitempty"`
 }
 
@@ -1670,7 +1605,7 @@ type DeleteKeycapSetParamsOnDelete string
 
 // DeleteKeycapKitParams defines parameters for DeleteKeycapKit.
 type DeleteKeycapKitParams struct {
-	// OnDelete How to handle a kit still referenced by one or more builds.
+	// OnDelete What to do if builds use the kit: "block" fails with 409; "cascade" deletes those builds too.
 	OnDelete *DeleteKeycapKitParamsOnDelete `form:"on_delete,omitempty" json:"on_delete,omitempty"`
 }
 
@@ -1679,16 +1614,15 @@ type DeleteKeycapKitParamsOnDelete string
 
 // ListSwitchesParams defines parameters for ListSwitches.
 type ListSwitchesParams struct {
-	// Limit Maximum number of items to return.
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 
-	// Cursor Opaque pagination cursor from a previous response's next_cursor.
+	// Cursor A previous response's next_cursor.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // DeleteSwitchParams defines parameters for DeleteSwitch.
 type DeleteSwitchParams struct {
-	// OnDelete How to handle a switch still referenced by one or more builds.
+	// OnDelete What to do if builds use the switch: "block" fails with 409; "cascade" deletes those builds too.
 	OnDelete *DeleteSwitchParamsOnDelete `form:"on_delete,omitempty" json:"on_delete,omitempty"`
 }
 
@@ -1793,269 +1727,192 @@ type SplitSwitchJSONRequestBody = SwitchSplitInput
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"7H3tcts4luiroHR3q5NdWnbS6Zlpp7bqJk56JtudaVc+draqk+uGSMjCmALYAGhH40rVvsO9VfeB7pvs",
-	"k9w65wAgKZGSKEv+audPZAkEgYPz/YXLQaqnhVZCOTs4vBwU3PCpcMLgXy+Mk5arNxn8kQmbGlk4qdXg",
-	"cPBemHNh9k6FEoY7kTGZCeXkWArDxtowNxGM0+PDQTKQ8EzB3WSQDBSfisHhgMfJk4ERv5XSiGxw6Ewp",
-	"koFNJ2LK4a1uVsBg64xUp4OvX5OwqB/FLOXFe+HeZD/I3AmzuMY3Y2aFS5hW+YwZ4UqjwposcxPu2Klm",
-	"F9JNmJtIy85wRngkrvi3UphZtWQacWKFO5HZYPkyX5YyzzaF3Age7oDbyE/cD2q4nB/FbKS5yfqBDF9o",
-	"2cVEW8HO/BRsLEWeMWkj7PDrbyyT2RLw4aDVwDsqjdUty/u54L+VghX8VCoO37EUR7Kx0VPGWWHEudSl",
-	"ZUbYQisrvrFMiS/uhIZ1LYx+XbGmV8KeTbnb9EgzerzjULM4eb9jfX10zM3Ga3p9xApuutYkUj/3Jkv6",
-	"MCtEHyTzS7FMjwmjYOKu84KRJ/jm+lL+yYjx4HDwP/YrlrZPv9r9alG4xooQNgNcwOQOyJ1V0/eDXY2p",
-	"bbyweR62sLT4hn5r+0lOpVtc1Vv+RU7LKVPldCQMHJ90YmqZ0/5ouw4xx/nq78zEmJe5Gxw+PUgGU5p3",
-	"cPjkAP6Syv+VhKVJ5cSpMLi2Y6PHMhdvIkAW1/lauokwyCNwLNMXSphvLHuTHTNbjv4uUscIitKw0goD",
-	"6xyyd8LqvIRJmDNSWARz/ZmxNNYxrjI25nlu2YinZ7B7HidhudZnZZEw2/gWJdCEF4VQIoMnptylE8bj",
-	"zAR8dqHLPGMjweyEZ/pCZOyRVKwwPHUyFbged6HZOc9LwWzBU2FZppnSjulzYXJePB5+Uu3oUKFQT2x4",
-	"fyFdOtkUTS0+3YGiNkzdb0UfrTBt6/kwd17IYARi6TeWsID993/9H/zyV1uOfmVpzuUUxnHFeJoKC9h8",
-	"JlSCp4zj4BBPZParF4N6XCHWkL3xLAzP02MML90EwJAiSFKe54h8+kKFhSU4DnYsrGPSMn7KpbLOYySM",
-	"THWeixT2hS+RjgHILOMsk+OxMEI5RK8lU3Ea8Y2tTXbIjOCZDawY2XIAEa2e1stSrnAoK1UmDBM8nQQ4",
-	"nksrRzKXbsYeAZQ4e3bwLEEkhI/fJnj2nNlCpHIsU3xubu5vHM6OdCKdZeKLtE6oVDBp6cdzwXORPX7O",
-	"Lox0wrJHqRHcif2yyOC/TOTCiceM5xd8ZtmYy5z0O1wNk4rOJeVWJMxKmJnX96bEuTBsqjM5njGuNHIM",
-	"Dy4ERicdlYR8fTD2azIIWgoq20dajXOZunf+S/gu1coJhVyXF0UO2CO12i+MHuVi+q9/t4Dhl2vKwGN6",
-	"il69SCNGWF2aVLALbgkGUmRsNAMQaZWWBtErINXFBHgoglMrekYqNs7l6cQN2Xs+Fl4CmFkDGbndkwjG",
-	"r8ngr9r9oEuV3dyOcU0iq/aeaWERaRH3EhAI8auRyLU6hW0tEjSc/3BAkgheeRNbeqGYMEYbJLUpd7Cu",
-	"Qhj27ocj9v2z7/7IHvmH2SvhuMwtjGN/+fDhmL04fmMf4/o/Frnmmf2o+DmXOR/l4ia28mbKTwUraS2M",
-	"GwHkH1fEODJFNtVToRyyC6X9aPbx3U+EjdaWIhuyD2ZG7I/l3AmDqPc10GXdyoWPhdGFME4SRcYXLgqV",
-	"V8LIc5ElyLD2gGMesouJQIZRM32ZtGxshPDMT4kLb9qxD6YU8IRCTleUJp1wK4baZMKcWMddCVtgr0Qu",
-	"z4URGYoe6Twn1IpxNatbXYE+cXr2CCZV4gIobjSjL0+ART4napVuokvgzNUvLNWlcpZxy3SeCeu80uDZ",
-	"1kjrXHAk21Tn2lzwWQtTSwYya/8aDnQVQuCpD5IFBVPxU5Gxc8m9IZV5osNJmVBZoSXgARApjDr++AEg",
-	"1DgHZ0U+RjlvhWDHP7//sP/q9U+vP7xmw+Fw3w+z+5fRK/F1H6f3rKqy/FdtIqrw78R40MZ1KhWd2GdY",
-	"4inwGTiZIXsxsnCWiB4qsNdTeS4Uaajc4eMTbr0UGwmhGEm/zK94ys+EaT2LKdCB5HnrjyTP2n7QTtjW",
-	"X7ze0/6bR+yVvCCMA6moL1rnsvIf7S+pdI9Vr/mPauT80fxtoiv9pn4wQ/YzKESoGhRG4MnMebiiHrkH",
-	"jKgwAnWxVOCE4kuhrQDadToqFaR0BGZUKQ2/DNA3QofnTyOpMaLPkSA1Ko2DyiH2RhUlceYsk7Apnh/X",
-	"2NmY51YkcxxuKSk3vV2Lvhglgi4d1dkKt20HcidMDE+HyIWszjPGQaZamQGAiOFMpfpJqFM3qRt7dew9",
-	"azPv4PimHKfxr3jHp5z9TZszC0Tz7yLPZ+xHMRsuvKIAUWlgkk+f3g+S5QQz748Sip3rlI/KnJsZ8pdz",
-	"nssM+VNNgWefgr/zJMz2aeDtQhBnQT1yciqGbWsIdLnIT2xa5oXbYFtrUfTm+/Xo4+fqt9u+bINwv+Id",
-	"V1610RfdK2Y/CX6OFK1L4gWclUqC1hW9C7YEU96yV+9fNOToIju78lphon7g3YhhzjOqOR5Vm3MJk/pJ",
-	"WnfsVYEmK0L7qvFh2br8dIOv8VXcGD6Dv2v+3kXwHnOLKg79Dhx5LMDpAgCFB8G1LIbs56lE9dlrETm3",
-	"/pdFaH5t2Sw629upFcWLEV6QkA9bj4MmNmQfVS7PBKPoAWB1ErW8xLtNhP3l85A+JkykJ+g3/eXz0H9E",
-	"TTGGObgRLBMKDIJc/kNkTCq0y6zOz9HwCaKKVm+Z4V6J5YqN4GmZWXJ8VGuKnP7kTDp6x6nRZUH2ohWO",
-	"3lIJEOt9X2kuhXJezqIPwW88qqRjnef6Yq8sAhbbIfsQIiJNP8MpeLeURck8cxOpTpmdgJtEKibdYWXa",
-	"XzRFu5+MWSEsat8RCBn5oL9hmTeQBKhcEoXcDBTkPAtOCuYwHILjWSaNSF0+I0qfMyL8SayN2ghmj9+g",
-	"Q7ageKW1w2Rk7Q0OB/hFC7nTcPq6DScDbD/VRlYMBf2KXqa+/U+Qpa+PWrlKyq04mYIVEd+1cp9H3Iq3",
-	"8Ai55pMB2THpSsZ0FMa1qdjBtZtJW+R8xsKk5ITK+UjkuURT3vH8JNXWDdmxV+3EFw5HScp3NYBFr0Wg",
-	"uH4HSgGI18qZ2TtPfG0nO9Z8WhPJNatrmWFl29zy61lNFt0aF63GE5HJCtMJB9n9Sx+W9GaT/WX/Ej+8",
-	"yb5+9l6zdWD1Z6TYGVmCLfAJvHAtmIcoj6eiGjtqp4O69uqjndLZGihKK2xCbkTBtIk+UCtiGKAoBDc2",
-	"jAmUVeOWPYARNlHZk23irluLS0drveH46KWfu8g9S1n9DIz0T1nHR+vt5T2OhEe8IOtHQxRzWElDFdGu",
-	"mvWtVqKFg8DzDIlejxvHWBgJQqKaiT2qRwO/geCPFTQsIccOwAml5/HRy0qAExcl6ZEEvAPsSKLkThjC",
-	"9fGQHVWvQ2e20uxMgZzD96D0FV/SvMxE1pDeDn3jGeOW/UMYjSLYxyVm5MFHl49nazsyor1a021CB9hu",
-	"14COfKIh/T536Wo1cbvAGV7EJTb0qGDZxrUOB72s62X8/KQ0edtCrDxVglycAXw13aVyRuAkCSgukrxE",
-	"XAFnMvocdVoIUYEOh3YFzvTkKcD26TM20aWxiK+lSidcnQoaUBYw4MnTIXulQQUqhLHSOibd85oGjTEd",
-	"crZWDk+tBNNwlhKEayGN8Dww6i2lkYNllv66TqqVnpTO82+qIf18KFlpNKZMXc2Y8zpdmGyJ9fkCNGQ8",
-	"yHxGHIFjtoSXWTTRnDIWJhPAPMlxWBaFNs5Wr2RWuOcMyetCWtEI24xRHcaXPTs46LBo2zXM/kCYW3sf",
-	"27bTGqvpX719ZCVFPJblIES1sCXb5ZUPJXuGH4NNvV02c/gd3pj4JX5eY+9Rbi7Y3/23uabOi1rC1Zbe",
-	"hy9XUO7kyyPDVXZNTBnWcm84cmdwoErI6peHtcCu6WiiU6matxNDNnF7123yeWK1C07tF1HSE91aso8q",
-	"5eY15kFYhCvpcuTuUPUwYC4x0swdm6JmCZjZNAV6um8bam8yKJX8rRRvaDJnSnF1P4HPxhq8/c9BcmWm",
-	"vpyTsxfIH3Eogoo8M+RekSq6uZAQgH6Ujsr0c4yFklpIE5DEw1nCoPqDYbK2eMNysCeDL3uneg++3LNn",
-	"stjTBaHcHhrTwoS0jy97egoHW7gZfbUt/8iVvQ/9vA51e7tVrLFgZG8u1qJlDgZQv32Rcfyj7N7aSvN4",
-	"0Q0gs8ACaobd8dFLDLwCL1fWAW/IhuxtCQF2QRx14ZkiHdmERZnQQ5OKhviaq8Px/dcHT224wp5GfwzQ",
-	"XNnybzvkrcQzaibjiljGgnNpXd2kRiu3Qjmp4UJ0X5FKsqCv3BkdJeczTQrB+upLR2bBSgVlGXLU+VI/",
-	"7aSZa9LJdckreCW225bPfSYh3A9viUyDu5prFLyZEjxfVggW9zmkxx5f1aap7Z3WtxrEPQmQHlpGgVch",
-	"KHl/lH060WUIsrj5JVixoRPHr2I9gvNeciC3PP95PDj8pUeu1tdk3iS+gj5CEwIpeI38ybzUWtynbdne",
-	"56QPYhM/8AeSsInOMwxzTXwkI1Az5Z7VoxreCYyb2FaMHie7zRF6H/hYl3mgB98zRYDmnKZXrUk2NS2m",
-	"NIMsJ2GQGcBPx0cvW2PF1orpKG93GKdaKZE6eS5d+4CxNNMLbkQf5cFNZHqmhG2NiPmfmFRsOh3WWUam",
-	"S8hGq9XlHEQgUyFQm/TspN4YTVr3KFBz7TwM+LHXceATbQeCHvw+8FyaW3mtwK6tpRPu74MS35GnAksA",
-	"AM/p8a2Qus64PQa+OkL2+FsVrW/a2z08WjDNevHDbgZTgaynCthc9VVdL2CrSSAcs6FXvSv98CpL6ff+",
-	"7RxHzYrcSQyAjNturZ0WsLUAgH/dSid6W9x8U/9/tcU1jfY293+/hfcRDBHCt8K+pn3eo4CsKsc8daXp",
-	"qizQWSaytuTsqjKGYOKBMINCM8uMSLXJREbmA53hEH6pWw41r2Qn1+7g82tEGnw1ud9BO0bmZ8e1vOT1",
-	"TIxaYcM8xfXgaW3CEtNcWME9xvxWcuWkm+GZW8rnQt1GmD34ygtNkoph8OJR/UVfsCkczIUwgo10CfV8",
-	"g5UF2HXwxsnXMGdaVI0KylHZmIP+ehJ1riqZT0Uss9rL5VikszQXzBmenoFOwS1rzJ+wIi8t4xGwiadw",
-	"qU6tBwyT0B0jPztshhlCZk+bnpRRQdcsRmWayzzCKtiRYCMx1sYnmeHYpkrYEcER1klQ+7KTFe/5G1We",
-	"fQNFtoVIHRWgcwNVbT7XM5pVGZ8Fa/+3khuHWbuY78tG5YziLEO2ZOVN5tK19uqBtYJV9Uq5q2km9Zl2",
-	"ppXcbgpOBudCZfqKKSw0R890jTU5RzI44jblmXiFVW7vhMXY5Pxy32EJe6hbpoo4jORScRAGNbQ6oR/+",
-	"LaUpE8Th4CmRGTpKMKs8xBPBaQI1ePRcvWrJNeqI4Zg6qB6eOyElWGZNJ8ry0O48kBbnaoVWzR5bKBN+",
-	"8/5n9uzpkz9GA4ulGsCAXXSi3hCssSodzw7DA0P2imw0X/s6nZ0JMbJ7vJDMOm2wZLqa3mcp+YRFlYWi",
-	"apZqdS6MlVoR2MQXPi1y2MrH96/aSM534VnUX7v1uomAovST6bTJV4JVPWdJ7y7TujXH2jf+WZVl7YfZ",
-	"/cvYKWj3mda7qngNe956xeuW61o3qF21DvWA7ERkp41pa9prdAOtj5I7Ss4NPamWpOf6IVdK0E0GFzJz",
-	"k3W3u1HYLXTn2sDZEjlHz/BZg69gBraV5+JtzUm3uNV6V6ODg5aT3kbR7QJ91YpuI4u3oBBHLW7N0ttt",
-	"1MH61V2xDnZ7ta6blppuQuobYMm2uMEcFW4HX+dIdc6mXpFG4Ul2W+EmP90tDTi9Pnqlp8L2ZE3d8Yft",
-	"0KJITzI9FRvS4gUywMUV/FVPpeI5g6kZDWJSsVPDp3aTyEYLMP+iSwuGeF+/+lagRsb+hkALuSars2Tf",
-	"w8iO/R/7HOx1deDbX1aZBfJYDhiiIpC+NQxY/kjEldvXngYz1Veo/iLdg2F2/zI05Gy2ptlAs13uO1ns",
-	"bcRsOZ0CVUS7OEhN0Atrkx0SbxTcur3C6FMjrBUZox8Zn2qysafsQirLHh3nXCmRsU/lwcG3KfsZZqr+",
-	"fD+RRVH9GVshPR6yF+BuSgUkOcalMGmrOjiv5nCHxXrcSKsVK1UurJ3bATwWJ8PizouJTCfYJI7UqfoA",
-	"5rRuRJaVrmbyjv06QLryOzfJl690lZZDe42bwlfHFqrwFoBViJTEHqvcCKxvpHx0ODJ+LgxgK1nohTA4",
-	"kvHUaGt9rTvgbwRErzLWmuO8RTqb9cj4XaBhm8tMmDWeeO8HwjPFmm957wdurY4U3XsRjpUP2jbhGVwk",
-	"tcrOYXRI77Twk7bZ7U8Ezm/Lac0FDAOlQC9Zx26aBv0SgvO5x4Z2oyAU9km1KwR1Z+VuzOHQDnmJOezL",
-	"ebZbrNqr6MV3fN4gBPLCl57APnzmDArdhHmKgowxEpUJ8wQD50MfkJnGpfnGo4BQI0GFg1URhrTMiL9T",
-	"VKGZRr4dw/t6VIXtW5rXxvS9vc+ZFalWlJnpI1axCeIGzDuavneFg2+lLqCTOlcauHSO27JvabZba95G",
-	"i6WrtQYDywdwEs8UGIunSzaWDu1CoYDj/zJ48nGQDJ5+HHxeeHW9u3xbUBMUN9R2YNpRrtOzeuGttEP2",
-	"SqQyA4GKYzdhg15rB9aXcmO86yysHacaVChe4z4VDgeKad/guxszbEV6AsvY0LJdkt74joJrV85xbME7",
-	"YhHvnZgubeqCiW8V9jl+Juwh9DOSdKakoFknps/Zz6/fhq+NLlWGX7MPujBiz7pZHia1gLnN48dSyZ9f",
-	"v+042vcV47vfXotkYP2JrMPg8fS6zrfi+zcFMiLbjSDXtqdG5G3tRKIQqLtsrVaRGzXilzEzjaqHUVuT",
-	"1JIYQ9krI/bx7Wvk+vjYBXbjxZ7xFlRsntMaLOTABc3aChHsdPwRF4bLIrMatU1g3iK3gkajn6JZvxZc",
-	"S3WAU3/rnmD3D20X+AKS8fLZXuqtNfLpXAniX5NBxKqFoD8BktpIY4N3Yaj9oPdUzINfgvXGHZpBSyEv",
-	"HQEfcwrDCbTp+2QUSK1OjOC+Vfg8iuA8jFcGhEdQWDe+ZaxpObjSQ98HPO4FnZBkq1QzuOfsV6XdyYUY",
-	"Fb96D+REMOzTSf20OfubGB0/Z786rU9ybk7Fr1VzbiwWsI5Rl1qLl2qwp9/94aD48pxpw34tVWF0KqyF",
-	"Fr3zL4hdA0eCpRORnpHThed5d2Wtd8utxMv3NPRrMlg/PdXD8+ZSTRuugbgiDPiHI1snHbWNs9aB0pby",
-	"ZgRyH3yfdVxlpIpE9El8A0lENKcrPAMvGuzH95iXlhVCoZJZKidzyqTzp4uXb9TTe021L/Is1JN/aTHo",
-	"OYRjgheF0Qg962Seh97sTl9wk9WvL6HH8Sqd+lJqiRGVbuKXPEgG4e2DZBBe1qqwzHHMJjUTLNoTo8Hr",
-	"T6j3/lv0d+PW3k+0cXvgxc1Q7HpoFkZPi9g9c+Wp15lhbQ2fu/CB1v+O5HRPl4l/io10RpynJpP2/PKD",
-	"g5/6lFYY4i70nnWiOAyXjuQ5UL1OucMrW2yuqVcrXbti6foyDzYPM49LqKBS69Tjjx98R8IZTIOXUXBH",
-	"tx6QBxFvnQHUPKLLGvbAWMIXhRgMKHMn9Lwe496GDEFl2dQ3DAB2mMRmJcTsvG0oTZMjwsxh4JPhd+zt",
-	"y+c+rStsjww/5Xu0ouDwSaIELalOsQEI/UUbCje+cGjbzf16tJnjv0nD19Sg5fZyLoTIFgprSArX51uq",
-	"FVZpbfjgPkiiLjWbTqbdmMETJEM6XGME82Ee8gyL3vw5ooefY/iEh2Nhj54k3/3xafKnPzyj0Y8JZSus",
-	"AyySNkiNqCPC+3wDX8BL32YMSELamtsvRy8Znci4tJH9hL1/9/TZ0z/9qUbhUrk/PGskGXz3x6d/+sOz",
-	"XtnmjTNtQLCNI/xY62dyj2KneIBr5Onh3l/R6JvpKRurMFdEPcM4u39Z3aa345THTVpHLO0v09Zgqt48",
-	"FttKY5o2zzLs19IJYeg/szyTdClkjz+uA11Y8i/7l0U66gnZgFrHRy/bAEsVudsDBs53DeDAZQNA4MOm",
-	"IIFnW4HSN720I7U2lD1jYNCPJWMulMKSvlDrTEtRQ6x6UTMPTW1ijyP0a0rfHL0xLbGbzotYrhwxbayT",
-	"CnDcJPxZJR/Um+oO2THGtO9ea9x4ieiSeGPzfHcVc1wmKV9F2dInpVY7p6fYyHMlJniv2hGmuiESFZs9",
-	"WKWj9Xjs65KtX2cy8aYivJJZV7pHBGc9ock6NdmESRUYB/IJeDwFbVAxepTJehHrHAID2+jwedySrN5b",
-	"x2G3cKY3dDtMv1TggNfbipWG+W5ptLSuLh1eXncTmBWO6uiXA2SVlrSx+QhB4xJs6g9Su0clPj6aMem2",
-	"csPTrWhWUzu3jdrO1k52C5RdpKOTMOUGLT3mUWlLK6pPu8Gq6vi7pRWFKa/jCrKFmNdUhhvCarx/6gNa",
-	"DTuFO+xN+8UZzsj+ryTMov+3JpYqrdtfUE2jeMz7rAZUxF21/iJl1Hek6k1l0bvzZPiHLcTzm1ZTS5OS",
-	"5f2Y1mVtJJCvwNxogm72trQW8dbzvhW9oxqHtPG1k4sb+cEIwZz4shqk2+AMsPgNsyG2zhuq/r23kzvE",
-	"BmlX4Q/fXQ0vV6EkNV5s0RxvqLYDki5XOzlTXuxZ4cjzRGXU4Ho6k/iVXKj26OrKuVayx5l0HbzOF5AO",
-	"+3X9783Hejf3jOe6CZtpb1qGqbGfBi+5FZ8GCfs0eP3FCWWlVvTnizSF1X8abNBRtzAS6mRaWNSUvDM5",
-	"3hwKQKdWuv4BRBZyAVAeQ6mcLqG6dMicKQWDa2xsPMT2CRJmRJHzFKxOTG9EjxIMn4jQxKL+DorBDRnC",
-	"jqU5XlxGaB4HJWxU+vQOOa7eH5Lm/KXjYRF7tdtjMA7NmdJ7uhhi8c4IMTOfhTb8/oKBQ4hZSuszQWGl",
-	"GIS0js9YRn05SmknePE7lvWQxyuXqXS09q6Lyjcs7Z1D0hW4+V64rd4cb4Vb59b4WutL9DsAw0DAtl8l",
-	"P3eP/DVeIs+iUzfeFepduhXeynHb3UOIdeH3ABrfi7w+lpzCZ5ivhHVKIEFTrRzIfeg86Cld0n5TAA57",
-	"gbMFp3FYH0BeIdnEExyyn/FscPUZJsDgJuMVHxmcos/TsFCyBoicaYEwnmCEnGUR/CPeja93OQTZEUoM",
-	"LZS3E/eBE1onyGhFu+g9/thD/P4S5G/PqI/XQ9rii+JUqOxkKtxEZ9dyNf/VCz2po3krU7meYk8fmwmM",
-	"EYiKkrR4natdTGQOhOZpmKhRKGZ06ZDaz6Sndr+8qgKtX9mof8HVKkbPqi6QDS5thYu3cQRmR8M7C0mJ",
-	"jZ50qYUfSBE9kVkST0TaWh//xDNNUmjjxdS2ArliHPtjsXMpLpo7QU4ZFh3aLKPai0y43mpZfJHWWSRH",
-	"TFCKZhmS2mffKR4drlJ5ZaXWTb9z+/Gi+u0HIxeuAa2gNlet6akjlG3+KO9qPDKYAUsikgSEnRZAVtrT",
-	"UrXrOsNzC6z7yrf2N2bs537YmicE1nFb2vBUlHzlLfm57kLUizB5i2EvmvD2xr0at3TMp6uvutJiC92c",
-	"lzR87xIlG6VP/ISY17ZJj5Og0Z5qMwMrOSSD41X7FrwT9OnTgJHzTSpGq0FdRRTEjtsi92Dedd6jGoS9",
-	"UA6jzyCPaMmW7aGa7CjJFFx2XsFuzaP1a6dGUiG11bcQbaMt3E1ttB0c/vLL4MWU/0PD7EdcKa1+FDNI",
-	"2vwlOG4Gf/vRJ3TC8MEfDv55kAz+8N0/Dz5/rY/6M7dnwjG8JQ/GL9xr6y/g+/y50uFX9diMG4xrbzvj",
-	"ZipJz2J8VkxmVqbYIcKgYyY1ckSdSwNPxtNEZ/lwcGt86Ebk4pwrx/4lyo6r1cOR+tVCKUqrPSVOuZPn",
-	"ArTXUnm3d+wrKkOTyNEM12blCE3YOAAdSk0/9NNvh8++W93rrPq31EmdDI6NHuVt1afvfjhi3z/77o/M",
-	"j2CvhOMyty1cDCqVocSw0R92saRCKPLasGcH3zMjbKGVBa2rtCILIAAU9/bPSAAsav3oRzPyGxk21cZ7",
-	"+e2Q/YSqea33LXwMawqjmjbwipa1gO2w19ahgElgHXX8iFgHl1zyOck352KjW7BPKt6y/uI6hUBVl7YG",
-	"3s7PWpnZix1LnHQkWyp2+R9EXVIr9tqYdsZJX9SfmjhX2MP9fd9wdyjVWO8LeN7un8cZ94SfsVc1Df4a",
-	"1hr308b5jithueD4dNzsNtpSy/flVIYArp+uGIuX6/uXVUCkGVEZSd2KC5m0qTbZSWmF6UQYHARVrK2+",
-	"3ureAxDjtBCQ9uhpl4r9+fUHtn/+JKzReucskLbOz2FOIFlfcMnd/PjGnoYMe7qTsPEVbMHpVxl6oV59",
-	"0fmYS3W2vqbpEeAnqc5ac5sj01l3puPaE0lbVWh7Ox56OBik/kThxDq9IeEYgjf0TXbMbImYPWQfyXL1",
-	"10JdwkRvsq+s4G7CrDidegYMP6Y6z6malZxMlj0KxwOP2f3wdJVdnrT9Suw1YcKlw8dD5i9oYTwudDRj",
-	"AQUZljDiVZ2+Msxb79zhmG9sbVmWJIK0TGYd7pM6ajch9dGSN2K/3L8Mo74yHy8cG6y5oVgCubEqRAT4",
-	"LMXTT2olIwoHWFvhHKktYUobuQWIB0z5l2DNfndwsLDKdp4w3/vSsXNhYK+V2vSKHkPfuxGp02ZGgTWM",
-	"dJE/DNWXCS+oRj48wv7nhKssF4fs6d63T1k64cYmDCSfQXdjLpzDliWZPEVvXiGM1Bk65NBvBLOIBB1x",
-	"Aivt9p3hkm7RwqEtI1OtrEhLVLtoULgqu4LPt0+Tdbihv0K8VQW+ldyxbuJSTGEquLL0JHs0LvN8j8Ks",
-	"glkx5crJ1D7eCVOd8i/+8sjvds5h/aYfgWAFe0Ri3aUtREqYvMc4uzDSJ00xAIOPNouEWknz4CEnjx9F",
-	"coFfPfYQpF+rdTMD32DeCoYxPbLUeHg7hf3UjfyTWTERqiKCCq+fs2//+7/+t6cgnsJjz5cQRTVVgzqe",
-	"d1EHexEIdg8DB04CdtqyEMaKECqczRM1e/TtvxJJPyawUup82PqQfaRUDd89EAqIAy0kGG3Ys0JZCSvJ",
-	"Z+wRZeNzU4sclEVBsHqMsm2nLL1y/v2vX/jePw72vv/s/z8Z7n2+fJJ8e/A1/PBPa4mATudKnVC2kRLi",
-	"77Lw3SOCcgHE6zupfRp8wFYwnwYM/S5v41n6NJEmY+zpFW1v3qAY6vpUOg8fE4YULfaMyNEmpoQusJLh",
-	"50f2sR9Ajp1mM4Xl0PYitquOPsJ7O25KP90tdVK2sMue2Y2Nq1e8BPT3max5FQt7hOQtVSRw2A0y4ITx",
-	"/ILPrG8bILIGkTdvZeFsIr227EOU4SU89BOwE+hP4jFfm1i5jwEry6QaNu528fe2OLrkhfHajPFKHOB0",
-	"vj1FdeFLIQzYonOXvvgofVcnlIm+OMEpTpw+mTZVCmfKJRpFEO3S+mgxrQSlkq0aGcAviLJMKgpyBq9K",
-	"tzp/WanYXwHiASJ8PBZYnK9Oc0EXNv35NdmlXPnl+KOzQti5FURgwQZE4m85EYB06MNBWrUYTQwXFYVs",
-	"HfSAdGkgTRiibLbrq2b16B1c+U52EnWdiD1IYAtVpIOZMhf2MbIgAj3qd8Hcqi6ysqCHsZF2kwWYAcI0",
-	"T6N9e/Ne2yr7ZQF1OiDRyu1qaWMrbqtbuKnurlyLu3A93FWultv11W5Xug22frXZOtz/CncM/gBa8ZI7",
-	"BhOfgSLAuel8/tN+ACfLqDGMCik0D9cHPlwf2IrG13xD3wKNvI93AHdkvS7pJt6W/joJNxaCzGhLfKVM",
-	"s84m5FUaWCA+8JEI33A9Xs2pFRM8new84fXnPBOGxlhy5oQ31vNHh+yv6NLEICs7WKft+V3OD4V7g7WZ",
-	"neTlSGTtlyWNtVlNDoR7P+DQ23efB+HaqrKPgJH7l/RpvsZj9T3LtTDuamCFMLW/odmu+RSMfLhe5G5e",
-	"LyJVWwT56KVvg1xI5ZlQoz/Xqjtie3aiJ+SuX0BS3ZK8xgUkNPh6riChDr/rEQY1JH64IOQ2XxDScQ/8",
-	"zlJnA6ovSZvFEbvOnPUR/BZF7HOnHveDzKd9DR2ZT6lag42EuxC+ajR0ul+SpnflXtxjmU9PcLqbyJmt",
-	"L2LrTfI/7KA/fl1d6tmsInUlp5UtuKbDTwxVtni3H4SP6OY/dEk97r2DJDSOam1p9BJ/2wMVfMvv7Ybc",
-	"deaY70hFvpXa5Pbyxm+RqhOv3THCOrh7ZJd37myosly5861ngf07u+wiwX69e3gICNuKXtFstzR4NUej",
-	"G3Xt82L8Jm8bab3N5dpeDx0IbxoISw7XM90e+tpf9EUtJjbVqLk1FNewxMSLVvRCI9dgZ0IUIT09hJ6C",
-	"bWY9i2tzVY+9XrmGqIKRG7G0tzpb964Z/5gTU3yoG77vi3yzdhM9pWGbCw48ntFSwCQbmLTe2AHcpHiU",
-	"Rp6iyjPhkH7iyCuCfsrQw92KYMEtkWYfGhan03gzUmWog6MjIbdp6PGufSFOD2aJIK3b31OpfGrTkxWV",
-	"GNXSvbrxefnB1YN3vToSlapF5fxL8Ex7wFQt8euW+jc2GL2z4WBdzaL9KKTKxBefAbjg1Q7JOhFDwg92",
-	"uMIi7gDqIPEbXwbUQJM9oJl71W4hdQu/j+W0qCN5LrOZyZPcmoueAATixBl+Ltrvw9ij37ClCVep2HjH",
-	"5I7pehP5lLbzrq8rsOKtznoixu/JqExWkcGmCAD24VbQHSa6QS/KlaitPZEPXZE4LbMXdP2FVNHXSHmo",
-	"86ynl/IV9Iee/PCenNjWjwpr1dY4qM676BaO6T8aVuYqvy1mHEEMTzqLmUehlIMuZdsvC4DGPl2nVCXe",
-	"oSTF9ZF7ljnNRvRFlRMlDOhtp9xkGBbS41qS1GNIKS3KUS7TT4NDXBDmswcvPi/dRCgnU+KI/r4w9mlQ",
-	"+0FkjUcpFd7f3bInFaYRU5UBZqcprWZTXVq/ZKwyLow850405sGA3KiWHo8dnAx65ZVmhTB7MDPD+rtc",
-	"WrdvJxwpbirSCVfSTtlIzDQ28RAY5MKSVCkMtf+ooEBTOmZTXVAGiU84T33iGbzIzl1ihUAbJE1IDJKw",
-	"l5Z7rMBAEGlppJu9p/xYQI2XghthXpTEoEf41w+BEf/73z60Jmtmx3vS2lJk7Oc3r47Yv//tA3sEU2gj",
-	"/0FHRdP6oKLTZ0LhR5IflJ47OPSvqzB64lwx+PoV6x/HOlxVxFMUWJge3Fr4N/i6sMjjNxRy8ClHjMOJ",
-	"WeBS4Xyg5DgmJFS5jEP2jnAf4ywCY3MYCmrLgRwOh/gazN6r6IAQvzYpXdtXneU3PtuyeqQiSHoZmhqe",
-	"iGqYEkLp8CAtgoqysExUOHx1DRIx7EIXJmFKIuFRLlOhSPsmvjR4++bDIJkD8ql0k3I0TPV03+jTUlQX",
-	"hNSSYfdHuR7tT7lU+z+9OXr91/eva5Weg9pA9uL4DXipKOd1cDh4MjwYHsBgXQjFCzk4HHw7fDI8oCz6",
-	"CeInQJ2YLP55KlqUl3f+5rBQru5vZQcSpvQEyjGlElm25z1OIa/Vz75/GR7/6vNuIhUu6VGAwAQZh2j/",
-	"JgO1Rlr3k19xMoipm7DspwcHtfu34CMvityzt/2/+5pbMhob9a6/VF0F5mTQIGn2uB8k890QBp/XL1j+",
-	"ukhJeT7fqoHAOySq8+mz7eZv3Py+r/1+579ocKPB4S+fk4FPfvAAZLzrvYNk4PgptkIIePEZZms/ypU4",
-	"8+zgGZPj6h2hJ2C8WYxwKWaZj2bziNOGA38WHgWuigHLnAr+DS2HRgm6qI+IbB6MeHDPDp6tPrS/aveD",
-	"LlVWndqOTvzPgkC+sidI6+Eng8j+LF5k29KLQwJYgKkEp/lhvblF5RSgdPoK/vMy9LPHtLb6H5+YKlxr",
-	"u0v43jaFxMVE54LxFJ0Ph/VK3gQ1Maoip6tIfR0Q1bpQogCmkyRRiCUx/OIvek9qrawSEAtnU053EXLj",
-	"pOWqLn/0hbI+MRdIjzhmuJH4A93c6FNTS5VB/kG9Mir42hZkYK2smKrqeNzKY5RmCDDseapNKGLEqxEb",
-	"5R1Ip0P2no8Fcxq+NFjXkdJauWNjLnOL277gM+ova32fDutqVw1/cfgQwTE0ejbgu1KaLmbMxdgx6Xzz",
-	"iPD+pwfP2gidzjVU8iwQ+7OOuBm9Ce56JYTJkirB44JXa3HaD7ga0T47+H4J1ymIUv+1H/fx9N3Ffjwi",
-	"426oAcdUZ1REmWrlE07xEtjM5xfCNumaYJTZIyyCzeGBR0CFbFnLh1SrcS5Th5Xjzsxiev9VmFVkT6+8",
-	"3RM3FRbdIOAab/LjiDktFT81mq/oCaVM/MskPlcOspJGggnZLO5pFu97PJKmVj9JLWTqVcnVO2uibeG6",
-	"X/aoYV0EVkHNk8L7sGxb2MfPKV2nImCq+Mk8Yde5BRKsf44SgDxYSezDg55y8TRgkc8OnpEq9+zgW38H",
-	"Z9eeMBtfWocJReH+1HPBY6rcgqjuJN/tyerwipXC2m/idgjpS7jqvW4h/gI9p+YEdySLLgKYk85tK6qG",
-	"BEi9ieiCV+gXPrtwrs4D3RNzUjVAkP0Q+r3HA9+OyEKniDcqPeauI7xe4DSYvhrSxGG8nwKkmRWpVhnN",
-	"L2oPf+85ICRNLzK8N2PmGigUVovF1DkYlTOW5lxOibFwlskxJtw57xxZJLbv/dULc28NM++VKubWhb60",
-	"sXQaLFlbmjGn+87rHrS4MupH1UKNdKJ1gsRdvdTZbNu0GNqcf53X/74u8IEn18UHUp+R2uQCBxsQ8t3R",
-	"Fl5X8swLmIC0dB18oLEeWoAXgh00ARFMRY7CyiezxvRt2O8bu7sLjQ6jWqP+qhWZ3zv7Fd7wa/RIUJU6",
-	"366qQvSzBk8uW5US7GTRxU+3wjzRldyXeSYMNGUtbPV4vKPF44zv9BAX+8HXFDSbdBz6VlnQ7NzRVQoy",
-	"XgoBkiKUHFi6CAKUT0xmwx/gvSOpAbuwowkT0wITvKHYwmOCt9m8S7f9bb6BCxoa8YYL3xNa4T3mvqJm",
-	"/R5eNy0F2nj5xyK7hbz82nQ6Cpr8bnn5xpi4KSdmzWZoa1ue1M/nqoYnki/6JXpLhO1KAKK6VRJgiRtr",
-	"P1YNdjmztiIIjJjqc0rlCkxzThCgT2Q5n09aNe03mZgWGhD+sCZmYlCRXmbFJi6eUCy52s/zqunYicuY",
-	"8KxaxU2aeRFj3sFJzB0hLe/6LbqtoJYVzu0Gs17UjtHWUgGj3IfXw3wyXDGB5k9QPyyTWDDLlKBAr/d6",
-	"YSvDWg+Vssg1J+6ExOgraQ8XZDTHAiuMdWP97cd3P9GWqKsNzUP6HOYc5X6+0cxRmiM14ss906omg4li",
-	"t5UqgujlCKa9+5bD6LP0adr0vjYiei/cAgVtXxvAuT/iIt7R9Ndt39VW0BpNixhpc03tyUZCKMwiQB/b",
-	"88Wzj2dFv5yUJmeP/vLhwzGceHDZsyNa/d4HlFiCZ8KQiy22yakdHXi/2Zvx3l+1EntvYdQh+xf/FHnG",
-	"fUdZPaaDh+Jk+Q9xQmuhg/dZmP4cH8MKASCI0NIN68uVFikQ6IS+PYy2F2At+hzZqXCWPXvyFIrpwQ+C",
-	"WUXsBy5zz0UB39NUFC5c33WqtEG/ZSpq8JJV1MhL1uvXup5+v/pBwhL7sVJhdsDb4d6AR9oEBvR4fS7f",
-	"1BC6g++UOQ3ZKFVXT/TCI9dEn3KYg3C14bO1gtoomRL81PPJOahB+Q7XkJhxQd9oX8FeawmbhAsB0JLj",
-	"bL5DKRvL3AlDj9qgh8UGolnsSUgtCYdxYsS0hdlwFQWlvbGROJXK7uHmoJZVfvFvsz7YBrnowHzzGdUh",
-	"W3lO7nFbFkU+Q7NSu0lN1Byg076qowGkHgGWhZ5TfjvSoZpb9UBTmTDPmRFYtcHCZU91Fds/WX9XRxLD",
-	"cTj6vgL/JznFm79WDjzCzeHI+QY+c23f6jAOR6lqIY63iwCukK12crRXjAb/VgoM/vpwcK3Fbnf4d9OF",
-	"Liyjc8GrFzo/19IFf969/RsLytrkHRZtgRhpi9TYK9nE1xbkgA22r38p55zLFfMx925GWl0/EIYyn774",
-	"Jmt0tCYe15I7dojhM8pbmcaYt8/B9DwaOVIjqqeVsEFB9klqVfYkvYF0AuLlNE3toYWcSvao0BauoJih",
-	"g2z2uIvBvAgg6ctg/IPVFVjZD0hq6/Cc3sxplyTkN7IeCQW0uENUw6sTDoQSv+pvSH5EWlhiPRKxdFuO",
-	"3mp8XoXw8DLUKgrQpLMWC7AzZOVPckeGjZ/9RkJWYWcrQlb+XG/Gzbnl6IkKu2nH2+UMfv/Sf3qTLU0J",
-	"WxtZY4rUHKb617Q7KnIbvAsWEzp8mECrk5hpo5zROWShcbBEi0KAxBnXJVB1h2i4WoeHTnSf6LaeTwNq",
-	"uO0P4LHPw0JVBgIIoYWpbblMh8nMPmefBim3Kc+goCOrZcnF3TXz3eItD+RLoU17G1camLLbh1fR6Bzf",
-	"aSkT1t4SqCHDHCharhDq0Ngi0BuqWsRZgmQtuT/87QHTlsu/S6F0RK8lmL0TFhbZQvz0O3WI8yt9Xj9r",
-	"BAkdF11rXKFkhlximdsUHHthCgS4dI9/FxGUl3D2XQjGoln3KOLUvyG2JKxOhcMdJL+t4Ilr5LlFpjJu",
-	"LXyQztc+SFeveRiyeqr2I58D9hhmkS5eMI4ZX8HVXs38jQtzh3vKSxVLfPx6+ueL1WX9bhXD1fliTbF7",
-	"J/LFVmLSZlphsq7ZEFTI8ioaZJXHsLZQ7gyR3zbd8drQOITI74PuGOKuW9MdV8dh10bWRqw1cj2cHy/4",
-	"uQoKN1Sr3uHR2xQAXQTODTOoq9m49SjoVc6cvYgTLEQ9abqHoGdn0HOBLn6fQU86gIeY50PM8yZinusy",
-	"9nbZTKbXGm57GnjfnfYvCRx9hSA+9qMvVbyz/nrcxXre+uASujO++lE42EAZ/ov75afHE9yRJMa5b8RH",
-	"T7ta4aHH87xRJ9ryB498Lu0OHfsEgzYcX8b79y/x/1378/ElvayuCpmvxdy66VOMdbidp7iGF9KHHm6J",
-	"DzJcCdHTA9lx8AfXw1Aq72OdpdyNWtUlqLMrq57Ewi6djn04B/mpbpMYvCasDc7G37EYjLUhVxSD5JrE",
-	"47sWormaEsmzzPvBcNn1a0VW0Q9D14ZvBqYdi4V8sTyvduuVlyx06dUjKwSrKOGx72pARYkwGg0z6FUC",
-	"y3GOpxOGXVXuiz8s3HfEJjrPKq/hk4PQVWa5in6/PWZ/RkSdPTjOHhxnN9GcJ/C7qsw+kiUlEkz5F2i8",
-	"+zz46rUK/vrb5ep7kWVNvr4lybZ/if9vy+Krx99orXhz3nbsv7sec6sD5EbV86S1Ez2s7kRmVY1FrBuk",
-	"hUP9Bd4BNmxvM+cRaaMuc3PI6lu4reOLDkPvuzf6VQDJzmtUdulW9rtYs5LCb/kuFU9UpxQIO351v9zL",
-	"/iR3pLj62W/ExRx2tsLJ7M/1XqSBh820o+1yHr1/6T/t2msc+3qunQW+JEO6jr53SZuInuGlJ7aGdzhA",
-	"87b4h/16+nuIO0/y4Lo4QuUlbvKEu+EnXoFIu1JGA4ffpbd4Ccfo9BffNrl2bVgcvMb3Qa5F9++W5No1",
-	"uIHn6GHXjuBlwrSPKziKkZozuI7kv0t3cABKb4dwgNyDS/jBJfzgEt6NS7jifPfQKbxdeXcjzuF+SlvD",
-	"mrtXDuKb18tvvZtYpHsFN2u5if1NIffeTfz66Bgh0hdB6DmQiXc0YZk2sJ5jOSDDHXIshyXX2EHE/vvl",
-	"WKaD3JH2S5PfiFvZ72uFV9mf8z1pLuJ30460y3n6/qVI8ax27FX2S2w1hNfsIYLP32ADEVr/9rqHRArs",
-	"1zwkQPKhechD85DfcfOQpTxvjcBMIKPbEpiBxfSPytSk+E4VvtUxmaZEvSN9Q1Yg0a6MP68e7TIms0Te",
-	"dsZkbpdKeF0oHAIy90ElrHqGbEcl3FHLEL+4Je0jeuBuXZm6656pOcDcLF/aWreQzY+bvYhPP7QK6dsq",
-	"ZJ4kHjqFPES3HjqFXHunkLV4ertEDjdxr+N5j2Pvu+v9xwiUO52iHbaxnis9nu4d8qWf1Q4qoHz13f3y",
-	"pofT3JGgDdPfiEc97m2FTz2c7f1I1T6rTrQNeVcw7P3L8HHXjvXwnqt41uMc0btuBN7ukl63j73aTZuf",
-	"Pa5qA297jUL7+NurFbUB5sHrfk1e9xrYf+e+9wCJSFD2Btzvq7jjGv73iufcEgd8WFB/J3xD+O9YXVzt",
-	"iJ8Tw3ejOmIlPu3K5VV1ENyhM36ZjO70xt8+lfL6sDn45O+FShmrJLaoUl5DpcQ8Zey6VGKpItunVqKS",
-	"LLViiQa6/y6rJSJYepdLRNg91Es8eJQf6iV2Uy9RY3/3sGBi+6LvRoomeipyTc/DvSqbuBUK+62vnOjA",
-	"4CId3UHVjR0fveyrt8GBwGOnWljGx06YhooWbG2YH4CyWgc5Pnq5Y4Po+OjljbrZYYcrPO3HRy/vtEWE",
-	"8iGi01aFA2DR/mWRjrbvd8cFL5MKqOTM8Udyfjb8Ukn9cnZv3mRiWmgnlEPLpPZO3AlaIIURFgYsWDlk",
-	"oHDFhDHarOX09w59Slx3RKPX4N0HAG4xgb7JE3p59WElrRnN4sGB/5A2f2/T5hmRym3T2Np0NaDQVZoa",
-	"Msd+etr2XLyeh2ykDp0JUfgGWt4UdpZhylCwymsaUpdi1HQT3zbF6OA6FaPgL77rilF0FXfTaT9tKOfu",
-	"LnqJGS58E2ODHlzH3EDQrGFwwLhdUxa842aNDtzlCrMDQXYPDI8KubZreiBG7V/i/zswP2jZ126A0G52",
-	"b4Lgi66jjDenEpntmyGeU/QyRGg1D6bIgynyezNFCk8ud8EYISpdaY4Qq7wxgyTwkg2Vpn5GSaf6NGeW",
-	"3EL16eB61adgnNx99SmaJ8tot1NnSnmxZ4Vbs5gl5QWD0b+DcpaUF++Fu/v1LLSPtQtawgnfrZKWsOom",
-	"9kfcvndlLXSou+PgNP9NGb9+d6srW/yx35vaFr+fTixeycXR9vWHt/sSF7/cTYtcgKufSRf0GJjpxktd",
-	"cDsrqlxq697ELI2028skhYU9FLs8FLvcwWIXn9crmH8VJUFilqanzBOc5kRm9rFPLtxBacwq5rpeeYyf",
-	"5TYVyPglbVQiU1Mkdq2CrlUk05Tod6ZMZjVu7dB1EuT9bmtllgj7Zf6GW6epXiNm1wpm7oOmWi+Z2bKm",
-	"un8m3a4jok0y2VJIFPTA1oBoP3KpG3Y/yt2Sy4/yJg27H6V/8RLDTrp7EM8MmLEratm/PJM7MPJw3R3h",
-	"TL+NuYCm//aqIU3cTSOg2bQLe8cyUWGTt8CmhEXsonNC5BX9WifIB0PywZB86JpQmYbyxvX21pjnmXTt",
-	"BTNAwRD19PKyI+6J/PTGop6wxtaY5+ZmxO3Siw6uTy+KZoS8L/aD3I0qtJPGuLDaJU1Se6P0nPi+2/WH",
-	"deA8MNHARLfUo/dKmAe9BeRDf97e/XlbCPOhRe9DQ4WHFr3X3KJ3LcnSrizYC+nSiVgnpSkMve/5TO8D",
-	"SO50NhPtYr1UpnCydyiPyVaHFNA9fnW/MpjoIHckXGnyG3Fx+32t8G/Tod6PpCUbTrIFY5dz5/1L+rTr",
-	"PCV6y1Ua8foZbj43ye9k267kSI39EpJoNQ+u5AdX8oMr2buSl3HDNdKLAqO5JalFtJz+aUU16b5TRXB1",
-	"QlFD0t6NZKLlKLQrR5rXmXaZQtQthzv9/rdLTbwu9A3u/nugJkaP/1bUxN249yOX6/Kz9kLcukZ1x137",
-	"TcDcLEfalkf9CofNXoQfH3zqPX3q8+Tw4FB/cKg/ONSv26G+Dj9fXxbbIpdulxm7WxUAsNieziFycQGj",
-	"TXUx877+8AASH/xNJDHVmUXUTHWpKkcuJUkKnk7Q+hcZeyVyeS4AeYvSpBNuxZC9ht9TXcjat7Wy/3Oh",
-	"Mm0SltFqVMas4660ngP8VnLlpJv5V4cOAXbCjQiLLoxMBXtE//2//+uH7sdnE2YAk0kwpXAQj0kqaCNP",
-	"peL5N3Z+ZV4cufCKuAxYAL4okC6qWgJvlPExEx95d/xMKLxMNpBtRcgeHE7j5EpcBG2YHcHa8c4BsETT",
-	"iUBvAMpa61gkqZNqb5Ymqe0FTOrM6ALmP2ClcjJHoFWtSOZey2By0SHfALeuwVLB99xCr3btcH4vXeEj",
-	"Jw1EYVk64eoU80tkLgKGjwSwHGQ+4KXZQ1dLjYuMxFgbwZyZwTjEYVL08BE25bNa3/lz4f3SUbxtS1TQ",
-	"y3SWRaNTWKbHYyYVJrBXJ9whNOYcHW1eDmHOg4QoTT44HEycK+zh/j4v5HA6OxNiZIdSjTWye/+SeX7/",
-	"Y/02Vb4YgxrWEnfC0Ja8oPe1oO/yWeImFyd5DaON3kt5wVPp5Llgjz7owog962a5eEzMBN2R4Hzsetkh",
-	"y/RU2ITZXGbC2IRNNPb/ga8KcGl7ni9z79009CNKlZEuTyeYaAnsS18oYlB+9fEm28XV/1hr5fEI5vdh",
-	"ApXJc5mBtQB5dY/XgnOMxy++5iUx1JWzEONtmeCVsGdT7taYIvMjWyZ5YZy0XPmEqTXm4vRA61xBVJ3z",
-	"vBTeqQ86LkQo9nJ5BiadQPczCW6bgDoujOS5TVhh9FjmcN7CpUO68UZptWeFsoREp7ke8VpABeQ+T9A2",
-	"1BfKh5zUDNcPTIVjGABFAVO6nnCAQVkHQvc5HK8R/qIedmGkEyDynbC1Xedan5VF66YDtHxKgswECXtY",
-	"PvwEMyQgfB03CRtJnbBX0qbaZD5elLBcqjOLD3h0YxmMOBcGfc1kjWqDilalotlvIshqKw1fDb5+/vr/",
-	"BwA=",
+	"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",
+	"zf8fAA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

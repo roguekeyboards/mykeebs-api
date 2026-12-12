@@ -2,11 +2,9 @@ openapi: 3.1.0
 info:
   title: mykeebs-api API
   description: >
-    API for tracking a personal mechanical keyboard collection. Routes are
-    nested under /v1/users/{userId}/... for both the caller's own
-    collection and other users' items the caller can read under each
-    item's visibility — see the userId path parameter's description for
-    the exact rules.
+    API for tracking a personal mechanical keyboard collection. Collections
+    live under /v1/users/{userId}; see the userId parameter for who can
+    read and write them.
   version: "1.0.0"
   contact:
     url: https://mykeebs.info
@@ -25,9 +23,8 @@ tags:
     description: Switches in a user's collection.
   - name: ec-parts
     description: >
-      Electro-capacitive (Topre-style) building blocks in a user's collection:
-      domes, sliders, housings, springs and silencing rings, each bought on
-      its own.
+      Electro-capacitive (Topre-style) parts in a user's collection: domes,
+      sliders, housings, springs and silencing rings.
   - name: keycap-sets
     description: Keycap sets (and their individual kits) in a user's collection.
   - name: builds
@@ -37,9 +34,9 @@ tags:
   - name: artisans
     description: Artisan keycaps in a user's collection.
   - name: lookups
-    description: Approved value lists for enum-like fields (vendors, materials, profiles, etc.) — non-sensitive global reference data, not owned by any user. Reads require no authentication at all; there are no write routes.
+    description: Approved values for lookup-validated fields (vendors, materials, profiles, etc.).
   - name: profiles
-    description: A user's public identity — username, avatar, bio, Discord handle, links — and the discoverable directory of other users' profiles.
+    description: Users' profiles and the directory of discoverable ones.
 
 paths:
   /v1/users/{userId}/keyboards:
@@ -52,8 +49,6 @@ paths:
       security:
         - {}
         - BearerAuth: []
-      description: >
-        Lists the keyboards in userId's collection that the caller can read: all of them for the owner, public and authenticated ones for any other signed-in caller, and only public ones for an anonymous caller (possibly empty).
       parameters:
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
@@ -72,8 +67,6 @@ paths:
       tags: [keyboards]
       summary: Create a keyboard
       operationId: createKeyboard
-      description: >
-        userId must be the caller's own subject; creating in another user's collection always returns 404.
       requestBody:
         required: true
         content:
@@ -105,8 +98,6 @@ paths:
       security:
         - {}
         - BearerAuth: []
-      description: >
-        Returns the keyboard if the caller can read it under its visibility. Returns 404 (not 403) if it doesn't exist or the caller can't read it, so an unreadable keyboard's existence isn't revealed.
       responses:
         "200":
           description: The requested keyboard.
@@ -122,8 +113,6 @@ paths:
       tags: [keyboards]
       summary: Update a keyboard
       operationId: updateKeyboard
-      description: >
-        userId must be the caller's own subject; updating another user's keyboard always returns 404.
       requestBody:
         required: true
         content:
@@ -147,11 +136,6 @@ paths:
       tags: [keyboards]
       summary: Delete a keyboard
       operationId: deleteKeyboard
-      description: >
-        userId must be the caller's own subject; deleting another user's keyboard always returns 404.
-        on_delete controls what happens if the keyboard is still referenced by a build: "block" (the
-        default) fails with 409 and lists the blocking build ids; "cascade" deletes the keyboard and
-        every build that references it, returning their ids.
       parameters:
         - name: on_delete
           in: query
@@ -159,22 +143,24 @@ paths:
             type: string
             enum: [block, cascade]
             default: block
-          description: How to handle a keyboard still referenced by one or more builds.
+          description: >
+            What to do if builds use the keyboard: "block" fails with 409;
+            "cascade" deletes those builds too.
       responses:
         "200":
-          description: Deleted via cascade; lists the builds that were also deleted.
+          description: Deleted with on_delete=cascade, along with the listed builds.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/CascadeDeleteResult"
         "204":
-          description: Deleted (no builds referenced it).
+          description: Deleted with on_delete=block.
         "400":
           $ref: "#/components/responses/ProblemResponse"
         "404":
           $ref: "#/components/responses/NotFoundResponse"
         "409":
-          description: Blocked by one or more referencing builds (on_delete=block, the default).
+          description: Builds still use it; the Problem's blocking_build_ids lists them.
           content:
             application/problem+json:
               schema:
@@ -190,10 +176,7 @@ paths:
       tags: [keyboards]
       summary: Add a plate to a keyboard
       operationId: createKeyboardPlate
-      description: >
-        userId must be the caller's own subject; adding a plate to another
-        user's keyboard always returns 404. The plate goes after the
-        keyboard's existing plates.
+      description: The plate goes after the keyboard's existing plates.
       requestBody:
         required: true
         content:
@@ -228,10 +211,6 @@ paths:
       tags: [keyboards]
       summary: Update a plate
       operationId: updateKeyboardPlate
-      description: >
-        userId must be the caller's own subject; updating a plate on another
-        user's keyboard always returns 404. The plate keeps its id and its
-        place in the keyboard's plates.
       requestBody:
         required: true
         content:
@@ -256,13 +235,7 @@ paths:
       summary: Delete a plate
       operationId: deleteKeyboardPlate
       description: >
-        userId must be the caller's own subject; deleting a plate from
-        another user's keyboard, or from a keyboard that doesn't exist,
-        both return 404. Idempotent — deleting a plateId not present on the
-        keyboard is not an error. on_delete controls what happens if a
-        build uses the plate: "block" (the default) fails with 409 and
-        lists the blocking build ids; "cascade" deletes the plate and every
-        build that uses it, returning their ids.
+        Deleting a plateId the keyboard doesn't have isn't an error.
       parameters:
         - name: on_delete
           in: query
@@ -270,22 +243,24 @@ paths:
             type: string
             enum: [block, cascade]
             default: block
-          description: How to handle a plate one or more builds use.
+          description: >
+            What to do if builds use the plate: "block" fails with 409;
+            "cascade" deletes those builds too.
       responses:
         "200":
-          description: Deleted via cascade; lists the builds that were also deleted.
+          description: Deleted with on_delete=cascade, along with the listed builds.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/CascadeDeleteResult"
         "204":
-          description: Deleted (no builds used it).
+          description: Deleted with on_delete=block.
         "400":
           $ref: "#/components/responses/ProblemResponse"
         "404":
           $ref: "#/components/responses/NotFoundResponse"
         "409":
-          description: Blocked by one or more builds using it (on_delete=block, the default).
+          description: Builds still use it; the Problem's blocking_build_ids lists them.
           content:
             application/problem+json:
               schema:
@@ -301,10 +276,7 @@ paths:
       tags: [keyboards]
       summary: Add a PCB to a keyboard
       operationId: createKeyboardPCB
-      description: >
-        userId must be the caller's own subject; adding a PCB to another
-        user's keyboard always returns 404. The PCB goes after the
-        keyboard's existing pcbs.
+      description: The PCB goes after the keyboard's existing PCBs.
       requestBody:
         required: true
         content:
@@ -339,10 +311,6 @@ paths:
       tags: [keyboards]
       summary: Update a PCB
       operationId: updateKeyboardPCB
-      description: >
-        userId must be the caller's own subject; updating a PCB on another
-        user's keyboard always returns 404. The PCB keeps its id and its
-        place in the keyboard's pcbs.
       requestBody:
         required: true
         content:
@@ -367,13 +335,7 @@ paths:
       summary: Delete a PCB
       operationId: deleteKeyboardPCB
       description: >
-        userId must be the caller's own subject; deleting a PCB from
-        another user's keyboard, or from a keyboard that doesn't exist,
-        both return 404. Idempotent — deleting a pcbId not present on the
-        keyboard is not an error. on_delete controls what happens if a
-        build uses the PCB: "block" (the default) fails with 409 and
-        lists the blocking build ids; "cascade" deletes the PCB and every
-        build that uses it, returning their ids.
+        Deleting a pcbId the keyboard doesn't have isn't an error.
       parameters:
         - name: on_delete
           in: query
@@ -381,22 +343,24 @@ paths:
             type: string
             enum: [block, cascade]
             default: block
-          description: How to handle a PCB one or more builds use.
+          description: >
+            What to do if builds use the PCB: "block" fails with 409;
+            "cascade" deletes those builds too.
       responses:
         "200":
-          description: Deleted via cascade; lists the builds that were also deleted.
+          description: Deleted with on_delete=cascade, along with the listed builds.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/CascadeDeleteResult"
         "204":
-          description: Deleted (no builds used it).
+          description: Deleted with on_delete=block.
         "400":
           $ref: "#/components/responses/ProblemResponse"
         "404":
           $ref: "#/components/responses/NotFoundResponse"
         "409":
-          description: Blocked by one or more builds using it (on_delete=block, the default).
+          description: Builds still use it; the Problem's blocking_build_ids lists them.
           content:
             application/problem+json:
               schema:
@@ -412,15 +376,6 @@ paths:
       tags: [keyboards]
       summary: Add an image to a keyboard
       operationId: createKeyboardImage
-      description: >
-        userId must be the caller's own subject; adding an image to
-        another user's keyboard always returns 404. Images are not
-        settable via POST/PUT on the keyboard itself (see KeyboardInput)
-        — this is the only way to attach one. Does not upload the image
-        itself: the response is a presigned PUT URL the client
-        uploads the actual image bytes to directly. The presigned URL
-        requires the exact content_type given here on the upload. A keyboard holds at most 10
-        images.
       requestBody:
         required: true
         content:
@@ -430,12 +385,10 @@ paths:
       responses:
         "201":
           description: >
-            An image slot has been allocated; upload the image bytes to
-            upload_url (HTTP PUT, with a Content-Type header matching the
-            content_type, an If-None-Match: * header, and a body of exactly
-            size_bytes given in the request) to complete it. upload_url is
-            for one upload: another PUT to it gets 412 Precondition
-            Failed, or is accepted and ignored once the image is approved.
+            PUT the image to upload_url with the request's content_type as
+            Content-Type, an If-None-Match: * header, and a body of exactly
+            size_bytes. upload_url takes one upload: another PUT gets 412,
+            or is ignored once the image is approved.
           content:
             application/json:
               schema:
@@ -469,9 +422,6 @@ paths:
       tags: [keyboards]
       summary: Remove an image from a keyboard
       operationId: deleteKeyboardImage
-      description: >
-        userId must be the caller's own subject; removing an image from
-        another user's keyboard always returns 404.
       responses:
         "204":
           description: Deleted.
@@ -490,8 +440,6 @@ paths:
       security:
         - {}
         - BearerAuth: []
-      description: >
-        Lists the switches in userId's collection that the caller can read: all of them for the owner, public and authenticated ones for any other signed-in caller, and only public ones for an anonymous caller (possibly empty).
       parameters:
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
@@ -510,8 +458,6 @@ paths:
       tags: [switches]
       summary: Create a switch
       operationId: createSwitch
-      description: >
-        userId must be the caller's own subject; creating in another user's collection always returns 404.
       requestBody:
         required: true
         content:
@@ -543,8 +489,6 @@ paths:
       security:
         - {}
         - BearerAuth: []
-      description: >
-        Returns the switch if the caller can read it under its visibility. Returns 404 (not 403) if it doesn't exist or the caller can't read it, so an unreadable switch's existence isn't revealed.
       responses:
         "200":
           description: The requested switch.
@@ -560,8 +504,6 @@ paths:
       tags: [switches]
       summary: Update a switch
       operationId: updateSwitch
-      description: >
-        userId must be the caller's own subject; updating another user's switch always returns 404.
       requestBody:
         required: true
         content:
@@ -585,11 +527,6 @@ paths:
       tags: [switches]
       summary: Delete a switch
       operationId: deleteSwitch
-      description: >
-        userId must be the caller's own subject; deleting another user's switch always returns 404.
-        on_delete controls what happens if the switch is still referenced by a build: "block" (the
-        default) fails with 409 and lists the blocking build ids; "cascade" deletes the switch and
-        every build that references it, returning their ids.
       parameters:
         - name: on_delete
           in: query
@@ -597,22 +534,24 @@ paths:
             type: string
             enum: [block, cascade]
             default: block
-          description: How to handle a switch still referenced by one or more builds.
+          description: >
+            What to do if builds use the switch: "block" fails with 409;
+            "cascade" deletes those builds too.
       responses:
         "200":
-          description: Deleted via cascade; lists the builds that were also deleted.
+          description: Deleted with on_delete=cascade, along with the listed builds.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/CascadeDeleteResult"
         "204":
-          description: Deleted (no builds referenced it).
+          description: Deleted with on_delete=block.
         "400":
           $ref: "#/components/responses/ProblemResponse"
         "404":
           $ref: "#/components/responses/NotFoundResponse"
         "409":
-          description: Blocked by one or more referencing builds (on_delete=block, the default).
+          description: Builds still use it; the Problem's blocking_build_ids lists them.
           content:
             application/problem+json:
               schema:
@@ -629,14 +568,12 @@ paths:
       summary: Split modded switches off into a new switch
       operationId: splitSwitch
       description: >
-        userId must be the caller's own subject; splitting another user's
-        switch always returns 404. Creates a copy of the switch with the
-        given mods and count switches from each listed Delivered purchase.
-        Each copied purchase keeps its vendor, dates and status, with
-        quantity count and its share of the price (price × count /
-        quantity, rounded to cents). The original's purchase keeps the
-        rest of the quantity and price, or is removed if all of it was
-        taken. An approved image is copied to the new switch. Counts
+        Creates a copy of the switch with the given mods, moving count
+        switches to it from each listed Delivered purchase. Each moved
+        purchase keeps its vendor, dates and status, with quantity count
+        and its share of the price (price × count / quantity, rounded to
+        cents); the original purchase keeps the rest, or is removed if
+        none is left. An approved image is copied to the new switch. Counts
         aren't checked against available_quantity, so the original's can
         drop to 0 until its builds use the new switch instead.
       requestBody:
@@ -676,14 +613,6 @@ paths:
       tags: [switches]
       summary: Set (or replace) a switch's image
       operationId: setSwitchImage
-      description: >
-        userId must be the caller's own subject; setting a switch's image on
-        another user's switch always returns 404. A switch has at most one
-        image — calling this again replaces it, no need to delete first.
-        Does not upload the image itself: the response is a presigned PUT
-        URL the client uploads the actual image bytes to directly. The
-        presigned URL requires the exact content_type given here on the
-        upload.
       requestBody:
         required: true
         content:
@@ -693,12 +622,10 @@ paths:
       responses:
         "201":
           description: >
-            An image slot has been allocated; upload the image bytes to
-            upload_url (HTTP PUT, with a Content-Type header matching the
-            content_type, an If-None-Match: * header, and a body of exactly
-            size_bytes given in the request) to complete it. upload_url is
-            for one upload: another PUT to it gets 412 Precondition
-            Failed, or is accepted and ignored once the image is approved.
+            PUT the image to upload_url with the request's content_type as
+            Content-Type, an If-None-Match: * header, and a body of exactly
+            size_bytes. upload_url takes one upload: another PUT gets 412,
+            or is ignored once the image is approved.
           content:
             application/json:
               schema:
@@ -715,9 +642,6 @@ paths:
       tags: [switches]
       summary: Remove a switch's image
       operationId: deleteSwitchImage
-      description: >
-        userId must be the caller's own subject; removing a switch's image
-        on another user's switch always returns 404.
       responses:
         "204":
           description: Deleted.
@@ -736,8 +660,6 @@ paths:
       security:
         - {}
         - BearerAuth: []
-      description: >
-        Lists the EC parts in userId's collection that the caller can read: all of them for the owner, public and authenticated ones for any other signed-in caller, and only public ones for an anonymous caller (possibly empty).
       parameters:
         - $ref: "#/components/parameters/ECPartTypeFilter"
         - $ref: "#/components/parameters/Limit"
@@ -757,8 +679,6 @@ paths:
       tags: [ec-parts]
       summary: Create an EC part
       operationId: createECPart
-      description: >
-        userId must be the caller's own subject; creating in another user's collection always returns 404.
       requestBody:
         required: true
         content:
@@ -790,8 +710,6 @@ paths:
       security:
         - {}
         - BearerAuth: []
-      description: >
-        Returns the EC part if the caller can read it under its visibility. Returns 404 (not 403) if it doesn't exist or the caller can't read it, so an unreadable part's existence isn't revealed.
       responses:
         "200":
           description: The requested EC part.
@@ -807,8 +725,6 @@ paths:
       tags: [ec-parts]
       summary: Update an EC part
       operationId: updateECPart
-      description: >
-        userId must be the caller's own subject; updating another user's EC part always returns 404.
       requestBody:
         required: true
         content:
@@ -832,11 +748,6 @@ paths:
       tags: [ec-parts]
       summary: Delete an EC part
       operationId: deleteECPart
-      description: >
-        userId must be the caller's own subject; deleting another user's EC part always returns 404.
-        on_delete controls what happens if the part is still used by a build: "block" (the
-        default) fails with 409 and lists the blocking build ids; "cascade" deletes the part and
-        every build that uses it, returning their ids.
       parameters:
         - name: on_delete
           in: query
@@ -844,22 +755,24 @@ paths:
             type: string
             enum: [block, cascade]
             default: block
-          description: How to handle an EC part still used by one or more builds.
+          description: >
+            What to do if builds use the EC part: "block" fails with 409;
+            "cascade" deletes those builds too.
       responses:
         "200":
-          description: Deleted via cascade; lists the builds that were also deleted.
+          description: Deleted with on_delete=cascade, along with the listed builds.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/CascadeDeleteResult"
         "204":
-          description: Deleted (no builds used it).
+          description: Deleted with on_delete=block.
         "400":
           $ref: "#/components/responses/ProblemResponse"
         "404":
           $ref: "#/components/responses/NotFoundResponse"
         "409":
-          description: Blocked by one or more builds using it (on_delete=block, the default).
+          description: Builds still use it; the Problem's blocking_build_ids lists them.
           content:
             application/problem+json:
               schema:
@@ -875,14 +788,6 @@ paths:
       tags: [ec-parts]
       summary: Set (or replace) an EC part's image
       operationId: setECPartImage
-      description: >
-        userId must be the caller's own subject; setting an EC part's image
-        on another user's part always returns 404. An EC part has at most
-        one image — calling this again replaces it, no need to delete
-        first. Does not upload the image itself: the response is a
-        presigned PUT URL the client uploads the actual image bytes to
-        directly. The presigned URL requires the exact content_type given
-        here on the upload.
       requestBody:
         required: true
         content:
@@ -892,12 +797,10 @@ paths:
       responses:
         "201":
           description: >
-            An image slot has been allocated; upload the image bytes to
-            upload_url (HTTP PUT, with a Content-Type header matching the
-            content_type, an If-None-Match: * header, and a body of exactly
-            size_bytes given in the request) to complete it. upload_url is
-            for one upload: another PUT to it gets 412 Precondition
-            Failed, or is accepted and ignored once the image is approved.
+            PUT the image to upload_url with the request's content_type as
+            Content-Type, an If-None-Match: * header, and a body of exactly
+            size_bytes. upload_url takes one upload: another PUT gets 412,
+            or is ignored once the image is approved.
           content:
             application/json:
               schema:
@@ -914,9 +817,6 @@ paths:
       tags: [ec-parts]
       summary: Remove an EC part's image
       operationId: deleteECPartImage
-      description: >
-        userId must be the caller's own subject; removing an EC part's image
-        on another user's part always returns 404.
       responses:
         "204":
           description: Deleted.
@@ -933,13 +833,8 @@ paths:
       summary: Create a profile
       operationId: createProfile
       description: >
-        Creates the caller's profile. For this operation identifier must be
-        the caller's own IdP subject (not a username) — creating a profile
-        for anyone else always returns 404. A user has exactly one profile:
-        a second create returns 409 (type .../errors/conflict). If the
-        requested username is already claimed by a different user, the
-        response is 409 with type .../errors/username-unavailable so the
-        frontend can surface it against the username field.
+        identifier must be the caller's own IdP subject, not a username;
+        anything else returns 404.
       requestBody:
         required: true
         content:
@@ -959,11 +854,9 @@ paths:
           $ref: "#/components/responses/NotFoundResponse"
         "409":
           description: >
-            Either the caller already has a profile (type
-            https://mykeebs.info/errors/conflict) or the requested username
-            is taken by another user (type
-            https://mykeebs.info/errors/username-unavailable). The two are
-            distinguished by the Problem `type`, not the schema.
+            The caller already has a profile (type
+            https://mykeebs.info/errors/conflict), or the username is taken
+            (type https://mykeebs.info/errors/username-unavailable).
           content:
             application/problem+json:
               schema:
@@ -978,12 +871,8 @@ paths:
         - {}
         - BearerAuth: []
       description: >
-        Returns the profile identified by identifier, which may be either
-        the owner's IdP subject or their username. A non-discoverable
-        profile is returned only to its owner (authenticated caller whose
-        subject matches); to anyone else — and for an identifier that
-        matches no profile at all — the response is 404, not 403, so a
-        non-discoverable profile's existence isn't revealed.
+        A non-discoverable profile is returned only to its owner; anyone
+        else gets 404.
       responses:
         "200":
           description: The requested profile.
@@ -1000,15 +889,9 @@ paths:
       summary: Update a profile
       operationId: updateProfile
       description: >
-        Replaces the caller's profile. identifier must be the caller's own
-        IdP subject (not a username) — updating a profile for anyone else
-        always returns 404, as does updating when the caller has no profile.
-        This is a full replace: a body-settable field that is omitted is
-        cleared (e.g. omitting bio or links empties them). The avatar is not
-        a body-settable field and is left untouched — manage it via
-        POST/DELETE .../profile/{identifier}/image. If the requested username is
-        already claimed by a different user, the response is 409 with type
-        .../errors/username-unavailable.
+        identifier must be the caller's own IdP subject, not a username;
+        anything else, or a caller with no profile, gets 404. Omitted fields
+        are cleared; the avatar is left as is.
       requestBody:
         required: true
         content:
@@ -1028,11 +911,10 @@ paths:
           $ref: "#/components/responses/NotFoundResponse"
         "409":
           description: >
-            Either the requested username is already claimed by a different
-            user (type https://mykeebs.info/errors/username-unavailable) or
-            the profile was being modified concurrently and the write could
-            not be applied (type https://mykeebs.info/errors/conflict) —
-            retry. The two are distinguished by the Problem `type`.
+            The username is taken (type
+            https://mykeebs.info/errors/username-unavailable), or a
+            concurrent write got in first (type
+            https://mykeebs.info/errors/conflict); retry the latter.
           content:
             application/problem+json:
               schema:
@@ -1044,13 +926,11 @@ paths:
       summary: Delete a profile and the whole account
       operationId: deleteProfile
       description: >
-        Deletes the caller's whole account: the profile, its avatar and
-        username, and every build, keyboard, switch, EC part, keycap set,
-        deskmat and artisan the caller owns, with all their images. This can't be undone.
-        identifier must be the caller's own IdP subject (not a username) —
-        deleting for anyone else always returns 404. Safe to retry: a call
-        that fails partway leaves the rest for the next call, and when
-        there's nothing left it still returns 204.
+        Deletes the caller's whole account: the profile, its username, and
+        every item the caller owns, with all images. Can't be undone.
+        identifier must be the caller's own IdP subject, not a username;
+        anything else returns 404. Safe to retry: a call that fails partway
+        leaves the rest for the next call.
       responses:
         "204":
           description: Everything was deleted, or there was nothing to delete.
@@ -1058,9 +938,8 @@ paths:
           $ref: "#/components/responses/NotFoundResponse"
         "409":
           description: >
-            The profile was being modified concurrently and the delete
-            could not be applied (type https://mykeebs.info/errors/conflict).
-            Retry.
+            A concurrent write got in first (type
+            https://mykeebs.info/errors/conflict); retry.
           content:
             application/problem+json:
               schema:
@@ -1077,14 +956,10 @@ paths:
         - {}
         - BearerAuth: []
       description: >
-        The public directory. Returns only profiles with discoverable set to
-        true. Anonymous callers are allowed. Rows are ordered by username,
-        except that a discord_username filter orders by the lowercased
-        Discord handle.
-        username and discord_username are optional begins-with prefix
-        filters and are mutually exclusive — supplying both returns 400. A
-        next_cursor is bound to the filter it was returned under; reusing
-        it with a different filter returns 400.
+        Returns profiles with discoverable set to true, ordered by username,
+        or by Discord username under a discord_username filter. A
+        next_cursor only works with the filter it was returned under; any
+        other filter returns 400.
       parameters:
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
@@ -1093,15 +968,15 @@ paths:
           schema:
             type: string
           description: >
-            Case-insensitive begins-with filter on username. Mutually
-            exclusive with discord_username.
+            Case-insensitive username prefix. Can't be combined with
+            discord_username.
         - name: discord_username
           in: query
           schema:
             type: string
           description: >
-            Case-insensitive begins-with filter on discord_username.
-            Mutually exclusive with username.
+            Case-insensitive Discord username prefix; profiles without one
+            are left out. Can't be combined with username.
       responses:
         "200":
           description: A page of discoverable profiles.
@@ -1122,13 +997,8 @@ paths:
       summary: Set (or replace) the caller's avatar
       operationId: setProfileImage
       description: >
-        identifier must be the caller's own IdP subject (not a username) —
-        setting an avatar for anyone else, or when the caller has no
-        profile, always returns 404. A profile has at most one avatar —
-        calling this again replaces it, no need to delete first. Does not
-        upload the image itself: the response is a presigned PUT URL the
-        client uploads the actual image bytes to directly. The presigned URL
-        requires the exact content_type given here on the upload.
+        identifier must be the caller's own IdP subject, not a username;
+        anything else, or a caller with no profile, gets 404.
       requestBody:
         required: true
         content:
@@ -1138,12 +1008,10 @@ paths:
       responses:
         "201":
           description: >
-            An avatar slot has been allocated; upload the image bytes to
-            upload_url (HTTP PUT, with a Content-Type header matching the
-            content_type, an If-None-Match: * header, and a body of exactly
-            size_bytes given in the request) to complete it. upload_url is
-            for one upload: another PUT to it gets 412 Precondition
-            Failed, or is accepted and ignored once the image is approved.
+            PUT the image to upload_url with the request's content_type as
+            Content-Type, an If-None-Match: * header, and a body of exactly
+            size_bytes. upload_url takes one upload: another PUT gets 412,
+            or is ignored once the image is approved.
           content:
             application/json:
               schema:
@@ -1161,10 +1029,8 @@ paths:
       summary: Remove the caller's avatar
       operationId: deleteProfileImage
       description: >
-        identifier must be the caller's own IdP subject (not a username) —
-        removing an avatar for anyone else, or when the caller has no
-        profile, always returns 404. Idempotent: a profile with no avatar
-        set still returns 204.
+        identifier must be the caller's own IdP subject, not a username;
+        anything else, or a caller with no profile, gets 404.
       responses:
         "204":
           description: Deleted, or the profile had no avatar.
@@ -1183,8 +1049,6 @@ paths:
       security:
         - {}
         - BearerAuth: []
-      description: >
-        Lists the keycap sets in userId's collection that the caller can read: all of them for the owner, public and authenticated ones for any other signed-in caller, and only public ones for an anonymous caller (possibly empty).
       parameters:
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
@@ -1203,8 +1067,6 @@ paths:
       tags: [keycap-sets]
       summary: Create a keycap set
       operationId: createKeycapSet
-      description: >
-        userId must be the caller's own subject; creating in another user's collection always returns 404.
       requestBody:
         required: true
         content:
@@ -1236,8 +1098,6 @@ paths:
       security:
         - {}
         - BearerAuth: []
-      description: >
-        Returns the keycap set if the caller can read it under its visibility. Returns 404 (not 403) if it doesn't exist or the caller can't read it, so an unreadable keycap set's existence isn't revealed.
       responses:
         "200":
           description: The requested keycap set.
@@ -1253,8 +1113,6 @@ paths:
       tags: [keycap-sets]
       summary: Update a keycap set
       operationId: updateKeycapSet
-      description: >
-        userId must be the caller's own subject; updating another user's keycap set always returns 404.
       requestBody:
         required: true
         content:
@@ -1278,13 +1136,6 @@ paths:
       tags: [keycap-sets]
       summary: Delete a keycap set
       operationId: deleteKeycapSet
-      description: >
-        userId must be the caller's own subject; deleting another user's
-        keycap set always returns 404. on_delete controls what happens if
-        any kit in the set is still referenced by a build: "block" (the
-        default) fails with 409 and lists the blocking build ids;
-        "cascade" deletes the set and every build that references any kit
-        in it, returning their ids.
       parameters:
         - name: on_delete
           in: query
@@ -1292,24 +1143,24 @@ paths:
             type: string
             enum: [block, cascade]
             default: block
-          description: How to handle a set still referenced by one or more builds.
+          description: >
+            What to do if builds use any of the set's kits: "block" fails
+            with 409; "cascade" deletes those builds too.
       responses:
         "200":
-          description: Deleted via cascade; lists the builds that were also deleted.
+          description: Deleted with on_delete=cascade, along with the listed builds.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/CascadeDeleteResult"
         "204":
-          description: Deleted (no builds referenced it).
+          description: Deleted with on_delete=block.
         "400":
           $ref: "#/components/responses/ProblemResponse"
         "404":
           $ref: "#/components/responses/NotFoundResponse"
         "409":
-          description: >
-            Blocked by one or more referencing builds (on_delete=block, the
-            default — the Problem body has blocking_build_ids).
+          description: Builds still use it; the Problem's blocking_build_ids lists them.
           content:
             application/problem+json:
               schema:
@@ -1325,9 +1176,6 @@ paths:
       tags: [keycap-sets]
       summary: Add a kit to a keycap set
       operationId: createKeycapKit
-      description: >
-        userId must be the caller's own subject; adding a kit to another
-        user's keycap set always returns 404.
       requestBody:
         required: true
         content:
@@ -1362,9 +1210,6 @@ paths:
       tags: [keycap-sets]
       summary: Update a kit
       operationId: updateKeycapKit
-      description: >
-        userId must be the caller's own subject; updating a kit on another
-        user's keycap set always returns 404.
       requestBody:
         required: true
         content:
@@ -1389,13 +1234,7 @@ paths:
       summary: Delete a kit
       operationId: deleteKeycapKit
       description: >
-        userId must be the caller's own subject; deleting a kit from
-        another user's keycap set, or from a keycap set that doesn't exist,
-        both return 404. Idempotent — deleting a kitId not present in the
-        set is not an error. on_delete controls what happens if the kit is
-        still referenced by a build: "block" (the default) fails with 409
-        and lists the blocking build ids; "cascade" deletes the kit and
-        every build that references it, returning their ids.
+        Deleting a kitId the set doesn't have isn't an error.
       parameters:
         - name: on_delete
           in: query
@@ -1403,22 +1242,24 @@ paths:
             type: string
             enum: [block, cascade]
             default: block
-          description: How to handle a kit still referenced by one or more builds.
+          description: >
+            What to do if builds use the kit: "block" fails with 409;
+            "cascade" deletes those builds too.
       responses:
         "200":
-          description: Deleted via cascade; lists the builds that were also deleted.
+          description: Deleted with on_delete=cascade, along with the listed builds.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/CascadeDeleteResult"
         "204":
-          description: Deleted (no builds referenced it).
+          description: Deleted with on_delete=block.
         "400":
           $ref: "#/components/responses/ProblemResponse"
         "404":
           $ref: "#/components/responses/NotFoundResponse"
         "409":
-          description: Blocked by one or more referencing builds (on_delete=block, the default).
+          description: Builds still use it; the Problem's blocking_build_ids lists them.
           content:
             application/problem+json:
               schema:
@@ -1440,14 +1281,6 @@ paths:
       tags: [keycap-sets]
       summary: Set (or replace) a kit's image
       operationId: setKeycapKitImage
-      description: >
-        userId must be the caller's own subject; setting a kit's image on
-        another user's keycap set always returns 404. A kit has at most one
-        image — calling this again replaces it, no need to delete first.
-        Does not upload the image itself: the response is a presigned PUT
-        URL the client uploads the actual image bytes to directly. The
-        presigned URL requires the exact content_type given here on the
-        upload.
       requestBody:
         required: true
         content:
@@ -1457,12 +1290,10 @@ paths:
       responses:
         "201":
           description: >
-            An image slot has been allocated; upload the image bytes to
-            upload_url (HTTP PUT, with a Content-Type header matching the
-            content_type, an If-None-Match: * header, and a body of exactly
-            size_bytes given in the request) to complete it. upload_url is
-            for one upload: another PUT to it gets 412 Precondition
-            Failed, or is accepted and ignored once the image is approved.
+            PUT the image to upload_url with the request's content_type as
+            Content-Type, an If-None-Match: * header, and a body of exactly
+            size_bytes. upload_url takes one upload: another PUT gets 412,
+            or is ignored once the image is approved.
           content:
             application/json:
               schema:
@@ -1479,9 +1310,6 @@ paths:
       tags: [keycap-sets]
       summary: Remove a kit's image
       operationId: deleteKeycapKitImage
-      description: >
-        userId must be the caller's own subject; removing a kit's image on
-        another user's keycap set always returns 404.
       responses:
         "204":
           description: Deleted.
@@ -1500,8 +1328,6 @@ paths:
       security:
         - {}
         - BearerAuth: []
-      description: >
-        Lists the builds in userId's collection that the caller can read: all of them for the owner, public and authenticated ones for any other signed-in caller, and only public ones for an anonymous caller (possibly empty).
       parameters:
         - $ref: "#/components/parameters/BuildKeyboardIdFilter"
         - $ref: "#/components/parameters/Limit"
@@ -1521,8 +1347,6 @@ paths:
       tags: [builds]
       summary: Create a build
       operationId: createBuild
-      description: >
-        userId must be the caller's own subject; creating in another user's collection always returns 404.
       requestBody:
         required: true
         content:
@@ -1556,8 +1380,6 @@ paths:
       security:
         - {}
         - BearerAuth: []
-      description: >
-        Returns the build if the caller can read it under its visibility. Returns 404 (not 403) if it doesn't exist or the caller can't read it, so an unreadable build's existence isn't revealed.
       responses:
         "200":
           description: The requested build.
@@ -1573,8 +1395,6 @@ paths:
       tags: [builds]
       summary: Update a build
       operationId: updateBuild
-      description: >
-        userId must be the caller's own subject; updating another user's build always returns 404.
       requestBody:
         required: true
         content:
@@ -1600,8 +1420,6 @@ paths:
       tags: [builds]
       summary: Delete a build
       operationId: deleteBuild
-      description: >
-        userId must be the caller's own subject; deleting another user's build always returns 404.
       responses:
         "204":
           description: Deleted.
@@ -1620,14 +1438,6 @@ paths:
       tags: [builds]
       summary: Add an image to a build
       operationId: createBuildImage
-      description: >
-        userId must be the caller's own subject; adding an image to another
-        user's build always returns 404. Images are not settable via
-        POST/PUT on the build itself (see BuildInput) — this is the only
-        way to attach one. Does not upload the image itself: the response
-        is a presigned PUT URL the client uploads the actual image
-        bytes to directly. The presigned URL requires the exact
-        content_type given here on the upload. A build holds at most 10 images.
       requestBody:
         required: true
         content:
@@ -1637,12 +1447,10 @@ paths:
       responses:
         "201":
           description: >
-            An image slot has been allocated; upload the image bytes to
-            upload_url (HTTP PUT, with a Content-Type header matching the
-            content_type, an If-None-Match: * header, and a body of exactly
-            size_bytes given in the request) to complete it. upload_url is
-            for one upload: another PUT to it gets 412 Precondition
-            Failed, or is accepted and ignored once the image is approved.
+            PUT the image to upload_url with the request's content_type as
+            Content-Type, an If-None-Match: * header, and a body of exactly
+            size_bytes. upload_url takes one upload: another PUT gets 412,
+            or is ignored once the image is approved.
           content:
             application/json:
               schema:
@@ -1676,9 +1484,6 @@ paths:
       tags: [builds]
       summary: Remove an image from a build
       operationId: deleteBuildImage
-      description: >
-        userId must be the caller's own subject; removing an image from
-        another user's build always returns 404.
       responses:
         "204":
           description: Deleted.
@@ -1697,8 +1502,6 @@ paths:
       security:
         - {}
         - BearerAuth: []
-      description: >
-        Lists the deskmats in userId's collection that the caller can read: all of them for the owner, public and authenticated ones for any other signed-in caller, and only public ones for an anonymous caller (possibly empty).
       parameters:
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
@@ -1717,8 +1520,6 @@ paths:
       tags: [deskmats]
       summary: Create a deskmat
       operationId: createDeskmat
-      description: >
-        userId must be the caller's own subject; creating in another user's collection always returns 404.
       requestBody:
         required: true
         content:
@@ -1750,8 +1551,6 @@ paths:
       security:
         - {}
         - BearerAuth: []
-      description: >
-        Returns the deskmat if the caller can read it under its visibility. Returns 404 (not 403) if it doesn't exist or the caller can't read it, so an unreadable deskmat's existence isn't revealed.
       responses:
         "200":
           description: The requested deskmat.
@@ -1767,8 +1566,6 @@ paths:
       tags: [deskmats]
       summary: Update a deskmat
       operationId: updateDeskmat
-      description: >
-        userId must be the caller's own subject; updating another user's deskmat always returns 404.
       requestBody:
         required: true
         content:
@@ -1792,8 +1589,6 @@ paths:
       tags: [deskmats]
       summary: Delete a deskmat
       operationId: deleteDeskmat
-      description: >
-        userId must be the caller's own subject; deleting another user's deskmat always returns 404. Also deletes its images.
       responses:
         "204":
           description: Deleted.
@@ -1810,15 +1605,6 @@ paths:
       tags: [deskmats]
       summary: Add an image to a deskmat
       operationId: createDeskmatImage
-      description: >
-        userId must be the caller's own subject; adding an image to
-        another user's deskmat always returns 404. Images are not
-        settable via POST/PUT on the deskmat itself (see DeskmatInput)
-        — this is the only way to attach one. Does not upload the image
-        itself: the response is a presigned PUT URL the client
-        uploads the actual image bytes to directly. The presigned URL
-        requires the exact content_type given here on the upload. A
-        deskmat holds at most 10 images.
       requestBody:
         required: true
         content:
@@ -1828,12 +1614,10 @@ paths:
       responses:
         "201":
           description: >
-            An image slot has been allocated; upload the image bytes to
-            upload_url (HTTP PUT, with a Content-Type header matching the
-            content_type, an If-None-Match: * header, and a body of exactly
-            size_bytes given in the request) to complete it. upload_url is
-            for one upload: another PUT to it gets 412 Precondition
-            Failed, or is accepted and ignored once the image is approved.
+            PUT the image to upload_url with the request's content_type as
+            Content-Type, an If-None-Match: * header, and a body of exactly
+            size_bytes. upload_url takes one upload: another PUT gets 412,
+            or is ignored once the image is approved.
           content:
             application/json:
               schema:
@@ -1867,9 +1651,6 @@ paths:
       tags: [deskmats]
       summary: Remove an image from a deskmat
       operationId: deleteDeskmatImage
-      description: >
-        userId must be the caller's own subject; removing an image from
-        another user's deskmat always returns 404.
       responses:
         "204":
           description: Deleted.
@@ -1888,8 +1669,6 @@ paths:
       security:
         - {}
         - BearerAuth: []
-      description: >
-        Lists the artisans in userId's collection that the caller can read: all of them for the owner, public and authenticated ones for any other signed-in caller, and only public ones for an anonymous caller (possibly empty).
       parameters:
         - $ref: "#/components/parameters/ArtisanKeycapSetIdFilter"
         - $ref: "#/components/parameters/Limit"
@@ -1909,8 +1688,6 @@ paths:
       tags: [artisans]
       summary: Create an artisan
       operationId: createArtisan
-      description: >
-        userId must be the caller's own subject; creating in another user's collection always returns 404.
       requestBody:
         required: true
         content:
@@ -1942,8 +1719,6 @@ paths:
       security:
         - {}
         - BearerAuth: []
-      description: >
-        Returns the artisan if the caller can read it under its visibility. Returns 404 (not 403) if it doesn't exist or the caller can't read it, so an unreadable artisan's existence isn't revealed.
       responses:
         "200":
           description: The requested artisan.
@@ -1959,8 +1734,6 @@ paths:
       tags: [artisans]
       summary: Update an artisan
       operationId: updateArtisan
-      description: >
-        userId must be the caller's own subject; updating another user's artisan always returns 404.
       requestBody:
         required: true
         content:
@@ -1984,11 +1757,6 @@ paths:
       tags: [artisans]
       summary: Delete an artisan
       operationId: deleteArtisan
-      description: >
-        userId must be the caller's own subject; deleting another user's artisan always returns 404.
-        Also deletes its image. on_delete controls what happens if the artisan is still used by a
-        build: "block" (the default) fails with 409 and lists the blocking build ids; "cascade"
-        deletes the artisan and every build that uses it, returning their ids.
       parameters:
         - name: on_delete
           in: query
@@ -1996,22 +1764,24 @@ paths:
             type: string
             enum: [block, cascade]
             default: block
-          description: How to handle an artisan still used by one or more builds.
+          description: >
+            What to do if builds use the artisan: "block" fails with 409;
+            "cascade" deletes those builds too.
       responses:
         "200":
-          description: Deleted via cascade; lists the builds that were also deleted.
+          description: Deleted with on_delete=cascade, along with the listed builds.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/CascadeDeleteResult"
         "204":
-          description: Deleted (no builds used it).
+          description: Deleted with on_delete=block.
         "400":
           $ref: "#/components/responses/ProblemResponse"
         "404":
           $ref: "#/components/responses/NotFoundResponse"
         "409":
-          description: Blocked by one or more builds using it (on_delete=block, the default).
+          description: Builds still use it; the Problem's blocking_build_ids lists them.
           content:
             application/problem+json:
               schema:
@@ -2027,14 +1797,6 @@ paths:
       tags: [artisans]
       summary: Set (or replace) an artisan's image
       operationId: setArtisanImage
-      description: >
-        userId must be the caller's own subject; setting an artisan's image
-        on another user's artisan always returns 404. An artisan has at most
-        one image — calling this again replaces it, no need to delete first.
-        Does not upload the image itself: the response is a presigned PUT
-        URL the client uploads the actual image bytes to directly. The
-        presigned URL requires the exact content_type given here on the
-        upload.
       requestBody:
         required: true
         content:
@@ -2044,12 +1806,10 @@ paths:
       responses:
         "201":
           description: >
-            An image slot has been allocated; upload the image bytes to
-            upload_url (HTTP PUT, with a Content-Type header matching the
-            content_type, an If-None-Match: * header, and a body of exactly
-            size_bytes given in the request) to complete it. upload_url is
-            for one upload: another PUT to it gets 412 Precondition
-            Failed, or is accepted and ignored once the image is approved.
+            PUT the image to upload_url with the request's content_type as
+            Content-Type, an If-None-Match: * header, and a body of exactly
+            size_bytes. upload_url takes one upload: another PUT gets 412,
+            or is ignored once the image is approved.
           content:
             application/json:
               schema:
@@ -2066,9 +1826,6 @@ paths:
       tags: [artisans]
       summary: Remove an artisan's image
       operationId: deleteArtisanImage
-      description: >
-        userId must be the caller's own subject; removing an artisan's image
-        on another user's artisan always returns 404.
       responses:
         "204":
           description: Deleted.
@@ -2083,9 +1840,6 @@ paths:
       summary: List all lookup category names
       operationId: listLookups
       security: []
-      description: >
-        Returns category names only, not their values - fetch
-        GET /v1/lookups/{category} for a specific category's approved values.
       responses:
         "200":
           description: All lookup category names.
@@ -2112,9 +1866,6 @@ paths:
       summary: Get one lookup category's approved values
       operationId: getLookup
       security: []
-      description: >
-        Returns 404 if category isn't one of the names returned by GET
-        /v1/lookups.
       responses:
         "200":
           description: The requested lookup category.
@@ -2133,7 +1884,7 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: An IdP-issued OIDC JWT (Authorization Bearer <token>).
+      description: An IdP-issued OIDC JWT.
 
   parameters:
     UserId:
@@ -2143,36 +1894,28 @@ components:
       schema:
         type: string
       description: >
-        The IdP subject of the item's owner — the `sub` claim of an access
-        token, and the `user_id` field of a profile. If this matches the
-        authenticated caller's own subject, the request is against their own
-        collection. If it names a different user, the request is against
-        that user's collection: reads return only the items the caller can
-        read under each item's visibility (and a 404, not a 403, for a
-        specific item the caller can't read, so its existence isn't
-        revealed); writes (create/update/delete) always fail with a 404 in
-        this case, since a caller can never modify another user's items.
+        The owner's IdP subject: the token's `sub` claim, or a profile's
+        `user_id`. On another user's collection, reads return only what the
+        caller may read (404, not 403, for an item it can't), and writes
+        always return 404: only the caller's own subject can be written.
     KeyboardId:
       name: keyboardId
       in: path
       required: true
       schema:
         type: string
-      description: Server-generated identifier for the keyboard.
     SwitchId:
       name: switchId
       in: path
       required: true
       schema:
         type: string
-      description: Server-generated identifier for the switch.
     ECPartId:
       name: ecPartId
       in: path
       required: true
       schema:
         type: string
-      description: Server-generated identifier for the EC part.
     ECPartTypeFilter:
       name: part_type
       in: query
@@ -2185,39 +1928,31 @@ components:
       required: true
       schema:
         type: string
-      description: Server-generated identifier for the keycap set.
     BuildId:
       name: buildId
       in: path
       required: true
       schema:
         type: string
-      description: Server-generated identifier for the build.
     DeskmatId:
       name: deskmatId
       in: path
       required: true
       schema:
         type: string
-      description: Server-generated identifier for the deskmat.
     ArtisanId:
       name: artisanId
       in: path
       required: true
       schema:
         type: string
-      description: Server-generated identifier for the artisan.
     ProfileIdentifier:
       name: identifier
       in: path
       required: true
       schema:
         type: string
-      description: >
-        Either a profile owner's IdP subject or their username. Resolution
-        tries the IdP subject first and falls back to a username lookup, so
-        a username that happened to match a subject string would be shadowed
-        (in practice the two value spaces do not overlap).
+      description: The profile owner's IdP subject or username.
     ArtisanKeycapSetIdFilter:
       name: keycap_set_id
       in: query
@@ -2229,7 +1964,7 @@ components:
       in: query
       schema:
         type: string
-      description: If set, only return builds whose keyboard field is this keyboard's id.
+      description: If set, only return builds of this keyboard.
     Limit:
       name: limit
       in: query
@@ -2238,40 +1973,35 @@ components:
         minimum: 1
         maximum: 100
         default: 20
-      description: Maximum number of items to return.
     Cursor:
       name: cursor
       in: query
       schema:
         type: string
-      description: Opaque pagination cursor from a previous response's next_cursor.
+      description: A previous response's next_cursor.
 
   responses:
     ProblemResponse:
-      description: An error, formatted per RFC 9457 (Problem Details for HTTP APIs).
+      description: An RFC 9457 Problem Details error.
       content:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
     NotFoundResponse:
-      description: The requested resource does not exist, or does not belong to the authenticated user.
+      description: The resource doesn't exist or the caller can't access it.
       content:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
     UploadsUnavailableResponse:
-      description: >
-        Image uploads aren't available at the moment, so no upload URL was
-        issued. Try again later.
+      description: Image uploads are unavailable right now. Try again later.
       content:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
     ConflictResponse:
       description: >
-        The resource was modified by a concurrent request while this one
-        was in flight. Safe to retry the request
-        as-is.
+        A concurrent request modified the resource. Safe to retry as-is.
       content:
         application/problem+json:
           schema:
@@ -2311,8 +2041,7 @@ components:
         blocking_build_ids:
           type: array
           description: >
-            Present on a 409 response caused by the item still being
-            referenced by one or more builds. Lists the ids of the blocking
+            On a 409 for an item builds still reference: the ids of those
             builds.
           items:
             type: string
@@ -2320,9 +2049,7 @@ components:
 
     CascadeDeleteResult:
       type: object
-      description: >
-        Returned by a delete call made with on_delete=cascade, listing the
-        ids of every build that was deleted alongside the requested item.
+      description: The builds a delete with on_delete=cascade also deleted.
       properties:
         deleted_build_ids:
           type: array
@@ -2333,7 +2060,7 @@ components:
     Money:
       type: number
       format: double
-      description: A non-negative amount. Its currency is given by the sibling currency field.
+      description: Its currency is given by the sibling currency field.
       minimum: 0
       maximum: 100000000000000
       example: 123.45
@@ -2342,27 +2069,20 @@ components:
       type: string
       example: USD
       description: >
-        An ISO 4217 currency code, from the item owner's
-        preferences.currency. Display-only: mykeebs-api stores no currency with a
-        price and does no conversion.
+        The item owner's preferences.currency, an ISO 4217 code. A label
+        only: prices aren't converted.
 
     Visibility:
       type: string
       enum: [public, authenticated, private]
       description: >
-        Who can read this item via its GET routes (create/update/delete
-        always require the caller to be the item's owner, regardless of
-        visibility). "public": readable with no authentication at all.
-        "authenticated": readable by any signed-in user, but not
-        anonymous callers. "private": readable only by the owner. There
-        is no per-user allowlist/sharing mechanism beyond these three
-        tiers — visibility is not scoped to specific other users.
+        Who can read the item: "public" anyone, including anonymous
+        callers; "authenticated" any signed-in user; "private" only the
+        owner. Reading an item the caller can't read returns 404, not 403.
+        Only the owner can write it.
 
     PurchaseInput:
       type: object
-      description: >
-        Full purchase-lifecycle tracking, with separate order/delivery
-        dates and status.
       additionalProperties: false
       properties:
         vendor:
@@ -2381,8 +2101,8 @@ components:
           type: string
           format: date
           description: >
-            When it's expected to arrive, e.g. the last day of the quarter a
-            group buy lists. Can't be before order_date.
+            Expected arrival, e.g. the last day of a group buy's estimated
+            quarter. Can't be before order_date.
         order_status:
           type: string
           description: Open vocabulary — validated against the "order_status" lookup at request time.
@@ -2398,9 +2118,7 @@ components:
           $ref: "#/components/schemas/Money"
         currency:
           $ref: "#/components/schemas/Currency"
-          description: >
-            The owner's display currency, for labelling price.
-            Present exactly when price is.
+          description: Present exactly when price is.
         order_date:
           type: string
           format: date
@@ -2415,15 +2133,16 @@ components:
 
     MaterialColor:
       type: object
-      description: A physical part described by material and color.
       additionalProperties: false
       properties:
         material:
           type: string
-          description: Open vocabulary — validated against the relevant *_material lookup at request time.
+          description: >
+            Open vocabulary — validated against the "keyboard_case_material"
+            lookup (top_case, bottom_case) or the "keyboard_weight_material"
+            lookup (weight) at request time.
         color:
           type: string
-          description: Free text.
 
     KeyboardDesign:
       type: object
@@ -2446,19 +2165,17 @@ components:
           description: Open vocabulary — validated against the "keyboard_plate_material" lookup at request time.
         color:
           type: string
-          description: Free text.
         thickness:
           type: number
           format: double
           minimum: 0
-          description: Thickness in mm.
+          description: In mm.
           example: 1.5
         purchase:
           $ref: "#/components/schemas/PurchaseInput"
           description: >
-            Omit for a plate that came with the keyboard at no extra cost.
-            Its price counts toward the keyboard's total_cost, and toward
-            a build's total_cost when the build uses this plate.
+            Omit for a plate included with the keyboard. Its price adds to
+            the keyboard's total_cost and to that of a build using it.
 
     KeyboardPlate:
       type: object
@@ -2466,7 +2183,7 @@ components:
       properties:
         id:
           type: string
-          description: Server-generated when the plate is added, unique within the keyboard. Builds reference the plate by it.
+          description: Unique within the keyboard. A build's plate field takes it.
         material:
           type: string
         color:
@@ -2475,7 +2192,7 @@ components:
           type: number
           format: double
           minimum: 0
-          description: Thickness in mm.
+          description: In mm.
         purchase:
           $ref: "#/components/schemas/Purchase"
 
@@ -2487,7 +2204,7 @@ components:
           type: number
           format: double
           minimum: 0
-          description: Thickness in mm.
+          description: In mm.
           example: 1.6
         firmware:
           type: string
@@ -2501,9 +2218,8 @@ components:
         purchase:
           $ref: "#/components/schemas/PurchaseInput"
           description: >
-            Omit for a PCB that came with the keyboard at no extra cost.
-            Its price counts toward the keyboard's total_cost, and toward
-            a build's total_cost when the build uses this PCB.
+            Omit for a PCB included with the keyboard. Its price adds to the
+            keyboard's total_cost and to that of a build using it.
 
     KeyboardPCB:
       type: object
@@ -2511,12 +2227,12 @@ components:
       properties:
         id:
           type: string
-          description: Server-generated when the PCB is added, unique within the keyboard. Builds reference the PCB by it.
+          description: Unique within the keyboard. A build's pcb field takes it.
         thickness:
           type: number
           format: double
           minimum: 0
-          description: Thickness in mm.
+          description: In mm.
         firmware:
           type: string
         assembly:
@@ -2546,15 +2262,13 @@ components:
           type: string
           description: >
             Open vocabulary — validated against the "keyboard_layout" lookup at
-            request time, including that the chosen layout is valid for
-            the keyboard's size.
+            request time. Must be a layout valid for size.
         design:
           $ref: "#/components/schemas/KeyboardDesign"
         purchase:
           $ref: "#/components/schemas/PurchaseInput"
           description: >
-            The keyboard's own purchase. Its price is the base price,
-            excluding any plate or PCB that carries its own purchase.
+            Its price excludes any plate or PCB with its own purchase.
         notes:
           type: string
         visibility:
@@ -2563,13 +2277,10 @@ components:
     ImageUploadRequest:
       type: object
       description: >
-        Request body for every image-upload endpoint. The upload is two-step: this
-        call allocates a slot and returns a presigned PUT URL, then the
-        client PUTs the bytes to that URL with a matching Content-Type and
-        exactly size_bytes of body. Images must be WebP, at most 2560px on
-        their longest side and at most 1.5 MB; convert and resize anything
-        else before uploading. An upload that isn't really a WebP, or is
-        over 2560px, is rejected in moderation.
+        Uploading is two steps: this call returns a presigned PUT URL, then
+        the client PUTs the image to it with Content-Type content_type and
+        a body of exactly size_bytes. Images must be WebP and at most 2560px
+        on their longest side, or moderation rejects them.
       required: [content_type, size_bytes]
       additionalProperties: false
       properties:
@@ -2583,34 +2294,28 @@ components:
           minimum: 1
           maximum: 1572864
           example: 524288
-          description: >
-            The exact size of the image in bytes. Images are capped at
-            1.5 MB (1,572,864 bytes). The presigned URL is signed for this
-            size, so a PUT whose body is any other length is refused.
+          description: The image's exact size. A PUT of any other length is refused.
 
     ImageStatus:
       type: string
       enum: [pending, approved, rejected]
       description: >
-        Where an image stands in moderation, shown only to its owner. A new
-        upload is pending until it's checked, then approved or rejected.
-        Only an approved image has a URL. A rejected one still counts
-        toward the item's image limit until it's deleted.
+        The image's moderation status, shown only to its owner. A rejected
+        image counts toward the item's image limit until deleted.
 
     Image:
       type: object
       description: >
-        An image and its moderation status. Its owner sees it whatever its
-        status; anyone else sees it only once approved.
+        Its owner sees it whatever its status; anyone else sees it only once
+        approved.
       properties:
         url:
           type: string
           format: uri
           description: >
-            A signed URL for the image, valid for 12 to 24 hours and
-            unchanged for up to 12. Don't persist it; fetch the item again
-            for a new one once it expires. Absent when the image was
-            rejected.
+            A signed URL, valid for 12 to 24 hours and unchanged for up to
+            12. Don't persist it; fetch the item again for a new one. Absent
+            unless the image is approved.
         status:
           $ref: "#/components/schemas/ImageStatus"
         rejection_reason:
@@ -2622,9 +2327,6 @@ components:
             `unprocessable` when the file couldn't be checked at all.
 
     GalleryImage:
-      description: >
-        One of an item's several images. Its owner sees every image with its
-        status; anyone else sees only approved images.
       allOf:
         - $ref: "#/components/schemas/Image"
         - type: object
@@ -2632,7 +2334,7 @@ components:
           properties:
             image_id:
               type: string
-              description: Server-generated identifier for this image, unique within its item.
+              description: Unique within its item.
 
     ImageUpload:
       type: object
@@ -2641,8 +2343,7 @@ components:
         upload_url:
           type: string
           format: uri
-          description: >
-            Presigned S3 PUT URL. Short-lived — upload promptly.
+          description: A presigned PUT URL, valid for 15 minutes.
 
     GalleryImageUpload:
       allOf:
@@ -2652,7 +2353,6 @@ components:
           properties:
             image_id:
               type: string
-              description: Server-generated identifier for the newly-created image.
 
     Keyboard:
       type: object
@@ -2675,49 +2375,34 @@ components:
           items:
             $ref: "#/components/schemas/KeyboardPlate"
           description: >
-            In the order they were added. Managed via the dedicated plate
-            endpoints, not via PUT on the keyboard itself — see
-            POST/PUT/DELETE .../keyboards/{keyboardId}/plates[/{plateId}].
+            In the order added.
         pcbs:
           type: array
           items:
             $ref: "#/components/schemas/KeyboardPCB"
           description: >
-            In the order they were added. Managed via the dedicated PCB
-            endpoints, not via PUT on the keyboard itself — see
-            POST/PUT/DELETE .../keyboards/{keyboardId}/pcbs[/{pcbId}].
+            In the order added.
         purchase:
           $ref: "#/components/schemas/Purchase"
           description: >
-            The keyboard's own purchase. Its price is the base price,
-            excluding any plate or PCB that carries its own purchase.
+            Its price excludes any plate or PCB with its own purchase.
         notes:
           type: string
         visibility:
           $ref: "#/components/schemas/Visibility"
-          description: >
-            Who can read this keyboard. Only ever present for the
-            keyboard's owner - no preference can expose it to another
-            caller.
+          description: Present only for the owner.
         images:
           type: array
           items:
             $ref: "#/components/schemas/GalleryImage"
-          description: >
-            Managed via the dedicated image endpoints below, not via
-            PUT on the keyboard itself — see POST/DELETE
-            .../keyboards/{keyboardId}/images[/{imageId}].
         total_cost:
           $ref: "#/components/schemas/Money"
           description: >
-            The base price plus the price of every plate and PCB. Parts
-            with no known price are excluded rather than treated as zero,
-            so this may undercount.
+            The base price plus every plate's and PCB's. Unpriced parts are
+            left out, so it may undercount.
         currency:
           $ref: "#/components/schemas/Currency"
-          description: >
-            The owner's display currency, for labelling total_cost.
-            Present exactly when total_cost is.
+          description: Present exactly when total_cost is.
 
     KeyboardListPage:
       type: object
@@ -2728,7 +2413,7 @@ components:
             $ref: "#/components/schemas/Keyboard"
         next_cursor:
           type: string
-          description: Pass as cursor to fetch the next page. Omitted on the last page.
+          description: Absent on the last page.
 
     SwitchMaterial:
       type: object
@@ -2752,12 +2437,12 @@ components:
           type: number
           format: double
           minimum: 0
-          description: Actuation force in grams (nominal value).
+          description: Nominal, in grams.
         bottom_out:
           type: number
           format: double
           minimum: 0
-          description: Bottom-out force in grams (nominal value).
+          description: Nominal, in grams.
 
     SwitchSpring:
       type: object
@@ -2770,24 +2455,24 @@ components:
           type: number
           format: double
           minimum: 0
-          description: Pre-travel distance in mm.
+          description: In mm.
         total_travel:
           type: number
           format: double
           minimum: 0
-          description: Total travel distance in mm.
+          description: In mm.
         length:
           type: number
           format: double
           minimum: 0
-          description: Length of the stock spring in mm.
+          description: In mm.
 
     SwitchMods:
       type: object
       additionalProperties: false
       description: >
-        How the owner modded this switch. material, force and spring keep
-        describing the switch as bought.
+        How the owner modded the switch. material, force and spring still
+        describe it as bought.
       properties:
         film:
           $ref: "#/components/schemas/SwitchFilm"
@@ -2811,7 +2496,7 @@ components:
           type: number
           format: double
           minimum: 0
-          description: Thickness in mm.
+          description: In mm.
 
     SwitchStemMod:
       type: object
@@ -2841,17 +2526,17 @@ components:
           type: number
           format: double
           minimum: 0
-          description: Length in mm.
+          description: In mm.
         actuation:
           type: number
           format: double
           minimum: 0
-          description: Actuation force in grams (nominal value).
+          description: Nominal, in grams.
         bottom_out:
           type: number
           format: double
           minimum: 0
-          description: Bottom-out force in grams (nominal value).
+          description: Nominal, in grams.
         lube:
           type: string
           description: Open vocabulary — validated against the "switch_lube" lookup at request time.
@@ -2889,9 +2574,6 @@ components:
 
     BulkPurchaseInput:
       type: object
-      description: >
-        Same purchase-lifecycle tracking as PurchaseInput, plus a quantity,
-        for things bought in bulk: switches and EC parts.
       additionalProperties: false
       required: [quantity]
       properties:
@@ -2900,8 +2582,7 @@ components:
           description: Open vocabulary — validated against the "vendor" lookup at request time.
         price:
           $ref: "#/components/schemas/Money"
-          description: >
-            The total paid for quantity items, not the per-item price.
+          description: The total paid, not the per-item price.
         order_date:
           type: string
           format: date
@@ -2913,15 +2594,14 @@ components:
           type: string
           format: date
           description: >
-            When it's expected to arrive, e.g. the last day of the quarter a
-            group buy lists. Can't be before order_date.
+            Expected arrival, e.g. the last day of a group buy's estimated
+            quarter. Can't be before order_date.
         order_status:
           type: string
           description: Open vocabulary — validated against the "order_status" lookup at request time.
         quantity:
           type: integer
           minimum: 1
-          description: How many were bought.
 
     BulkPurchase:
       description: >
@@ -2933,12 +2613,10 @@ components:
           properties:
             price:
               $ref: "#/components/schemas/Money"
-              description: >
-                The total paid for quantity items, not the per-item price.
+              description: The total paid, not the per-item price.
             quantity:
               type: integer
               minimum: 1
-              description: How many were bought.
 
     SwitchInput:
       type: object
@@ -2977,8 +2655,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BulkPurchaseInput"
-          description: >
-            Every order of this switch, e.g. a restock bought later.
         notes:
           type: string
         visibility:
@@ -3018,8 +2694,8 @@ components:
           items:
             $ref: "#/components/schemas/BulkPurchase"
           description: >
-            Every order of this switch. A build's switches are costed at
-            the average price per switch across those not Cancelled.
+            A build's switches are costed at the average per-switch price
+            of the purchases not Cancelled.
         total_quantity:
           type: integer
           minimum: 0
@@ -3030,45 +2706,31 @@ components:
           type: integer
           minimum: 0
           description: >
-            Derived, read-only: how many are free for a new build: the sum of the quantities of
-            Delivered purchases, less the switches on each keyboard's
-            current build (its newest by build_date; one without a
-            build_date counts as oldest). Older builds of a keyboard don't
-            count. Never below 0.
+            How many are free for a new build: the Delivered purchases'
+            quantities, less the switches on each keyboard's current build
+            (its newest by build_date; an undated build counts as oldest).
+            Never below 0.
         order_status:
           type: string
           description: >
-            Derived, read-only summary of every purchase's order_status:
-            the least-progressed status among them wins (Planned <
-            Ordered < Shipped < Delivered). A Cancelled purchase is
-            excluded from that comparison unless every purchase is
-            Cancelled, in which case this is Cancelled too. Omitted if no
-            purchase has an order_status.
+            The least-progressed order_status among the purchases (Planned
+            < Ordered < Shipped < Delivered), ignoring Cancelled ones unless
+            all are Cancelled. Absent if no purchase has one.
         total_cost:
           $ref: "#/components/schemas/Money"
           description: >
-            Total paid across the purchases not Cancelled with a known
-            price. Purchases with no known price are excluded rather than
-            treated as zero, so this may undercount.
+            Total paid across the purchases not Cancelled. Unpriced ones
+            are left out, so it may undercount.
         currency:
           $ref: "#/components/schemas/Currency"
-          description: >
-            The owner's display currency, for labelling total_cost.
-            Present exactly when total_cost is.
+          description: Present exactly when total_cost is.
         notes:
           type: string
         visibility:
           $ref: "#/components/schemas/Visibility"
-          description: >
-            Who can read this switch. Only ever present for the
-            switch's owner - no preference can expose it to another
-            caller.
+          description: Present only for the owner.
         image:
           $ref: "#/components/schemas/Image"
-          description: >
-            Managed via the dedicated image endpoint, not via PUT on
-            the switch itself — see POST/DELETE
-            .../switches/{switchId}/image.
 
     SwitchListPage:
       type: object
@@ -3079,14 +2741,11 @@ components:
             $ref: "#/components/schemas/Switch"
         next_cursor:
           type: string
-          description: Pass as cursor to fetch the next page. Omitted on the last page.
+          description: Absent on the last page.
 
     ECPartType:
       type: string
       enum: [domes, sliders, housings, springs, rings]
-      description: >
-        Which building block an EC part is. Decides which one of domes,
-        sliders, housings, springs or rings the part may carry.
 
     ECPartSize:
       type: string
@@ -3108,7 +2767,7 @@ components:
           type: number
           format: double
           minimum: 0
-          description: Nominal dome weight in grams.
+          description: Nominal, in grams.
         material:
           type: string
           description: Open vocabulary — validated against the "ec_dome_material" lookup at request time.
@@ -3156,7 +2815,7 @@ components:
           type: number
           format: double
           minimum: 0
-          description: Ring thickness in mm.
+          description: In mm.
 
     ECPartInput:
       type: object
@@ -3190,8 +2849,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BulkPurchaseInput"
-          description: >
-            Every order of this part, e.g. a second kit bought later.
         notes:
           type: string
         visibility:
@@ -3224,8 +2881,8 @@ components:
           items:
             $ref: "#/components/schemas/BulkPurchase"
           description: >
-            Every order of this part. A build's EC parts are costed at the
-            average price per part across those not Cancelled.
+            A build's EC parts are costed at the average per-part price of
+            the purchases not Cancelled.
         total_quantity:
           type: integer
           minimum: 0
@@ -3235,35 +2892,24 @@ components:
         order_status:
           type: string
           description: >
-            Derived, read-only summary of every purchase's order_status:
-            the least-progressed status among them wins (Planned <
-            Ordered < Shipped < Delivered). A Cancelled purchase is
-            excluded from that comparison unless every purchase is
-            Cancelled, in which case this is Cancelled too. Omitted if no
-            purchase has an order_status.
+            The least-progressed order_status among the purchases (Planned
+            < Ordered < Shipped < Delivered), ignoring Cancelled ones unless
+            all are Cancelled. Absent if no purchase has one.
         total_cost:
           $ref: "#/components/schemas/Money"
           description: >
-            Total paid across the purchases not Cancelled with a known
-            price. Purchases with no known price are excluded rather than
-            treated as zero, so this may undercount.
+            Total paid across the purchases not Cancelled. Unpriced ones
+            are left out, so it may undercount.
         currency:
           $ref: "#/components/schemas/Currency"
-          description: >
-            The owner's display currency, for labelling total_cost.
-            Present exactly when total_cost is.
+          description: Present exactly when total_cost is.
         notes:
           type: string
         visibility:
           $ref: "#/components/schemas/Visibility"
-          description: >
-            Who can read this EC part. Only ever present for the part's
-            owner - no preference can expose it to another caller.
+          description: Present only for the owner.
         image:
           $ref: "#/components/schemas/Image"
-          description: >
-            Managed via the dedicated image endpoint, not via PUT on the
-            part itself — see POST/DELETE .../ec-parts/{ecPartId}/image.
 
     ECPartListPage:
       type: object
@@ -3274,7 +2920,7 @@ components:
             $ref: "#/components/schemas/ECPart"
         next_cursor:
           type: string
-          description: Pass as cursor to fetch the next page. Omitted on the last page.
+          description: Absent on the last page.
 
     ProfileLink:
       type: object
@@ -3286,12 +2932,10 @@ components:
           minLength: 1
           pattern: "\\S"
           maxLength: 32
-          description: Display label for the link, e.g. "Twitch" or "My Discord".
+          description: e.g. "Twitch" or "My Discord".
         url:
           type: string
-          description: >
-            An https URL. http, scheme-relative, and non-http(s) schemes
-            are rejected.
+          description: Must be an https URL.
 
     ProfilePreferences:
       type: object
@@ -3302,26 +2946,19 @@ components:
           type: string
           default: USD
           description: >
-            An ISO 4217 currency code (case-insensitive on write, always
-            returned uppercase). Display-only: a hint for which currency a
-            client should label or convert prices in. mykeebs-api does not store
-            a currency alongside any item's price and performs no
-            conversion itself.
+            An ISO 4217 code, case-insensitive on write and returned
+            uppercase. The currency prices are labelled in; they aren't
+            converted.
         show_price_to_me:
           type: boolean
           default: true
           description: >
-            Whether the owner is shown price fields on their own items in
-            list responses (GET /v1/users/{userId}/{collection}). Does not affect single-item GET —
-            an owner always sees their own item's price there, since
-            editing requires knowing the current value.
+            Whether the owner sees prices on their own items in list
+            responses. A single-item GET always shows the owner its prices.
         show_price_to_others:
           type: boolean
           default: false
-          description: >
-            Whether other callers (subject to the item's own visibility
-            rules) are shown this owner's item prices, on both single-item
-            GET and list responses.
+          description: Whether other callers see prices on the owner's items.
 
     ProfileInput:
       type: object
@@ -3330,37 +2967,27 @@ components:
       properties:
         preferences:
           $ref: "#/components/schemas/ProfilePreferences"
-          description: >
-            Omitted (not partially specified - a write is a full replace,
-            same as every other field here) means every preference reverts
-            to its default.
+          description: Omitted means every preference reverts to its default.
         username:
           type: string
           pattern: "^[a-z0-9][a-z0-9_.-]{1,30}[a-z0-9]$"
           description: >
-            Lowercase letters, digits, hyphen, period, underscore; 3–32
-            characters; no leading/trailing period, hyphen, or underscore;
-            no consecutive periods. A Discord-compatible superset, so any
-            Discord @handle (3+ chars) is a valid username. Unique across
-            all profiles, case-sensitively (the charset has no uppercase).
-            Used as /u/{username} in the frontend and as an identifier on
-            GET /v1/profile/{identifier}.
+            Unique across profiles. No consecutive periods. Any Discord
+            handle of 3 or more characters is a valid username.
         discoverable:
           type: boolean
           default: false
           description: >
-            Whether this profile appears in GET /v1/profiles and is
-            resolvable by anyone at GET /v1/profile/{identifier}. When
-            false, only the owner can read it. Omitted on a PUT means
-            false (full-replace semantics).
+            Whether the profile is listed by GET /v1/profiles and readable
+            by anyone. When false, only the owner can read it.
         discord_username:
           type: string
           maxLength: 32
           description: >
-            Not verified against Discord's directory, but must match the
-            shape of a Discord @handle: 2-32 chars, lowercase letters,
-            digits, period, or underscore, no leading/trailing period or
-            underscore, no consecutive periods.
+            Must have a Discord handle's shape: 2–32 lowercase letters,
+            digits, periods or underscores, not starting or ending with a
+            period or underscore, with no consecutive periods. Not checked
+            against Discord.
         bio:
           type: string
           maxLength: 500
@@ -3377,21 +3004,15 @@ components:
         user_id:
           type: string
           description: >
-            The profile owner's IdP subject. Use it as the {userId} path
-            segment on the collection routes (GET /v1/users/{userId}/keyboards,
-            /v1/users/{userId}/builds, etc.). Resolve a profile by username here
-            first, then read that user's collections by this id.
+            The owner's IdP subject: the {userId} for this user's collection
+            routes.
         username:
           type: string
-          description: >
-            Used as /u/{username} in the frontend and as an identifier on
-            GET /v1/profile/{identifier}.
         discoverable:
           type: boolean
           description: >
-            Whether this profile appears in GET /v1/profiles and is
-            resolvable by anyone at GET /v1/profile/{identifier}. When
-            false, only the owner can read it.
+            Whether the profile is listed by GET /v1/profiles and readable
+            by anyone. When false, only the owner can read it.
         discord_username:
           type: string
         bio:
@@ -3402,13 +3023,9 @@ components:
             $ref: "#/components/schemas/ProfileLink"
         preferences:
           $ref: "#/components/schemas/ProfilePreferences"
-          description: >
-            Only ever present for the profile's owner.
+          description: Present only for the owner.
         avatar:
           $ref: "#/components/schemas/Image"
-          description: >
-            Managed via the dedicated image endpoints, not via a body
-            PUT — see POST/DELETE .../profile/{identifier}/image.
 
     ProfileListPage:
       type: object
@@ -3419,7 +3036,7 @@ components:
             $ref: "#/components/schemas/Profile"
         next_cursor:
           type: string
-          description: Pass as cursor to fetch the next page. Omitted on the last page.
+          description: Absent on the last page.
 
     KeycapKitInput:
       type: object
@@ -3436,12 +3053,8 @@ components:
         primary:
           type: boolean
           description: >
-            Omit to leave the set's primary kit designation untouched.
-            true makes this kit the set's primary kit, replacing whichever
-            kit held that designation before. false clears the
-            designation, but only if this kit is the current primary -
-            otherwise it's a no-op. Deliberately has no default: a missing
-            field must stay distinguishable from an explicit false.
+            true makes this kit the set's primary kit. false clears the
+            designation if this kit holds it. Omit to leave it unchanged.
 
     KeycapKit:
       type: object
@@ -3449,17 +3062,13 @@ components:
       properties:
         kit_id:
           type: string
-          description: Server-generated identifier for this kit, unique within the keycap set.
+          description: Unique within the keycap set.
         name:
           type: string
         purchase:
           $ref: "#/components/schemas/Purchase"
         image:
           $ref: "#/components/schemas/Image"
-          description: >
-            Managed via the dedicated image endpoint, not via PUT on
-            the kit itself — see POST/DELETE
-            .../keycap-sets/{keycapSetId}/kits/{kitId}/image.
 
     KeycapSetInput:
       type: object
@@ -3508,59 +3117,41 @@ components:
           type: string
         visibility:
           $ref: "#/components/schemas/Visibility"
-          description: >
-            Who can read this keycap set. Only ever present for the
-            set's owner - no preference can expose it to another
-            caller.
+          description: Present only for the owner.
         kits:
           type: array
           items:
             $ref: "#/components/schemas/KeycapKit"
           description: >
-            In the order they were added. Managed via the dedicated kit
-            endpoints below, not via PUT on the set itself — see
-            POST/PUT/DELETE .../keycap-sets/{keycapSetId}/kits[/{kitId}].
+            In the order added.
         primary_kit_id:
           type: string
           description: >
-            The kit_id, among this set's kits, whose image represents
-            the set in a list view. Omitted if never set, or if the kit
-            it named no longer exists — match against kits[].kit_id
-            to find that kit's image.
+            The kit whose image represents the set. Absent if unset or that
+            kit was deleted.
         order_status:
           type: string
           description: >
-            Derived, read-only summary of every kit's
-            purchase.order_status: the least-progressed status among
-            them wins (Planned < Ordered < Shipped < Delivered), so the
-            set isn't shown as Delivered while a kit is still en
-            route. A kit with status Cancelled is excluded from that
-            comparison unless every kit is Cancelled, in which case
-            this is Cancelled too. Omitted if no kit has an order_status
-            set, or the set has no kits.
+            The least-progressed purchase.order_status among the kits
+            (Planned < Ordered < Shipped < Delivered), ignoring Cancelled
+            kits unless all are Cancelled. Absent if no kit has one.
         available:
           type: boolean
           description: >
-            Derived, read-only: whether the set is free for a new build.
-            True when one of its base kits has purchase.order_status
-            Delivered and isn't on any keyboard's current build (its
-            newest by build_date; one without a build_date counts as
-            oldest). The base kits are the primary kit, if set; otherwise
-            the only kit, if the set has one; otherwise every kit whose
-            name contains "base", in any case. A set with no base kit is
-            never available. Other kits don't count, so an add-on still
-            shipping doesn't hide a delivered base.
+            Whether the set is free for a new build: one of its base kits is
+            Delivered and not on any keyboard's current build (its newest by
+            build_date; an undated build counts as oldest). The base kits
+            are the primary kit if there is one, else the only kit, else
+            every kit whose name contains "base" in any case. Other kits
+            don't count.
         total_cost:
           $ref: "#/components/schemas/Money"
           description: >
-            Total cost of the set's kits with a known purchase price. Kits
-            with no known price are excluded rather than treated as zero,
-            so this may undercount.
+            The sum of the kits' prices. Unpriced kits are left out, so it
+            may undercount.
         currency:
           $ref: "#/components/schemas/Currency"
-          description: >
-            The owner's display currency, for labelling total_cost.
-            Present exactly when total_cost is.
+          description: Present exactly when total_cost is.
 
     KeycapSetListPage:
       type: object
@@ -3571,7 +3162,7 @@ components:
             $ref: "#/components/schemas/KeycapSet"
         next_cursor:
           type: string
-          description: Pass as cursor to fetch the next page. Omitted on the last page.
+          description: Absent on the last page.
 
     BuildSwitchEntry:
       type: object
@@ -3615,11 +3206,10 @@ components:
           type: string
           minLength: 1
           pattern: "\\S"
-          description: kit_id of one of that keycap set's kits (see KeycapKit.kit_id).
+          description: The kit_id of one of that set's kits.
 
     BuildKeyboardRef:
       type: object
-      description: A build's denormalized Keyboard reference.
       required: [id, brand, name]
       properties:
         id:
@@ -3636,16 +3226,11 @@ components:
           type: string
           format: uri
           description: >
-            A signed URL for the referenced keyboard's first approved image,
-            if it has one. It's valid for 12 to 24 hours and unchanged for
-            up to 12. Don't persist it; fetch the
-            item again for a new one once it expires.
+            The keyboard's first approved image, signed like Image.url.
 
     BuildPlateRef:
       type: object
-      description: >
-        A build's denormalized plate, one of its keyboard's plates. Omitted
-        if the keyboard no longer has the plate.
+      description: Absent if the keyboard no longer has the plate.
       required: [id, material]
       properties:
         id:
@@ -3658,13 +3243,11 @@ components:
           type: number
           format: double
           minimum: 0
-          description: Thickness in mm.
+          description: In mm.
 
     BuildPCBRef:
       type: object
-      description: >
-        A build's denormalized PCB, one of its keyboard's pcbs. Omitted if
-        the keyboard no longer has the PCB.
+      description: Absent if the keyboard no longer has the PCB.
       required: [id]
       properties:
         id:
@@ -3673,7 +3256,7 @@ components:
           type: number
           format: double
           minimum: 0
-          description: Thickness in mm.
+          description: In mm.
         firmware:
           type: string
         assembly:
@@ -3683,7 +3266,6 @@ components:
 
     BuildSwitchRef:
       type: object
-      description: A build's denormalized Switch reference.
       required: [id, brand, name, type, modded]
       properties:
         id:
@@ -3698,15 +3280,11 @@ components:
           type: string
         modded:
           type: boolean
-          description: Whether the switch has any mods recorded (see Switch.mods).
+          description: Whether the switch has any mods.
         image_url:
           type: string
           format: uri
-          description: >
-            A signed URL for the referenced switch's image, if it has an
-            approved one. It's valid for 12 to 24 hours and unchanged for up
-            to 12. Don't persist it;
-            fetch the item again for a new one once it expires.
+          description: The switch's image if approved, signed like Image.url.
 
     BuildSwitchEntryResolved:
       type: object
@@ -3720,7 +3298,6 @@ components:
 
     BuildECPartRef:
       type: object
-      description: A build's denormalized EC part reference.
       required: [id, brand, name, part_type]
       properties:
         id:
@@ -3734,15 +3311,10 @@ components:
         image_url:
           type: string
           format: uri
-          description: >
-            A signed URL for the referenced part's image, if it has an
-            approved one. It's valid for 12 to 24 hours and unchanged for up
-            to 12. Don't persist it;
-            fetch the item again for a new one once it expires.
+          description: The part's image if approved, signed like Image.url.
 
     BuildArtisanRef:
       type: object
-      description: A build's denormalized artisan reference.
       required: [id, maker, name]
       properties:
         id:
@@ -3756,11 +3328,7 @@ components:
         image_url:
           type: string
           format: uri
-          description: >
-            A signed URL for the referenced artisan's image, if it has an
-            approved one. It's valid for 12 to 24 hours and unchanged for up
-            to 12. Don't persist it;
-            fetch the item again for a new one once it expires.
+          description: The artisan's image if approved, signed like Image.url.
 
     BuildECPartEntryResolved:
       type: object
@@ -3774,7 +3342,6 @@ components:
 
     KeycapSetRef:
       type: object
-      description: A denormalized KeycapSet reference.
       required: [id, brand, name]
       properties:
         id:
@@ -3787,9 +3354,7 @@ components:
           type: string
 
     BuildKeycapSetRef:
-      description: >
-        A build's denormalized KeycapSet reference, holding the kits of
-        that set the build uses.
+      description: A keycap set and the kits of it the build uses.
       allOf:
         - $ref: "#/components/schemas/KeycapSetRef"
         - type: object
@@ -3803,22 +3368,16 @@ components:
 
     BuildKeycapKitRef:
       type: object
-      description: A build's denormalized KeycapKit reference.
       required: [kit_id, name]
       properties:
         kit_id:
           type: string
-          description: kit_id of the referenced kit (see KeycapKit.kit_id).
         name:
           type: string
         image_url:
           type: string
           format: uri
-          description: >
-            A signed URL for the referenced kit's image, if it has an
-            approved one. It's valid for 12 to 24 hours and unchanged for up
-            to 12. Don't persist it;
-            fetch the item again for a new one once it expires.
+          description: The kit's image if approved, signed like Image.url.
 
     BuildStabsInput:
       type: object
@@ -3846,9 +3405,7 @@ components:
           $ref: "#/components/schemas/Money"
         currency:
           $ref: "#/components/schemas/Currency"
-          description: >
-            The owner's display currency, for labelling price.
-            Present exactly when price is.
+          description: Present exactly when price is.
 
     BuildCaseMountType:
       type: object
@@ -3861,9 +3418,8 @@ components:
           type: string
           description: >
             Open vocabulary — validated against the "build_durometer" lookup
-            at request time. Allowed only with a type whose
-            build_case_mount_type lookup entry has supports_durometer set;
-            otherwise the request fails with 400.
+            at request time. Allowed only with a type whose lookup entry has
+            supports_durometer.
 
     BuildInput:
       type: object
@@ -3889,14 +3445,10 @@ components:
             ec_parts.
         plate:
           type: string
-          description: >
-            The id of the keyboard's plate that's installed. Must be one of
-            the keyboard's plates, or the request fails with 400.
+          description: The id of one of the keyboard's plates.
         pcb:
           type: string
-          description: >
-            The id of the keyboard's PCB that's installed. Must be one of
-            the keyboard's pcbs, or the request fails with 400.
+          description: The id of one of the keyboard's pcbs.
         case_mount_type:
           $ref: "#/components/schemas/BuildCaseMountType"
         stabs:
@@ -3922,9 +3474,7 @@ components:
             type: string
             minLength: 1
             pattern: "\\S"
-          description: >
-            IDs of the caller's Artisan resources on this build. Each is one
-            keycap, so an artisan is listed at most once.
+          description: IDs of the caller's artisans on this build.
         build_date:
           type: string
           format: date
@@ -3936,14 +3486,10 @@ components:
     Build:
       type: object
       description: >
-        The read representation of a build. Unlike BuildInput, keyboard,
-        switches[].switch, ec_parts[].ec_part and artisans are denormalized into
-        resolved reference objects rather than bare ids, and BuildInput's keycap_kits are
-        grouped by set into keycap_sets, so a client can render a build
-        without follow-up requests. The build's
-        visibility governs everything shown in it: a caller who can read
-        the build sees its referenced parts' details even if they couldn't
-        read those parts directly.
+        Unlike BuildInput, references are resolved into objects and
+        keycap_kits are grouped by set into keycap_sets. A caller who can
+        read the build sees its parts' details even if it can't read those
+        parts directly.
       required: [id, keyboard, build_type]
       properties:
         id:
@@ -3952,7 +3498,7 @@ components:
           $ref: "#/components/schemas/BuildKeyboardRef"
         build_type:
           type: string
-          description: The build's "build_type" lookup value, e.g. MX or EC.
+          description: e.g. MX or EC.
         plate:
           $ref: "#/components/schemas/BuildPlateRef"
         pcb:
@@ -3975,9 +3521,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BuildKeycapSetRef"
-          description: >
-            The keycap sets whose kits the build uses, in the order each set
-            first appears in the build's keycap_kits.
+          description: In the order each set first appears in keycap_kits.
         artisans:
           type: array
           items:
@@ -3989,30 +3533,20 @@ components:
           type: string
         visibility:
           $ref: "#/components/schemas/Visibility"
-          description: >
-            Who can read this build. Only ever present for the build's
-            owner - no preference can expose it to another caller.
+          description: Present only for the owner.
         images:
           type: array
           items:
             $ref: "#/components/schemas/GalleryImage"
-          description: >
-            Managed via the dedicated image endpoints below, not via
-            PUT on the build itself — see POST/DELETE
-            .../builds/{buildId}/images[/{imageId}].
         total_cost:
           $ref: "#/components/schemas/Money"
           description: >
-            Total cost of the build's priced components (the keyboard's
-            base price, its plate and PCB, switches or EC parts, keycap kits,
-            artisans, stabs).
-            Components with no known price are excluded rather than
-            treated as zero, so this may undercount.
+            The keyboard's base price plus its plate, PCB, switches or EC
+            parts, keycap kits, artisans and stabs. Unpriced parts are left
+            out, so it may undercount.
         currency:
           $ref: "#/components/schemas/Currency"
-          description: >
-            The owner's display currency, for labelling total_cost.
-            Present exactly when total_cost is.
+          description: Present exactly when total_cost is.
 
     BuildListPage:
       type: object
@@ -4023,7 +3557,7 @@ components:
             $ref: "#/components/schemas/Build"
         next_cursor:
           type: string
-          description: Pass as cursor to fetch the next page. Omitted on the last page.
+          description: Absent on the last page.
 
     DeskmatInput:
       type: object
@@ -4096,27 +3630,18 @@ components:
           type: boolean
         keycap_set:
           $ref: "#/components/schemas/KeycapSetRef"
-          description: >
-            The keycap set this deskmat goes with. Absent when none was
-            given or that set has since been deleted.
+          description: Absent when none was given or that set was deleted.
         purchase:
           $ref: "#/components/schemas/Purchase"
         notes:
           type: string
         visibility:
           $ref: "#/components/schemas/Visibility"
-          description: >
-            Who can read this deskmat. Only ever present for the
-            deskmat's owner - no preference can expose it to another
-            caller.
+          description: Present only for the owner.
         images:
           type: array
           items:
             $ref: "#/components/schemas/GalleryImage"
-          description: >
-            Managed via the dedicated image endpoints, not via PUT on the
-            deskmat itself — see POST/DELETE
-            .../deskmats/{deskmatId}/images[/{imageId}].
 
     DeskmatListPage:
       type: object
@@ -4127,7 +3652,7 @@ components:
             $ref: "#/components/schemas/Deskmat"
         next_cursor:
           type: string
-          description: Pass as cursor to fetch the next page. Omitted on the last page.
+          description: Absent on the last page.
 
     ArtisanInput:
       type: object
@@ -4195,30 +3720,22 @@ components:
           type: string
         keycap_set:
           $ref: "#/components/schemas/KeycapSetRef"
-          description: >
-            The keycap set this artisan goes with. Absent when none was
-            given or that set has since been deleted.
+          description: Absent when none was given or that set was deleted.
         purchase:
           $ref: "#/components/schemas/Purchase"
         available:
           type: boolean
           description: >
-            Derived, read-only: whether the artisan is free for a new build.
-            True when its purchase.order_status is Delivered and it isn't on
-            any keyboard's current build (its newest by build_date; one
-            without a build_date counts as oldest).
+            Whether the artisan is free for a new build: Delivered and not on
+            any keyboard's current build (its newest by build_date; an
+            undated build counts as oldest).
         notes:
           type: string
         visibility:
           $ref: "#/components/schemas/Visibility"
-          description: >
-            Who can read this artisan. Only ever present for the artisan's
-            owner - no preference can expose it to another caller.
+          description: Present only for the owner.
         image:
           $ref: "#/components/schemas/Image"
-          description: >
-            Managed via the dedicated image endpoint, not via PUT on the
-            artisan itself — see POST/DELETE .../artisans/{artisanId}/image.
 
     ArtisanListPage:
       type: object
@@ -4229,7 +3746,7 @@ components:
             $ref: "#/components/schemas/Artisan"
         next_cursor:
           type: string
-          description: Pass as cursor to fetch the next page. Omitted on the last page.
+          description: Absent on the last page.
 
     Lookup:
       type: object

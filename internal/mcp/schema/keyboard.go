@@ -2,7 +2,7 @@ package schema
 
 // ListKeyboardsInput is the list_keyboards tool input.
 type ListKeyboardsInput struct {
-	UserID string `json:"user_id,omitempty" jsonschema:"whose collection to list; omit for your own"`
+	UserID string `json:"user_id,omitempty" jsonschema:"whose collection to list, by user_id from list_profiles; omit for your own"`
 	Limit  *int   `json:"limit,omitempty" jsonschema:"maximum number of keyboards to return (1-100, default 20)"`
 	Cursor string `json:"cursor,omitempty" jsonschema:"resume from a previous call's next_cursor"`
 }
@@ -18,19 +18,19 @@ type KeyboardSummary struct {
 	ID          string   `json:"id" jsonschema:"the keyboard's unique id"`
 	Brand       string   `json:"brand" jsonschema:"the keyboard's brand"`
 	Name        string   `json:"name" jsonschema:"the keyboard's name"`
-	Size        *string  `json:"size,omitempty" jsonschema:"the keyboard's size, e.g. 65% or TKL"`
-	Layout      *string  `json:"layout,omitempty" jsonschema:"the keyboard's layout, e.g. ANSI or ISO"`
+	Size        *string  `json:"size,omitempty" jsonschema:"the keyboard's size, e.g. 65% or 80%"`
+	Layout      *string  `json:"layout,omitempty" jsonschema:"the keyboard's layout, e.g. WKL or HHKB"`
 	OrderStatus *string  `json:"order_status,omitempty" jsonschema:"where the order stands, e.g. Ordered or Delivered"`
-	HasImages   bool     `json:"has_images" jsonschema:"whether this keyboard has any images you can see (its owner sees every image, anyone else only approved ones); call list_keyboard_images for their ids"`
+	HasImages   bool     `json:"has_images" jsonschema:"whether this keyboard has any images you can see; call list_keyboard_images for their ids"`
 	TotalCost   *float64 `json:"total_cost,omitempty" jsonschema:"the base price plus every plate's and PCB's price, skipping unknown ones; present for the owner only if their show_price_to_me preference is set, and for any other caller only if the owner's show_price_to_others is"`
 	Currency    *string  `json:"currency,omitempty" jsonschema:"the owner's display currency (an ISO 4217 code) for total_cost; present exactly when total_cost is"`
-	Visibility  *string  `json:"visibility,omitempty" jsonschema:"who can read this keyboard; one of \"public\", \"authenticated\", \"private\"; only ever present for the keyboard's owner"`
+	Visibility  *string  `json:"visibility,omitempty" jsonschema:"who can read this keyboard: public, authenticated or private; only present for the keyboard's owner"`
 }
 
 // GetKeyboardInput is the get_keyboard tool input.
 type GetKeyboardInput struct {
 	KeyboardID string `json:"keyboard_id" jsonschema:"the keyboard's unique id"`
-	UserID     string `json:"user_id,omitempty" jsonschema:"whose collection to read from; omit for your own"`
+	UserID     string `json:"user_id,omitempty" jsonschema:"the owner's user_id; omit for your own"`
 }
 
 // GetKeyboardOutput is the get_keyboard tool output.
@@ -45,7 +45,7 @@ type CreateKeyboardInput struct {
 
 // CreateKeyboardOutput is the create_keyboard tool output.
 type CreateKeyboardOutput struct {
-	Keyboard Keyboard `json:"keyboard" jsonschema:"the created keyboard, including its server-generated id"`
+	Keyboard Keyboard `json:"keyboard" jsonschema:"the created keyboard"`
 }
 
 // UpdateKeyboardInput is the update_keyboard tool input. Every field is
@@ -79,11 +79,11 @@ type KeyboardInput struct {
 	Brand      string                 `json:"brand" jsonschema:"the keyboard's brand"`
 	Name       string                 `json:"name" jsonschema:"the keyboard's name"`
 	Size       *string                `json:"size,omitempty" jsonschema:"the keyboard's size; must be an approved keyboard_size lookup value"`
-	Layout     *string                `json:"layout,omitempty" jsonschema:"the keyboard's layout; must be an approved keyboard_layout value whose sizes include this keyboard's size"`
-	Design     *KeyboardDesign        `json:"design,omitempty" jsonschema:"the case makeup"`
+	Layout     *string                `json:"layout,omitempty" jsonschema:"the keyboard's layout; must be an approved keyboard_layout lookup value whose sizes include this keyboard's size"`
+	Design     *KeyboardDesign        `json:"design,omitempty" jsonschema:"the case makeup; top_case and bottom_case material must be an approved keyboard_case_material lookup value, weight material an approved keyboard_weight_material one"`
 	Purchase   *KeyboardPurchaseInput `json:"purchase,omitempty" jsonschema:"where it was bought and the order's status; price is the base price, excluding plates and PCBs that have their own purchase"`
 	Notes      *string                `json:"notes,omitempty" jsonschema:"free-form notes"`
-	Visibility string                 `json:"visibility" jsonschema:"who can read this keyboard; one of \"public\", \"authenticated\", \"private\""`
+	Visibility string                 `json:"visibility" jsonschema:"who can read this keyboard: public (anyone), authenticated (any signed-in user) or private (only you)"`
 }
 
 // Keyboard is a keyboard as the MCP tools return it.
@@ -91,15 +91,15 @@ type Keyboard struct {
 	ID         string            `json:"id" jsonschema:"the keyboard's unique id"`
 	Brand      string            `json:"brand" jsonschema:"the keyboard's brand"`
 	Name       string            `json:"name" jsonschema:"the keyboard's name"`
-	Size       *string           `json:"size,omitempty" jsonschema:"the keyboard's size, e.g. 65% or TKL"`
-	Layout     *string           `json:"layout,omitempty" jsonschema:"the keyboard's layout, e.g. ANSI or ISO"`
+	Size       *string           `json:"size,omitempty" jsonschema:"the keyboard's size, e.g. 65% or 80%"`
+	Layout     *string           `json:"layout,omitempty" jsonschema:"the keyboard's layout, e.g. WKL or HHKB"`
 	Design     *KeyboardDesign   `json:"design,omitempty" jsonschema:"the case makeup"`
 	Plates     []KeyboardPlate   `json:"plates,omitempty" jsonschema:"every plate the keyboard has, in the order they were added; managed with create/update/delete_keyboard_plate"`
 	PCBs       []KeyboardPCB     `json:"pcbs,omitempty" jsonschema:"every PCB the keyboard has, in the order they were added; managed with create/update/delete_keyboard_pcb"`
 	Purchase   *KeyboardPurchase `json:"purchase,omitempty" jsonschema:"where it was bought and the order's status; price is the base price, excluding plates and PCBs that have their own purchase"`
 	Notes      *string           `json:"notes,omitempty" jsonschema:"free-form notes"`
-	Visibility *string           `json:"visibility,omitempty" jsonschema:"who can read this keyboard; one of \"public\", \"authenticated\", \"private\"; only ever present for the keyboard's owner"`
-	HasImages  bool              `json:"has_images" jsonschema:"whether this keyboard has any images you can see (its owner sees every image, anyone else only approved ones); call list_keyboard_images for their ids"`
+	Visibility *string           `json:"visibility,omitempty" jsonschema:"who can read this keyboard: public, authenticated or private; only present for the keyboard's owner"`
+	HasImages  bool              `json:"has_images" jsonschema:"whether this keyboard has any images you can see; call list_keyboard_images for their ids"`
 	TotalCost  *float64          `json:"total_cost,omitempty" jsonschema:"the base price plus every plate's and PCB's price, skipping unknown ones"`
 	Currency   *string           `json:"currency,omitempty" jsonschema:"the owner's display currency (an ISO 4217 code) for total_cost; present exactly when total_cost is"`
 }
@@ -123,7 +123,7 @@ type KeyboardPlate struct {
 	Material  string                `json:"material" jsonschema:"what the plate is made of"`
 	Color     *string               `json:"color,omitempty" jsonschema:"the plate's color"`
 	Thickness *float64              `json:"thickness,omitempty" jsonschema:"plate thickness in mm"`
-	Purchase  *KeyboardPartPurchase `json:"purchase,omitempty" jsonschema:"where the plate was bought, if separately priced; absent for a plate that came with the keyboard"`
+	Purchase  *KeyboardPartPurchase `json:"purchase,omitempty" jsonschema:"the plate's own purchase, if bought separately from the keyboard"`
 }
 
 // KeyboardPlateInput is the writable form of KeyboardPlate.
@@ -139,9 +139,9 @@ type KeyboardPCB struct {
 	ID           string                `json:"id" jsonschema:"the PCB's id, unique within the keyboard; builds reference the PCB by it"`
 	Thickness    *float64              `json:"thickness,omitempty" jsonschema:"PCB thickness in mm"`
 	Firmware     *string               `json:"firmware,omitempty" jsonschema:"the firmware the PCB runs, e.g. QMK/VIA"`
-	Assembly     *string               `json:"assembly,omitempty" jsonschema:"how the PCB is assembled, e.g. hotswap or soldered"`
-	Connectivity *string               `json:"connectivity,omitempty" jsonschema:"how the PCB connects, e.g. wired or wireless"`
-	Purchase     *KeyboardPartPurchase `json:"purchase,omitempty" jsonschema:"where the PCB was bought, if separately priced; absent for a PCB that came with the keyboard"`
+	Assembly     *string               `json:"assembly,omitempty" jsonschema:"how the PCB is assembled, e.g. Hotswap or Solder"`
+	Connectivity *string               `json:"connectivity,omitempty" jsonschema:"how the PCB connects, e.g. Wired or Tri-Mode"`
+	Purchase     *KeyboardPartPurchase `json:"purchase,omitempty" jsonschema:"the PCB's own purchase, if bought separately from the keyboard"`
 }
 
 // KeyboardPCBInput is the writable form of KeyboardPCB.
@@ -167,12 +167,12 @@ type KeyboardPartPurchase struct {
 
 // KeyboardPartPurchaseInput is the writable form of KeyboardPartPurchase.
 type KeyboardPartPurchaseInput struct {
-	Vendor                *string  `json:"vendor,omitempty" jsonschema:"where the part was bought"`
+	Vendor                *string  `json:"vendor,omitempty" jsonschema:"where the part was bought; must be an approved vendor lookup value"`
 	Price                 *float64 `json:"price,omitempty" jsonschema:"price paid"`
 	OrderDate             *string  `json:"order_date,omitempty" jsonschema:"when it was ordered (YYYY-MM-DD)"`
 	DeliveryDate          *string  `json:"delivery_date,omitempty" jsonschema:"when it arrived (YYYY-MM-DD); can't be before order_date"`
 	EstimatedDeliveryDate *string  `json:"estimated_delivery_date,omitempty" jsonschema:"when it's expected to arrive (YYYY-MM-DD), e.g. the last day of the quarter a group buy lists; can't be before order_date"`
-	OrderStatus           *string  `json:"order_status,omitempty" jsonschema:"where the order stands, e.g. Ordered or Delivered"`
+	OrderStatus           *string  `json:"order_status,omitempty" jsonschema:"where the order stands; must be an approved order_status lookup value"`
 }
 
 // KeyboardPurchase is a keyboard's purchase and order lifecycle.
@@ -188,18 +188,18 @@ type KeyboardPurchase struct {
 
 // KeyboardPurchaseInput is the writable form of KeyboardPurchase.
 type KeyboardPurchaseInput struct {
-	Vendor                *string  `json:"vendor,omitempty" jsonschema:"where the keyboard was bought"`
+	Vendor                *string  `json:"vendor,omitempty" jsonschema:"where the keyboard was bought; must be an approved vendor lookup value"`
 	Price                 *float64 `json:"price,omitempty" jsonschema:"price paid"`
 	OrderDate             *string  `json:"order_date,omitempty" jsonschema:"when it was ordered (YYYY-MM-DD)"`
 	DeliveryDate          *string  `json:"delivery_date,omitempty" jsonschema:"when it arrived (YYYY-MM-DD); can't be before order_date"`
 	EstimatedDeliveryDate *string  `json:"estimated_delivery_date,omitempty" jsonschema:"when it's expected to arrive (YYYY-MM-DD), e.g. the last day of the quarter a group buy lists; can't be before order_date"`
-	OrderStatus           *string  `json:"order_status,omitempty" jsonschema:"where the order stands, e.g. Ordered or Delivered"`
+	OrderStatus           *string  `json:"order_status,omitempty" jsonschema:"where the order stands; must be an approved order_status lookup value"`
 }
 
 // ListKeyboardImagesInput is the list_keyboard_images tool's input.
 type ListKeyboardImagesInput struct {
 	KeyboardID string `json:"keyboard_id" jsonschema:"the id of the keyboard to list images for"`
-	UserID     string `json:"user_id,omitempty" jsonschema:"whose collection to read from; omit for your own"`
+	UserID     string `json:"user_id,omitempty" jsonschema:"the owner's user_id; omit for your own"`
 }
 
 // ListKeyboardImagesOutput is the list_keyboard_images tool's output.
@@ -210,27 +210,27 @@ type ListKeyboardImagesOutput struct {
 // KeyboardImage is one image on file for a keyboard.
 type KeyboardImage struct {
 	ImageID         string  `json:"image_id" jsonschema:"the image's id"`
-	Status          *string `json:"status,omitempty" jsonschema:"the image's moderation status: pending until it's checked, then approved or rejected; only ever present for the keyboard's owner, since anyone else is only shown approved images"`
-	RejectionReason *string `json:"rejection_reason,omitempty" jsonschema:"why a rejected image was rejected: the moderation label; not_webp when the file isn't a WebP; too_large when its longest side is over 2560px; or unprocessable when the file couldn't be checked; only ever present for the keyboard's owner"`
+	Status          *string `json:"status,omitempty" jsonschema:"the image's moderation status: pending, approved or rejected; only present for the keyboard's owner"`
+	RejectionReason *string `json:"rejection_reason,omitempty" jsonschema:"why the image was rejected: a moderation label, not_webp, too_large (longest side over 2560px) or unprocessable; only present for the keyboard's owner"`
 }
 
 // AddKeyboardImageInput is the add_keyboard_image tool's input.
 type AddKeyboardImageInput struct {
 	KeyboardID  string `json:"keyboard_id" jsonschema:"the id of the keyboard to add an image to"`
-	ContentType string `json:"content_type" jsonschema:"the image's MIME type; must be image/webp, the only approved image_content_type lookup value"`
-	SizeBytes   int64  `json:"size_bytes" jsonschema:"the image's exact size in bytes, at most 1572864 (1.5 MB). The upload must send exactly this many bytes"`
+	ContentType string `json:"content_type" jsonschema:"must be image/webp, the only approved image_content_type lookup value"`
+	SizeBytes   int64  `json:"size_bytes" jsonschema:"the image's exact size in bytes, at most 1572864 (1.5 MB); the upload must send exactly this many bytes"`
 }
 
 // AddKeyboardImageOutput is the add_keyboard_image tool's output.
 type AddKeyboardImageOutput struct {
 	ImageID   string `json:"image_id" jsonschema:"the newly-created image's id"`
-	UploadURL string `json:"upload_url" jsonschema:"a freshly-minted, short-lived presigned URL to PUT the image bytes to directly, using the requested content_type as the Content-Type header, an If-None-Match: * header, and a body of exactly size_bytes; single-use, so do not cache or persist it, and it expires within minutes"`
+	UploadURL string `json:"upload_url" jsonschema:"a presigned URL to PUT the image bytes to; single-use and short-lived, so don't store it"`
 }
 
 // DeleteKeyboardImageInput is the delete_keyboard_image tool's input.
 type DeleteKeyboardImageInput struct {
 	KeyboardID string `json:"keyboard_id" jsonschema:"the id of the keyboard the image belongs to"`
-	ImageID    string `json:"image_id" jsonschema:"the id of the image to remove, as returned by add_keyboard_image"`
+	ImageID    string `json:"image_id" jsonschema:"the id of the image to remove, from list_keyboard_images or add_keyboard_image"`
 }
 
 // DeleteKeyboardImageOutput is the delete_keyboard_image tool's output.
@@ -244,7 +244,7 @@ type CreateKeyboardPlateInput struct {
 
 // CreateKeyboardPlateOutput is the create_keyboard_plate tool output.
 type CreateKeyboardPlateOutput struct {
-	Plate KeyboardPlate `json:"plate" jsonschema:"the created plate, including its server-generated id"`
+	Plate KeyboardPlate `json:"plate" jsonschema:"the created plate"`
 }
 
 // UpdateKeyboardPlateInput is the update_keyboard_plate tool input. Every
@@ -281,7 +281,7 @@ type CreateKeyboardPCBInput struct {
 
 // CreateKeyboardPCBOutput is the create_keyboard_pcb tool output.
 type CreateKeyboardPCBOutput struct {
-	PCB KeyboardPCB `json:"pcb" jsonschema:"the created PCB, including its server-generated id"`
+	PCB KeyboardPCB `json:"pcb" jsonschema:"the created PCB"`
 }
 
 // UpdateKeyboardPCBInput is the update_keyboard_pcb tool input. Every field
