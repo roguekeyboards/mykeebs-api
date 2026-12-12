@@ -26,7 +26,7 @@ require (
 	github.com/bep/imagemeta v1.2.1
 	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/gen2brain/webp v0.6.4
-	github.com/getkin/kin-openapi v0.153.0
+	github.com/getkin/kin-openapi v0.154.0
 	github.com/google/uuid v1.6.0
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/mxschmitt/playwright-go v0.6401.0
