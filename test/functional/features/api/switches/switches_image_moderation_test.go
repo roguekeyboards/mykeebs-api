@@ -61,15 +61,15 @@ var _ = Describe("Moderating an uploaded switch image", func() {
 		key = img.Path
 	}
 
-	put := func(ctx SpecContext, contentType string, data []byte) {
+	put := func(ctx SpecContext, data []byte) {
 		GinkgoHelper()
-		resp, err := api.DoBlob(ctx, http.MethodPut, uploadURL, contentType, bytes.NewReader(data))
+		resp, err := api.DoBlob(ctx, http.MethodPut, uploadURL, "image/webp", bytes.NewReader(data))
 		Expect(err).NotTo(HaveOccurred())
 		Expect(resp.StatusCode).To(Equal(http.StatusOK))
 	}
 
 	upload := func(ctx SpecContext) {
-		put(ctx, "image/webp", api.TestImageBytes)
+		put(ctx, api.TestImageBytes)
 	}
 
 	awaitStatus := func(ctx SpecContext, want ...types.GomegaMatcher) {
@@ -149,7 +149,7 @@ var _ = Describe("Moderating an uploaded switch image", func() {
 
 			When("the image is uploaded", func() {
 				BeforeEach(func(ctx SpecContext) {
-					put(ctx, "image/webp", data)
+					put(ctx, data)
 				})
 
 				It("shrinks it enough for Rekognition and marks it approved", func(ctx SpecContext) {
@@ -168,7 +168,7 @@ var _ = Describe("Moderating an uploaded switch image", func() {
 
 			When("the image is uploaded", func() {
 				BeforeEach(func(ctx SpecContext) {
-					put(ctx, "image/webp", data)
+					put(ctx, data)
 				})
 
 				It("rejects it as too_large, and leaves the file in the uploads bucket to expire", func(ctx SpecContext) {
@@ -188,7 +188,7 @@ var _ = Describe("Moderating an uploaded switch image", func() {
 
 			When("the JPEG is uploaded as a WebP", func() {
 				BeforeEach(func(ctx SpecContext) {
-					put(ctx, "image/webp", api.TestJPEG)
+					put(ctx, api.TestJPEG)
 				})
 
 				It("rejects it as not_webp, and leaves the file in the uploads bucket to expire", func(ctx SpecContext) {
