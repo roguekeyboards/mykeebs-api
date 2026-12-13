@@ -16,6 +16,10 @@
     "supports_durometer": true
   },
   {
+    "name": "Poron Gasket Mount",
+    "supports_durometer": false
+  },
+  {
     "name": "Sandwich Mount",
     "supports_durometer": false
   },
@@ -33,6 +37,14 @@
   },
   {
     "name": "Tadpole",
+    "supports_durometer": true
+  },
+  {
+    "name": "PCBsnap",
+    "supports_durometer": true
+  },
+  {
+    "name": "KeySnap",
     "supports_durometer": true
   }
 ]
