@@ -127,6 +127,8 @@ Test is for dev/personal stacks only — never point a dev stack at a live/produ
 
 A comma-separated list of browser origins (each scheme + host + port) allowed to call your stack's `HttpApi` cross-origin, e.g. `http://localhost:5173,https://jay.mykeebs.dev` to cover both a local frontend dev server and its deployed counterpart. Without this, browser preflight (`OPTIONS`) requests 404 before the authorizer is ever reached — API Gateway auto-generates CORS `OPTIONS` routes and exempts them from the JWT authorizer only when `HttpApi.Properties.CorsConfiguration` is set.
 
+Image reads have their own list, per account rather than per stack: `ImageCorsAllowOrigins` on the image delivery stack in `bootstrap/stacks.yaml`, which the response headers policy every images distribution in the account shares. It lets a web app load images with `crossorigin="anonymous"`. Change it there and run `mise run bootstrap <account>`.
+
 ### Custom domains (`<your-name>.api.mykeebs.dev`, `<your-name>.images.mykeebs.dev`, `<your-name>.uploads.mykeebs.dev`)
 
 Optional. They give your stack stable domains instead of its default `execute-api.amazonaws.com` and `*.cloudfront.net` ones, which a web app's CSP can name. There's nothing to request per developer: three wildcard certificates in the `mykeebs-api-dev` account cover everyone. `*.api.mykeebs.dev` is in `us-east-2`, for API Gateway. `*.images.mykeebs.dev` and `*.uploads.mykeebs.dev` are in `us-east-1`, because CloudFront only takes certificates from there. Their ARNs are in `[dev-jay.deploy.parameters]`.

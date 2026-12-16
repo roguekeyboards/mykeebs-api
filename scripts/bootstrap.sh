@@ -27,9 +27,14 @@ for ((i = 0; i < count; i++)); do
   name=$(yq "$stack.name" "$STACKS")
   echo "Deploying $name"
 
+  overrides=()
+  while IFS= read -r kv; do
+    overrides+=("$kv")
+  done < <(yq "$stack.parameters.\"$env\" // {} | to_entries | .[] | .key + \"=\" + .value" "$STACKS")
+
   script=$(yq "$stack.script // \"\"" "$STACKS")
   if [ -n "$script" ]; then
-    AWS_REGION="$region" "$script"
+    AWS_REGION="$region" "$script" ${overrides[@]+"${overrides[@]}"}
     continue
   fi
 
@@ -38,10 +43,6 @@ for ((i = 0; i < count; i++)); do
   if [ -n "$capabilities" ]; then
     args+=(--capabilities "$capabilities")
   fi
-  overrides=()
-  while IFS= read -r kv; do
-    overrides+=("$kv")
-  done < <(yq "$stack.parameters.\"$env\" // {} | to_entries | .[] | .key + \"=\" + .value" "$STACKS")
   if [ ${#overrides[@]} -gt 0 ]; then
     args+=(--parameter-overrides "${overrides[@]}")
   fi

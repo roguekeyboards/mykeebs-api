@@ -2,6 +2,7 @@
 # Generates the account's image signing key pair, once, then deploys
 # bootstrap/image-delivery.yaml, which registers its public half with
 # CloudFront. Acts on whichever account the active AWS credentials belong to.
+# Arguments are the stack's Key=Value parameter overrides.
 set -euo pipefail
 
 REGION="${AWS_REGION:-${AWS_DEFAULT_REGION:-us-east-2}}"
@@ -48,7 +49,9 @@ else
   echo "Generated an image signing key pair in account $ACCOUNT."
 fi
 
-aws cloudformation deploy --region "$REGION" \
-  --template-file bootstrap/image-delivery.yaml \
-  --stack-name mykeebs-api-image-delivery \
-  --no-fail-on-empty-changeset
+args=(--region "$REGION" --template-file bootstrap/image-delivery.yaml
+  --stack-name mykeebs-api-image-delivery --no-fail-on-empty-changeset)
+if [ $# -gt 0 ]; then
+  args+=(--parameter-overrides "$@")
+fi
+aws cloudformation deploy "${args[@]}"

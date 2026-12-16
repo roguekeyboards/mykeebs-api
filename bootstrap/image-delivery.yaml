@@ -16,6 +16,13 @@ Parameters:
       The public half of the account's ECDSA P-256 image signing key pair, which
       scripts/image-delivery-setup.sh generates. The private half is the
       SecureString /mykeebs-api/image-delivery/private-key.
+  ImageCorsAllowOrigins:
+    Type: String
+    Default: http://localhost:5173
+    Description: >-
+      A comma-separated list of the web app origins (scheme, host and port)
+      that may read images cross-origin, such as an img with
+      crossorigin="anonymous".
 
 Resources:
   # CloudFront can't change a public key's EncodedKey, so a new key type
@@ -42,6 +49,19 @@ Resources:
     Properties:
       ResponseHeadersPolicyConfig:
         Name: mykeebs-images-immutable
+        CorsConfig:
+          AccessControlAllowOrigins:
+            # A String, not a CommaDelimitedList: floci won't !Ref one as a list.
+            Items: !Split [",", !Ref ImageCorsAllowOrigins]
+          AccessControlAllowMethods:
+            Items: [GET, HEAD]
+          # CloudFront needs at least one. Accept is CORS-safelisted, so
+          # listing it allows nothing new.
+          AccessControlAllowHeaders:
+            Items: [Accept]
+          AccessControlAllowCredentials: false
+          AccessControlMaxAgeSec: 86400
+          OriginOverride: true
         CustomHeadersConfig:
           Items:
             - Header: Cache-Control
