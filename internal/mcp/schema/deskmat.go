@@ -83,8 +83,7 @@ type DeskmatInput struct {
 	Visibility    string                `json:"visibility" jsonschema:"who can read this deskmat: public (anyone), authenticated (any signed-in user) or private (only you)"`
 }
 
-// Deskmat reports HasImages rather than the image list; list_deskmat_images
-// returns their ids and URLs.
+// Deskmat is a deskmat as the MCP tools return it.
 type Deskmat struct {
 	ID            string           `json:"id" jsonschema:"the deskmat's unique id"`
 	Brand         string           `json:"brand" jsonschema:"the deskmat's brand"`

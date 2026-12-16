@@ -57,8 +57,7 @@ type BuildInput struct {
 	Visibility    string                `json:"visibility" jsonschema:"who can read this build: public (anyone), authenticated (any signed-in user) or private (only you)"`
 }
 
-// Build reports HasImages rather than the image list; list_build_images
-// returns their ids and URLs.
+// Build is a build as the MCP tools return it.
 type Build struct {
 	ID            string                `json:"id" jsonschema:"the build's unique id"`
 	Keyboard      string                `json:"keyboard" jsonschema:"the id of the keyboard this build is based on"`
