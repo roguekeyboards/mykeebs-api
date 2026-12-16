@@ -19,6 +19,11 @@ stacks:
     template: bootstrap/image-delivery.yaml
     script: scripts/image-delivery-setup.sh
     accounts: [dev, ci, prod, floci]
+    parameters:
+      dev:
+        ImageCorsAllowOrigins: http://localhost:5173,https://jay.mykeebs.dev
+      prod:
+        ImageCorsAllowOrigins: https://mykeebs.info
 
   - name: mykeebs-api-cost-budget
     template: bootstrap/cost-budget.yaml
