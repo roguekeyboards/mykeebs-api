@@ -1,6 +1,7 @@
 package repomcp
 
 import (
+	"context"
 	"math"
 
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
@@ -24,6 +25,22 @@ func anyVisible[T any](images map[string]T, statusOf func(T) repository.ImageSta
 	}
 
 	return false
+}
+
+type imageSigner[K any] interface {
+	SignGet(ctx context.Context, key K) (string, error)
+}
+
+func imageURL[K any](ctx context.Context, signer imageSigner[K], path *K, status repository.ImageStatus) (*string, error) {
+	if path == nil || !status.Downloadable() {
+		return nil, nil //nolint:nilnil // no downloadable image is a valid, expected result
+	}
+	url, err := signer.SignGet(ctx, *path)
+	if err != nil {
+		return nil, err
+	}
+
+	return &url, nil
 }
 
 func imageStatusToMCP(hasImage bool, status repository.ImageStatus, reason *string, isOwner bool) (*string, *string) {

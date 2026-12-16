@@ -15,6 +15,7 @@ type Build struct {
 	ECPartRepo    repository.ECPartRepository
 	KeycapSetRepo repository.KeycapSetRepository
 	ArtisanRepo   repository.ArtisanRepository
+	Images        repository.BuildImageStore
 }
 
 func (b Build) toMCP(build repository.Build, isOwner bool, ownerPrefs repository.ProfilePreferences) schema.Build {
@@ -40,18 +41,22 @@ func (b Build) toMCP(build repository.Build, isOwner bool, ownerPrefs repository
 
 // ImagesToMCP lists the build's images the caller may see, in the order
 // they were added. Only the owner sees each one's status.
-func (b Build) ImagesToMCP(build repository.Build, isOwner bool) []schema.BuildImage {
+func (b Build) ImagesToMCP(ctx context.Context, build repository.Build, isOwner bool) ([]schema.BuildImage, error) {
 	out := []schema.BuildImage{}
 	for _, img := range repository.SortedBuildImages(build.Images) {
 		if !img.Status.VisibleTo(isOwner) {
 			continue
 		}
-		entry := schema.BuildImage{ImageID: img.ImageID}
+		url, err := imageURL(ctx, b.Images, &img.Path, img.Status)
+		if err != nil {
+			return nil, err
+		}
+		entry := schema.BuildImage{ImageID: img.ImageID, URL: url}
 		entry.Status, entry.RejectionReason = imageStatusToMCP(true, img.Status, img.RejectionReason, isOwner)
 		out = append(out, entry)
 	}
 
-	return out
+	return out, nil
 }
 
 // ToMCP leaves out a plate or PCB the keyboard no longer has.

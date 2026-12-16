@@ -21,7 +21,7 @@ type KeyboardSummary struct {
 	Size        *string  `json:"size,omitempty" jsonschema:"the keyboard's size, e.g. 65% or 80%"`
 	Layout      *string  `json:"layout,omitempty" jsonschema:"the keyboard's layout, e.g. WKL or HHKB"`
 	OrderStatus *string  `json:"order_status,omitempty" jsonschema:"where the order stands, e.g. Ordered or Delivered"`
-	HasImages   bool     `json:"has_images" jsonschema:"whether this keyboard has any images you can see; call list_keyboard_images for their ids"`
+	HasImages   bool     `json:"has_images" jsonschema:"whether this keyboard has any images you can see; call list_keyboard_images for their ids and URLs"`
 	TotalCost   *float64 `json:"total_cost,omitempty" jsonschema:"the base price plus every plate's and PCB's price, skipping unknown ones; present for the owner only if their show_price_to_me preference is set, and for any other caller only if the owner's show_price_to_others is"`
 	Currency    *string  `json:"currency,omitempty" jsonschema:"the owner's display currency (an ISO 4217 code) for total_cost; present exactly when total_cost is"`
 	Visibility  *string  `json:"visibility,omitempty" jsonschema:"who can read this keyboard: public, authenticated or private; only present for the keyboard's owner"`
@@ -99,7 +99,7 @@ type Keyboard struct {
 	Purchase   *KeyboardPurchase `json:"purchase,omitempty" jsonschema:"where it was bought and the order's status; price is the base price, excluding plates and PCBs that have their own purchase"`
 	Notes      *string           `json:"notes,omitempty" jsonschema:"free-form notes"`
 	Visibility *string           `json:"visibility,omitempty" jsonschema:"who can read this keyboard: public, authenticated or private; only present for the keyboard's owner"`
-	HasImages  bool              `json:"has_images" jsonschema:"whether this keyboard has any images you can see; call list_keyboard_images for their ids"`
+	HasImages  bool              `json:"has_images" jsonschema:"whether this keyboard has any images you can see; call list_keyboard_images for their ids and URLs"`
 	TotalCost  *float64          `json:"total_cost,omitempty" jsonschema:"the base price plus every plate's and PCB's price, skipping unknown ones"`
 	Currency   *string           `json:"currency,omitempty" jsonschema:"the owner's display currency (an ISO 4217 code) for total_cost; present exactly when total_cost is"`
 }
@@ -210,6 +210,7 @@ type ListKeyboardImagesOutput struct {
 // KeyboardImage is one image on file for a keyboard.
 type KeyboardImage struct {
 	ImageID         string  `json:"image_id" jsonschema:"the image's id"`
+	URL             *string `json:"url,omitempty" jsonschema:"a signed URL to download the image from, valid for 12 to 24 hours; don't store it. Absent unless the image is approved"`
 	Status          *string `json:"status,omitempty" jsonschema:"the image's moderation status: pending, approved or rejected; only present for the keyboard's owner"`
 	RejectionReason *string `json:"rejection_reason,omitempty" jsonschema:"why the image was rejected: a moderation label, not_webp, too_large (longest side over 2560px) or unprocessable; only present for the keyboard's owner"`
 }

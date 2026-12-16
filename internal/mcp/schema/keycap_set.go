@@ -65,6 +65,7 @@ type KeycapKit struct {
 	KitID    string             `json:"kit_id" jsonschema:"the kit's id, unique within its keycap set"`
 	Name     string             `json:"name" jsonschema:"the kit's name, e.g. Base or Novelties"`
 	HasImage bool               `json:"has_image" jsonschema:"whether this kit has an image you can see"`
+	ImageURL *string            `json:"image_url,omitempty" jsonschema:"a signed URL to download the image from, valid for 12 to 24 hours; don't store it. Absent unless the image is approved"`
 	Purchase *KeycapKitPurchase `json:"purchase,omitempty" jsonschema:"where it was bought and the order's status"`
 
 	ImageStatus          *string `json:"image_status,omitempty" jsonschema:"the image's moderation status: pending, approved or rejected; only present for the set's owner"`

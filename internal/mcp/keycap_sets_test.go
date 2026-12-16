@@ -297,7 +297,7 @@ func (s *HandleGetKeycapSetSuite) TestBaseOnCurrentBuild_NotAvailable() {
 	s.mockPrefs.EXPECT().GetPreferences(mock.Anything, callerID).Return(repository.ProfilePreferences{}, nil)
 	s.builds = []repository.Build{ks1BaseOnBuild}
 
-	handler := handleGetKeycapSet(s.mockRepo, s.mockBuilds, s.mockPrefs)
+	handler := handleGetKeycapSet(s.mockRepo, mocks.NewMockKeycapKitImageStore(s.T()), s.mockBuilds, s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.GetKeycapSetInput{KeycapSetID: "ks-1"})
 
 	s.Require().NoError(err)
@@ -315,7 +315,7 @@ func (s *HandleGetKeycapSetSuite) TestSucceeds() {
 		}, nil)
 	s.mockPrefs.EXPECT().GetPreferences(mock.Anything, callerID).Return(repository.DefaultProfilePreferences(), nil)
 
-	handler := handleGetKeycapSet(s.mockRepo, s.mockBuilds, s.mockPrefs)
+	handler := handleGetKeycapSet(s.mockRepo, mocks.NewMockKeycapKitImageStore(s.T()), s.mockBuilds, s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.GetKeycapSetInput{KeycapSetID: "ks-1"})
 
 	s.Require().NoError(err)
@@ -337,12 +337,16 @@ func (s *HandleGetKeycapSetSuite) TestKitsMapWithHasImage() {
 				"kit-2": {KitID: "kit-2", Name: "Novelties"}},
 		}, nil)
 
-	handler := handleGetKeycapSet(s.mockRepo, s.mockBuilds, s.mockPrefs)
+	images := mocks.NewMockKeycapKitImageStore(s.T())
+	images.EXPECT().SignGet(mock.Anything, imagePath).Return("https://img/kit-1", nil)
+
+	handler := handleGetKeycapSet(s.mockRepo, images, s.mockBuilds, s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.GetKeycapSetInput{KeycapSetID: "ks-1"})
 
 	s.Require().NoError(err)
 	s.Require().Len(out.KeycapSet.Kits, 2)
 	s.True(out.KeycapSet.Kits[0].HasImage)
+	s.Equal(new("https://img/kit-1"), out.KeycapSet.Kits[0].ImageURL)
 	s.False(out.KeycapSet.Kits[1].HasImage)
 }
 
@@ -351,7 +355,7 @@ func (s *HandleGetKeycapSetSuite) TestNotFound_ReturnsNotFound() {
 		Get(mock.Anything, mock.Anything, "missing").
 		Return(nil, repository.ErrNotFound)
 
-	handler := handleGetKeycapSet(s.mockRepo, s.mockBuilds, s.mockPrefs)
+	handler := handleGetKeycapSet(s.mockRepo, mocks.NewMockKeycapKitImageStore(s.T()), s.mockBuilds, s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.GetKeycapSetInput{KeycapSetID: "missing"})
 
 	s.Require().ErrorIs(err, errKeycapSetNotFound)
@@ -362,7 +366,7 @@ func (s *HandleGetKeycapSetSuite) TestOtherUsersPrivateKeycapSet_ReturnsNotFound
 		Get(mock.Anything, otherID, "ks-1").
 		Return(&repository.KeycapSet{ID: "ks-1", Visibility: repository.VisibilityPrivate}, nil)
 
-	handler := handleGetKeycapSet(s.mockRepo, s.mockBuilds, s.mockPrefs)
+	handler := handleGetKeycapSet(s.mockRepo, mocks.NewMockKeycapKitImageStore(s.T()), s.mockBuilds, s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.GetKeycapSetInput{KeycapSetID: "ks-1", UserID: otherID})
 
 	s.Require().ErrorIs(err, errKeycapSetNotFound)
@@ -378,7 +382,7 @@ func (s *HandleGetKeycapSetSuite) TestOtherUsersPublicKeycapSet_Succeeds() {
 		}, nil)
 	s.mockPrefs.EXPECT().GetPreferences(mock.Anything, otherID).Return(repository.ProfilePreferences{}, nil)
 
-	handler := handleGetKeycapSet(s.mockRepo, s.mockBuilds, s.mockPrefs)
+	handler := handleGetKeycapSet(s.mockRepo, mocks.NewMockKeycapKitImageStore(s.T()), s.mockBuilds, s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.GetKeycapSetInput{KeycapSetID: "ks-1", UserID: otherID})
 
 	s.Require().NoError(err)
@@ -396,7 +400,7 @@ func (s *HandleGetKeycapSetSuite) TestOtherUsersPublicKeycapSetShowPriceToOthers
 		}, nil)
 	s.mockPrefs.EXPECT().GetPreferences(mock.Anything, otherID).Return(repository.ProfilePreferences{ShowPriceToOthers: true}, nil)
 
-	handler := handleGetKeycapSet(s.mockRepo, s.mockBuilds, s.mockPrefs)
+	handler := handleGetKeycapSet(s.mockRepo, mocks.NewMockKeycapKitImageStore(s.T()), s.mockBuilds, s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.GetKeycapSetInput{KeycapSetID: "ks-1", UserID: otherID})
 
 	s.Require().NoError(err)
@@ -416,7 +420,7 @@ func (s *HandleGetKeycapSetSuite) TestOtherUsersPublicKeycapSetShowPriceToOthers
 		}, nil)
 	s.mockPrefs.EXPECT().GetPreferences(mock.Anything, otherID).Return(repository.ProfilePreferences{ShowPriceToOthers: false}, nil)
 
-	handler := handleGetKeycapSet(s.mockRepo, s.mockBuilds, s.mockPrefs)
+	handler := handleGetKeycapSet(s.mockRepo, mocks.NewMockKeycapKitImageStore(s.T()), s.mockBuilds, s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.GetKeycapSetInput{KeycapSetID: "ks-1", UserID: otherID})
 
 	s.Require().NoError(err)
@@ -435,7 +439,7 @@ func (s *HandleGetKeycapSetSuite) TestOwner_AlwaysIncludesKitPriceAndCurrency() 
 	s.mockPrefs.EXPECT().GetPreferences(mock.Anything, callerID).
 		Return(repository.ProfilePreferences{Currency: "EUR", ShowPriceToMe: false}, nil)
 
-	handler := handleGetKeycapSet(s.mockRepo, s.mockBuilds, s.mockPrefs)
+	handler := handleGetKeycapSet(s.mockRepo, mocks.NewMockKeycapKitImageStore(s.T()), s.mockBuilds, s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.GetKeycapSetInput{KeycapSetID: "ks-1"})
 
 	s.Require().NoError(err)
@@ -452,7 +456,7 @@ func (s *HandleGetKeycapSetSuite) TestRepositoryError_ReturnsError() {
 		Get(mock.Anything, mock.Anything, mock.Anything).
 		Return(nil, errors.New("get failed"))
 
-	handler := handleGetKeycapSet(s.mockRepo, s.mockBuilds, s.mockPrefs)
+	handler := handleGetKeycapSet(s.mockRepo, mocks.NewMockKeycapKitImageStore(s.T()), s.mockBuilds, s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.GetKeycapSetInput{KeycapSetID: "ks-1"})
 
 	s.Require().ErrorContains(err, "failed to get keycap set")
@@ -491,7 +495,7 @@ func (s *HandleCreateKeycapSetSuite) TestSucceeds() {
 			return &ks, nil
 		})
 
-	handler := handleCreateKeycapSet(s.mockKeycapSets, s.mockPrefs)
+	handler := handleCreateKeycapSet(s.mockKeycapSets, mocks.NewMockKeycapKitImageStore(s.T()), s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.CreateKeycapSetInput{KeycapSetInput: validKeycapSetInput()})
 
 	s.Require().NoError(err)
@@ -504,7 +508,7 @@ func (s *HandleCreateKeycapSetSuite) TestUnapprovedProfile_ReturnsError() {
 	in := validKeycapSetInput()
 	in.Profile = &profile
 
-	handler := handleCreateKeycapSet(s.mockKeycapSets, s.mockPrefs)
+	handler := handleCreateKeycapSet(s.mockKeycapSets, mocks.NewMockKeycapKitImageStore(s.T()), s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.CreateKeycapSetInput{KeycapSetInput: in})
 
 	s.Require().ErrorContains(err, "profile")
@@ -516,7 +520,7 @@ func (s *HandleCreateKeycapSetSuite) TestUnapprovedMaterial_ReturnsError() {
 	in := validKeycapSetInput()
 	in.Material = &material
 
-	handler := handleCreateKeycapSet(s.mockKeycapSets, s.mockPrefs)
+	handler := handleCreateKeycapSet(s.mockKeycapSets, mocks.NewMockKeycapKitImageStore(s.T()), s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.CreateKeycapSetInput{KeycapSetInput: in})
 
 	s.Require().ErrorContains(err, "material")
@@ -528,7 +532,7 @@ func (s *HandleCreateKeycapSetSuite) TestUnapprovedLegendMethod_ReturnsError() {
 	in := validKeycapSetInput()
 	in.LegendMethod = &legendMethod
 
-	handler := handleCreateKeycapSet(s.mockKeycapSets, s.mockPrefs)
+	handler := handleCreateKeycapSet(s.mockKeycapSets, mocks.NewMockKeycapKitImageStore(s.T()), s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.CreateKeycapSetInput{KeycapSetInput: in})
 
 	s.Require().ErrorContains(err, "legend_method")
@@ -540,7 +544,7 @@ func (s *HandleCreateKeycapSetSuite) TestAlreadyExists_ReturnsAlreadyExists() {
 		Create(mock.Anything, mock.Anything).
 		Return(nil, repository.ErrAlreadyExists)
 
-	handler := handleCreateKeycapSet(s.mockKeycapSets, s.mockPrefs)
+	handler := handleCreateKeycapSet(s.mockKeycapSets, mocks.NewMockKeycapKitImageStore(s.T()), s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.CreateKeycapSetInput{KeycapSetInput: validKeycapSetInput()})
 
 	s.Require().ErrorIs(err, errKeycapSetAlreadyExists)
@@ -551,7 +555,7 @@ func (s *HandleCreateKeycapSetSuite) TestRepositoryError_ReturnsError() {
 		Create(mock.Anything, mock.Anything).
 		Return(nil, errors.New("create failed"))
 
-	handler := handleCreateKeycapSet(s.mockKeycapSets, s.mockPrefs)
+	handler := handleCreateKeycapSet(s.mockKeycapSets, mocks.NewMockKeycapKitImageStore(s.T()), s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.CreateKeycapSetInput{KeycapSetInput: validKeycapSetInput()})
 
 	s.Require().ErrorContains(err, "failed to create keycap set")
@@ -591,7 +595,7 @@ func (s *HandleUpdateKeycapSetSuite) TestSucceeds() {
 			return &ks, nil
 		})
 
-	handler := handleUpdateKeycapSet(s.mockKeycapSets, s.mockBuilds, s.mockPrefs)
+	handler := handleUpdateKeycapSet(s.mockKeycapSets, mocks.NewMockKeycapKitImageStore(s.T()), s.mockBuilds, s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.UpdateKeycapSetInput{
 		KeycapSetID:    "ks-1",
 		KeycapSetInput: validKeycapSetInput(),
@@ -605,7 +609,7 @@ func (s *HandleUpdateKeycapSetSuite) TestDeliveredBase_Available() {
 	ks := deliveredBaseSet("ks-1")
 	s.mockKeycapSets.EXPECT().Update(mock.Anything, mock.Anything).Return(&ks, nil)
 
-	handler := handleUpdateKeycapSet(s.mockKeycapSets, s.mockBuilds, s.mockPrefs)
+	handler := handleUpdateKeycapSet(s.mockKeycapSets, mocks.NewMockKeycapKitImageStore(s.T()), s.mockBuilds, s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.UpdateKeycapSetInput{KeycapSetID: "ks-1", KeycapSetInput: validKeycapSetInput()})
 
 	s.Require().NoError(err)
@@ -615,7 +619,7 @@ func (s *HandleUpdateKeycapSetSuite) TestDeliveredBase_Available() {
 func (s *HandleUpdateKeycapSetSuite) TestBuildsError_ReturnsErrorBeforeWrite() {
 	s.buildsErr = errors.New("boom")
 
-	handler := handleUpdateKeycapSet(s.mockKeycapSets, s.mockBuilds, s.mockPrefs)
+	handler := handleUpdateKeycapSet(s.mockKeycapSets, mocks.NewMockKeycapKitImageStore(s.T()), s.mockBuilds, s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.UpdateKeycapSetInput{KeycapSetID: "ks-1", KeycapSetInput: validKeycapSetInput()})
 
 	s.Require().EqualError(err, "failed to update keycap set")
@@ -626,7 +630,7 @@ func (s *HandleUpdateKeycapSetSuite) TestNotFound_ReturnsNotFound() {
 		Update(mock.Anything, mock.Anything).
 		Return(nil, repository.ErrNotFound)
 
-	handler := handleUpdateKeycapSet(s.mockKeycapSets, s.mockBuilds, s.mockPrefs)
+	handler := handleUpdateKeycapSet(s.mockKeycapSets, mocks.NewMockKeycapKitImageStore(s.T()), s.mockBuilds, s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.UpdateKeycapSetInput{
 		KeycapSetID:    "missing",
 		KeycapSetInput: validKeycapSetInput(),
@@ -640,7 +644,7 @@ func (s *HandleUpdateKeycapSetSuite) TestRepositoryError_ReturnsError() {
 		Update(mock.Anything, mock.Anything).
 		Return(nil, errors.New("update failed"))
 
-	handler := handleUpdateKeycapSet(s.mockKeycapSets, s.mockBuilds, s.mockPrefs)
+	handler := handleUpdateKeycapSet(s.mockKeycapSets, mocks.NewMockKeycapKitImageStore(s.T()), s.mockBuilds, s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.UpdateKeycapSetInput{
 		KeycapSetID:    "ks-1",
 		KeycapSetInput: validKeycapSetInput(),
@@ -809,7 +813,7 @@ func (s *HandleCreateKeycapKitSuite) TestSucceeds() {
 			return &kit, nil
 		})
 
-	handler := handleCreateKeycapKit(s.mockRepo, s.mockPrefs)
+	handler := handleCreateKeycapKit(s.mockRepo, mocks.NewMockKeycapKitImageStore(s.T()), s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.CreateKeycapKitInput{
 		KeycapSetID:    "ks-1",
 		KeycapKitInput: validKeycapKitInput(),
@@ -833,7 +837,7 @@ func (s *HandleCreateKeycapKitSuite) TestPrimaryTrue_PassesPrimaryToRepo() {
 	primary := true
 	in.Primary = &primary
 
-	handler := handleCreateKeycapKit(s.mockRepo, s.mockPrefs)
+	handler := handleCreateKeycapKit(s.mockRepo, mocks.NewMockKeycapKitImageStore(s.T()), s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.CreateKeycapKitInput{
 		KeycapSetID:    "ks-1",
 		KeycapKitInput: in,
@@ -851,7 +855,7 @@ func (s *HandleCreateKeycapKitSuite) TestPrimaryOmitted_PassesNilToRepo() {
 			return &kit, nil
 		})
 
-	handler := handleCreateKeycapKit(s.mockRepo, s.mockPrefs)
+	handler := handleCreateKeycapKit(s.mockRepo, mocks.NewMockKeycapKitImageStore(s.T()), s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.CreateKeycapKitInput{
 		KeycapSetID:    "ks-1",
 		KeycapKitInput: validKeycapKitInput(),
@@ -865,7 +869,7 @@ func (s *HandleCreateKeycapKitSuite) TestUnapprovedVendor_ReturnsError() {
 	in := validKeycapKitInput()
 	in.Purchase = &schema.KeycapKitPurchaseInput{Vendor: &vendor}
 
-	handler := handleCreateKeycapKit(s.mockRepo, s.mockPrefs)
+	handler := handleCreateKeycapKit(s.mockRepo, mocks.NewMockKeycapKitImageStore(s.T()), s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.CreateKeycapKitInput{
 		KeycapSetID:    "ks-1",
 		KeycapKitInput: in,
@@ -880,7 +884,7 @@ func (s *HandleCreateKeycapKitSuite) TestUnapprovedOrderStatus_ReturnsError() {
 	in := validKeycapKitInput()
 	in.Purchase = &schema.KeycapKitPurchaseInput{OrderStatus: &status}
 
-	handler := handleCreateKeycapKit(s.mockRepo, s.mockPrefs)
+	handler := handleCreateKeycapKit(s.mockRepo, mocks.NewMockKeycapKitImageStore(s.T()), s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.CreateKeycapKitInput{
 		KeycapSetID:    "ks-1",
 		KeycapKitInput: in,
@@ -895,7 +899,7 @@ func (s *HandleCreateKeycapKitSuite) TestKeycapSetNotFound_ReturnsNotFound() {
 		AddKit(mock.Anything, "missing", mock.Anything, mock.Anything).
 		Return(nil, repository.ErrNotFound)
 
-	handler := handleCreateKeycapKit(s.mockRepo, s.mockPrefs)
+	handler := handleCreateKeycapKit(s.mockRepo, mocks.NewMockKeycapKitImageStore(s.T()), s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.CreateKeycapKitInput{
 		KeycapSetID:    "missing",
 		KeycapKitInput: validKeycapKitInput(),
@@ -909,7 +913,7 @@ func (s *HandleCreateKeycapKitSuite) TestRepositoryError_ReturnsError() {
 		AddKit(mock.Anything, "ks-1", mock.Anything, mock.Anything).
 		Return(nil, errors.New("add kit failed"))
 
-	handler := handleCreateKeycapKit(s.mockRepo, s.mockPrefs)
+	handler := handleCreateKeycapKit(s.mockRepo, mocks.NewMockKeycapKitImageStore(s.T()), s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.CreateKeycapKitInput{
 		KeycapSetID:    "ks-1",
 		KeycapKitInput: validKeycapKitInput(),
@@ -943,7 +947,7 @@ func (s *HandleUpdateKeycapKitSuite) TestSucceeds() {
 			return &kit, nil
 		})
 
-	handler := handleUpdateKeycapKit(s.mockRepo, s.mockPrefs)
+	handler := handleUpdateKeycapKit(s.mockRepo, mocks.NewMockKeycapKitImageStore(s.T()), s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.UpdateKeycapKitInput{
 		KeycapSetID:    "ks-1",
 		KitID:          "kit-1",
@@ -967,7 +971,7 @@ func (s *HandleUpdateKeycapKitSuite) TestPrimaryFalse_PassesPrimaryToRepo() {
 	primary := false
 	in.Primary = &primary
 
-	handler := handleUpdateKeycapKit(s.mockRepo, s.mockPrefs)
+	handler := handleUpdateKeycapKit(s.mockRepo, mocks.NewMockKeycapKitImageStore(s.T()), s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.UpdateKeycapKitInput{
 		KeycapSetID:    "ks-1",
 		KitID:          "kit-1",
@@ -986,7 +990,7 @@ func (s *HandleUpdateKeycapKitSuite) TestPrimaryOmitted_PassesNilToRepo() {
 			return &kit, nil
 		})
 
-	handler := handleUpdateKeycapKit(s.mockRepo, s.mockPrefs)
+	handler := handleUpdateKeycapKit(s.mockRepo, mocks.NewMockKeycapKitImageStore(s.T()), s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.UpdateKeycapKitInput{
 		KeycapSetID:    "ks-1",
 		KitID:          "kit-1",
@@ -1001,7 +1005,7 @@ func (s *HandleUpdateKeycapKitSuite) TestUnapprovedVendor_ReturnsError() {
 	in := validKeycapKitInput()
 	in.Purchase = &schema.KeycapKitPurchaseInput{Vendor: &vendor}
 
-	handler := handleUpdateKeycapKit(s.mockRepo, s.mockPrefs)
+	handler := handleUpdateKeycapKit(s.mockRepo, mocks.NewMockKeycapKitImageStore(s.T()), s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.UpdateKeycapKitInput{
 		KeycapSetID:    "ks-1",
 		KitID:          "kit-1",
@@ -1017,7 +1021,7 @@ func (s *HandleUpdateKeycapKitSuite) TestKitNotFound_ReturnsNotFound() {
 		UpdateKit(mock.Anything, "ks-1", mock.Anything, mock.Anything).
 		Return(nil, repository.ErrNotFound)
 
-	handler := handleUpdateKeycapKit(s.mockRepo, s.mockPrefs)
+	handler := handleUpdateKeycapKit(s.mockRepo, mocks.NewMockKeycapKitImageStore(s.T()), s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.UpdateKeycapKitInput{
 		KeycapSetID:    "ks-1",
 		KitID:          "missing-kit",
@@ -1032,7 +1036,7 @@ func (s *HandleUpdateKeycapKitSuite) TestRepositoryError_ReturnsError() {
 		UpdateKit(mock.Anything, "ks-1", mock.Anything, mock.Anything).
 		Return(nil, errors.New("update kit failed"))
 
-	handler := handleUpdateKeycapKit(s.mockRepo, s.mockPrefs)
+	handler := handleUpdateKeycapKit(s.mockRepo, mocks.NewMockKeycapKitImageStore(s.T()), s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.UpdateKeycapKitInput{
 		KeycapSetID:    "ks-1",
 		KitID:          "kit-1",
@@ -1440,7 +1444,7 @@ func (s *HandleCreateKeycapSetSuite) TestReturnsOwnersCurrencyWithPrice() {
 	s.mockKeycapSets.EXPECT().Create(mock.Anything, mock.Anything).
 		Return(&repository.KeycapSet{ID: "ks-1", Kits: map[string]repository.KeycapKit{"kit-1": {KitID: "kit-1", Purchase: repository.KeycapKitPurchase{Price: &price}}}}, nil)
 
-	handler := handleCreateKeycapSet(s.mockKeycapSets, s.mockPrefs)
+	handler := handleCreateKeycapSet(s.mockKeycapSets, mocks.NewMockKeycapKitImageStore(s.T()), s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.CreateKeycapSetInput{KeycapSetInput: validKeycapSetInput()})
 
 	s.Require().NoError(err)
@@ -1452,7 +1456,7 @@ func (s *HandleCreateKeycapSetSuite) TestPreferencesError_ReturnsErrorBeforeWrit
 	s.mockPrefs.ExpectedCalls = nil
 	s.mockPrefs.EXPECT().GetPreferences(mock.Anything, callerID).Return(repository.ProfilePreferences{}, errors.New("boom"))
 
-	handler := handleCreateKeycapSet(s.mockKeycapSets, s.mockPrefs)
+	handler := handleCreateKeycapSet(s.mockKeycapSets, mocks.NewMockKeycapKitImageStore(s.T()), s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.CreateKeycapSetInput{KeycapSetInput: validKeycapSetInput()})
 
 	s.Require().EqualError(err, "failed to create keycap set")
@@ -1463,7 +1467,7 @@ func (s *HandleUpdateKeycapSetSuite) TestReturnsOwnersCurrencyWithPrice() {
 	s.mockKeycapSets.EXPECT().Update(mock.Anything, mock.Anything).
 		Return(&repository.KeycapSet{ID: "ks-1", Kits: map[string]repository.KeycapKit{"kit-1": {KitID: "kit-1", Purchase: repository.KeycapKitPurchase{Price: &price}}}}, nil)
 
-	handler := handleUpdateKeycapSet(s.mockKeycapSets, s.mockBuilds, s.mockPrefs)
+	handler := handleUpdateKeycapSet(s.mockKeycapSets, mocks.NewMockKeycapKitImageStore(s.T()), s.mockBuilds, s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.UpdateKeycapSetInput{KeycapSetID: "ks-1", KeycapSetInput: validKeycapSetInput()})
 
 	s.Require().NoError(err)
@@ -1475,7 +1479,7 @@ func (s *HandleUpdateKeycapSetSuite) TestPreferencesError_ReturnsErrorBeforeWrit
 	s.mockPrefs.ExpectedCalls = nil
 	s.mockPrefs.EXPECT().GetPreferences(mock.Anything, callerID).Return(repository.ProfilePreferences{}, errors.New("boom"))
 
-	handler := handleUpdateKeycapSet(s.mockKeycapSets, s.mockBuilds, s.mockPrefs)
+	handler := handleUpdateKeycapSet(s.mockKeycapSets, mocks.NewMockKeycapKitImageStore(s.T()), s.mockBuilds, s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.UpdateKeycapSetInput{KeycapSetID: "ks-1", KeycapSetInput: validKeycapSetInput()})
 
 	s.Require().EqualError(err, "failed to update keycap set")
@@ -1486,7 +1490,7 @@ func (s *HandleCreateKeycapKitSuite) TestReturnsOwnersCurrencyWithPrice() {
 	s.mockRepo.EXPECT().AddKit(mock.Anything, "ks-1", mock.Anything, mock.Anything).
 		Return(&repository.KeycapKit{KitID: "kit-1", Name: "Base", Purchase: repository.KeycapKitPurchase{Price: &price}}, nil)
 
-	handler := handleCreateKeycapKit(s.mockRepo, s.mockPrefs)
+	handler := handleCreateKeycapKit(s.mockRepo, mocks.NewMockKeycapKitImageStore(s.T()), s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.CreateKeycapKitInput{KeycapSetID: "ks-1", KeycapKitInput: validKeycapKitInput()})
 
 	s.Require().NoError(err)
@@ -1498,7 +1502,7 @@ func (s *HandleCreateKeycapKitSuite) TestPreferencesError_ReturnsErrorBeforeWrit
 	s.mockPrefs.ExpectedCalls = nil
 	s.mockPrefs.EXPECT().GetPreferences(mock.Anything, callerID).Return(repository.ProfilePreferences{}, errors.New("boom"))
 
-	handler := handleCreateKeycapKit(s.mockRepo, s.mockPrefs)
+	handler := handleCreateKeycapKit(s.mockRepo, mocks.NewMockKeycapKitImageStore(s.T()), s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.CreateKeycapKitInput{KeycapSetID: "ks-1", KeycapKitInput: validKeycapKitInput()})
 
 	s.Require().EqualError(err, "failed to create keycap kit")
@@ -1509,7 +1513,7 @@ func (s *HandleUpdateKeycapKitSuite) TestReturnsOwnersCurrencyWithPrice() {
 	s.mockRepo.EXPECT().UpdateKit(mock.Anything, "ks-1", mock.Anything, mock.Anything).
 		Return(&repository.KeycapKit{KitID: "kit-1", Name: "Base", Purchase: repository.KeycapKitPurchase{Price: &price}}, nil)
 
-	handler := handleUpdateKeycapKit(s.mockRepo, s.mockPrefs)
+	handler := handleUpdateKeycapKit(s.mockRepo, mocks.NewMockKeycapKitImageStore(s.T()), s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.UpdateKeycapKitInput{KeycapSetID: "ks-1", KitID: "kit-1", KeycapKitInput: validKeycapKitInput()})
 
 	s.Require().NoError(err)
@@ -1521,7 +1525,7 @@ func (s *HandleUpdateKeycapKitSuite) TestPreferencesError_ReturnsErrorBeforeWrit
 	s.mockPrefs.ExpectedCalls = nil
 	s.mockPrefs.EXPECT().GetPreferences(mock.Anything, callerID).Return(repository.ProfilePreferences{}, errors.New("boom"))
 
-	handler := handleUpdateKeycapKit(s.mockRepo, s.mockPrefs)
+	handler := handleUpdateKeycapKit(s.mockRepo, mocks.NewMockKeycapKitImageStore(s.T()), s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.UpdateKeycapKitInput{KeycapSetID: "ks-1", KitID: "kit-1", KeycapKitInput: validKeycapKitInput()})
 
 	s.Require().EqualError(err, "failed to update keycap kit")

@@ -80,7 +80,8 @@ type addImageOutput struct {
 
 type listImagesOutput struct {
 	Images []struct {
-		ImageID string `json:"image_id"`
+		ImageID string  `json:"image_id"`
+		URL     *string `json:"url"`
 	} `json:"images"`
 }
 

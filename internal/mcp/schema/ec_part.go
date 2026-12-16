@@ -76,7 +76,7 @@ type ECPartInput struct {
 	Visibility string                `json:"visibility" jsonschema:"who can read this part: public (anyone), authenticated (any signed-in user) or private (only you)"`
 }
 
-// ECPart is one EC part. It reports HasImage rather than the image itself.
+// ECPart is one EC part.
 type ECPart struct {
 	ID            string           `json:"id" jsonschema:"the EC part's unique id"`
 	Brand         string           `json:"brand" jsonschema:"the part's brand"`
@@ -95,6 +95,7 @@ type ECPart struct {
 	Notes         *string          `json:"notes,omitempty" jsonschema:"free-form notes"`
 	Visibility    *string          `json:"visibility,omitempty" jsonschema:"who can read this part: public, authenticated or private; only present for the part's owner"`
 	HasImage      bool             `json:"has_image" jsonschema:"whether this part has an image you can see"`
+	ImageURL      *string          `json:"image_url,omitempty" jsonschema:"a signed URL to download the image from, valid for 12 to 24 hours; don't store it. Absent unless the image is approved"`
 
 	ImageStatus          *string `json:"image_status,omitempty" jsonschema:"the image's moderation status: pending, approved or rejected; only present for the part's owner"`
 	ImageRejectionReason *string `json:"image_rejection_reason,omitempty" jsonschema:"why the image was rejected: a moderation label, not_webp, too_large (longest side over 2560px) or unprocessable; only present for the part's owner"`

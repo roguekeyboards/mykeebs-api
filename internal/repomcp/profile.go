@@ -1,16 +1,24 @@
 package repomcp
 
 import (
+	"context"
+
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// Profile maps repository.Profile to and from its MCP tool shape. ToMCP
-// reports only HasAvatar, never a signed URL.
-type Profile struct{}
+// Profile maps repository.Profile to and from its MCP tool shape.
+type Profile struct {
+	Images repository.ProfileImageStore
+}
 
 // ToMCP maps a repository.Profile to its MCP tool shape.
-func (p Profile) ToMCP(prof repository.Profile, isOwner bool) schema.Profile {
+func (p Profile) ToMCP(ctx context.Context, prof repository.Profile, isOwner bool) (schema.Profile, error) {
+	avatarURL, err := imageURL(ctx, p.Images, prof.AvatarPath, prof.AvatarStatus)
+	if err != nil {
+		return schema.Profile{}, err
+	}
+
 	out := schema.Profile{
 		Username:        prof.Username,
 		UserID:          prof.OwnerID,
@@ -19,6 +27,7 @@ func (p Profile) ToMCP(prof repository.Profile, isOwner bool) schema.Profile {
 		Bio:             prof.Bio,
 		Links:           p.linksToMCP(prof.Links),
 		HasAvatar:       prof.AvatarPath != nil && prof.AvatarStatus.VisibleTo(isOwner),
+		AvatarURL:       avatarURL,
 	}
 	out.AvatarStatus, out.AvatarRejectionReason = imageStatusToMCP(prof.AvatarPath != nil, prof.AvatarStatus, prof.AvatarRejectionReason, isOwner)
 	if isOwner {
@@ -26,7 +35,7 @@ func (p Profile) ToMCP(prof repository.Profile, isOwner bool) schema.Profile {
 		out.Preferences = &prefs
 	}
 
-	return out
+	return out, nil
 }
 
 // ToMCPSummary leaves out the bio and links.

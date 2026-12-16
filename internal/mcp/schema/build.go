@@ -58,7 +58,7 @@ type BuildInput struct {
 }
 
 // Build reports HasImages rather than the image list; list_build_images
-// returns their ids.
+// returns their ids and URLs.
 type Build struct {
 	ID            string                `json:"id" jsonschema:"the build's unique id"`
 	Keyboard      string                `json:"keyboard" jsonschema:"the id of the keyboard this build is based on"`
@@ -77,7 +77,7 @@ type Build struct {
 	TotalCost     *float64              `json:"total_cost,omitempty" jsonschema:"sum of the known prices of the keyboard, plate, PCB, switches or EC parts, keycap kits, artisans and stabs, so it undercounts when any are unpriced; absent when none is priced, and for anyone but the owner unless the owner's show_price_to_others is set"`
 	Currency      *string               `json:"currency,omitempty" jsonschema:"the owner's display currency (an ISO 4217 code) for total_cost; present exactly when total_cost is"`
 	Visibility    *string               `json:"visibility,omitempty" jsonschema:"who can read this build: public, authenticated or private; only present for the build's owner"`
-	HasImages     bool                  `json:"has_images" jsonschema:"whether this build has any images you can see; call list_build_images for their ids"`
+	HasImages     bool                  `json:"has_images" jsonschema:"whether this build has any images you can see; call list_build_images for their ids and URLs"`
 }
 
 // CreateBuildInput is the create_build tool's input.
@@ -189,6 +189,7 @@ type ListBuildImagesOutput struct {
 // BuildImage is one image on file for a build.
 type BuildImage struct {
 	ImageID         string  `json:"image_id" jsonschema:"the image's id"`
+	URL             *string `json:"url,omitempty" jsonschema:"a signed URL to download the image from, valid for 12 to 24 hours; don't store it. Absent unless the image is approved"`
 	Status          *string `json:"status,omitempty" jsonschema:"the image's moderation status: pending, approved or rejected; only present for the build's owner"`
 	RejectionReason *string `json:"rejection_reason,omitempty" jsonschema:"why the image was rejected: a moderation label, not_webp, too_large (longest side over 2560px) or unprocessable; only present for the build's owner"`
 }

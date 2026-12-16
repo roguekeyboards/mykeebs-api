@@ -59,7 +59,7 @@ var deleteProfileImageTool = &mcp.Tool{
 	Description: "Removes your profile's avatar. Idempotent: deleting when your profile has no avatar succeeds. Fails if you have no profile.",
 }
 
-func handleGetProfile(repo repository.ProfileRepository) mcp.ToolHandlerFor[schema.GetProfileInput, schema.GetProfileOutput] {
+func handleGetProfile(repo repository.ProfileRepository, images repository.ProfileImageStore) mcp.ToolHandlerFor[schema.GetProfileInput, schema.GetProfileOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.GetProfileInput) (*mcp.CallToolResult, schema.GetProfileOutput, error) {
 		p, ok, err := profileread.Resolve(ctx, repo, in.Identifier)
 		if err != nil {
@@ -70,11 +70,17 @@ func handleGetProfile(repo repository.ProfileRepository) mcp.ToolHandlerFor[sche
 			return nil, schema.GetProfileOutput{}, errProfileNotFound
 		}
 
-		return nil, schema.GetProfileOutput{Profile: repomcp.Profile{}.ToMCP(*p, authz.IsOwner(ctx, p.OwnerID))}, nil
+		out, err := repomcp.Profile{Images: images}.ToMCP(ctx, *p, authz.IsOwner(ctx, p.OwnerID))
+		if err != nil {
+			log.FromContext(ctx).Error("mapping profile to MCP", log.Error, err)
+			return nil, schema.GetProfileOutput{}, errors.New("failed to get profile")
+		}
+
+		return nil, schema.GetProfileOutput{Profile: out}, nil
 	}
 }
 
-func handleCreateProfile(repo repository.ProfileRepository) mcp.ToolHandlerFor[schema.CreateProfileInput, schema.CreateProfileOutput] {
+func handleCreateProfile(repo repository.ProfileRepository, images repository.ProfileImageStore) mcp.ToolHandlerFor[schema.CreateProfileInput, schema.CreateProfileOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.CreateProfileInput) (*mcp.CallToolResult, schema.CreateProfileOutput, error) {
 		p, err := validatedProfile(in.ProfileInput)
 		if err != nil {
@@ -94,11 +100,17 @@ func handleCreateProfile(repo repository.ProfileRepository) mcp.ToolHandlerFor[s
 			return nil, schema.CreateProfileOutput{}, errors.New("failed to create profile")
 		}
 
-		return nil, schema.CreateProfileOutput{Profile: repomcp.Profile{}.ToMCP(*created, true)}, nil
+		out, err := repomcp.Profile{Images: images}.ToMCP(ctx, *created, true)
+		if err != nil {
+			log.FromContext(ctx).Error("mapping profile to MCP", log.Error, err)
+			return nil, schema.CreateProfileOutput{}, errors.New("failed to create profile")
+		}
+
+		return nil, schema.CreateProfileOutput{Profile: out}, nil
 	}
 }
 
-func handleUpdateProfile(repo repository.ProfileRepository) mcp.ToolHandlerFor[schema.UpdateProfileInput, schema.UpdateProfileOutput] {
+func handleUpdateProfile(repo repository.ProfileRepository, images repository.ProfileImageStore) mcp.ToolHandlerFor[schema.UpdateProfileInput, schema.UpdateProfileOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.UpdateProfileInput) (*mcp.CallToolResult, schema.UpdateProfileOutput, error) {
 		p, err := validatedProfile(in.ProfileInput)
 		if err != nil {
@@ -113,7 +125,13 @@ func handleUpdateProfile(repo repository.ProfileRepository) mcp.ToolHandlerFor[s
 			return nil, schema.UpdateProfileOutput{}, mutErr
 		}
 
-		return nil, schema.UpdateProfileOutput{Profile: repomcp.Profile{}.ToMCP(*updated, true)}, nil
+		out, err := repomcp.Profile{Images: images}.ToMCP(ctx, *updated, true)
+		if err != nil {
+			log.FromContext(ctx).Error("mapping profile to MCP", log.Error, err)
+			return nil, schema.UpdateProfileOutput{}, errors.New("failed to update profile")
+		}
+
+		return nil, schema.UpdateProfileOutput{Profile: out}, nil
 	}
 }
 

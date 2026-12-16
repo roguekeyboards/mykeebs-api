@@ -304,7 +304,7 @@ func (s *HandleDeskmatImagesSuite) TestList_OwnerSeesStatus() {
 			"front": {Path: "deskmats/caller-0001/dm1/images/front", Status: repository.ImageStatusPending},
 		}}, nil)
 
-	_, out, err := handleListDeskmatImages(s.repo)(callerContext(s.T()), nil, schema.ListDeskmatImagesInput{DeskmatID: "dm1"})
+	_, out, err := handleListDeskmatImages(s.repo, mocks.NewMockDeskmatImageStore(s.T()))(callerContext(s.T()), nil, schema.ListDeskmatImagesInput{DeskmatID: "dm1"})
 
 	s.Require().NoError(err)
 	s.Equal([]schema.DeskmatImage{{ImageID: "front", Status: new("pending")}}, out.Images)

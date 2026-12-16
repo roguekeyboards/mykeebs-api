@@ -125,6 +125,7 @@ func handleListKeycapSets(
 
 func handleGetKeycapSet(
 	repo repository.KeycapSetRepository,
+	images repository.KeycapKitImageStore,
 	buildRepo repository.BuildRepository,
 	prefs repository.PreferencesReader,
 ) mcp.ToolHandlerFor[schema.GetKeycapSetInput, schema.GetKeycapSetOutput] {
@@ -153,12 +154,19 @@ func handleGetKeycapSet(
 			return nil, schema.GetKeycapSetOutput{}, errors.New("failed to get keycap set")
 		}
 
-		return nil, schema.GetKeycapSetOutput{KeycapSet: repomcp.KeycapSet{}.ToMCP(*ks, isOwner, ownerPrefs, usage)}, nil
+		out, err := repomcp.KeycapSet{Images: images}.ToMCP(ctx, *ks, isOwner, ownerPrefs, usage)
+		if err != nil {
+			log.FromContext(ctx).Error("mapping keycap set to MCP", log.Error, err, log.KeycapSetID, in.KeycapSetID)
+			return nil, schema.GetKeycapSetOutput{}, errors.New("failed to get keycap set")
+		}
+
+		return nil, schema.GetKeycapSetOutput{KeycapSet: out}, nil
 	}
 }
 
 func handleCreateKeycapSet(
 	keycapSetRepo repository.KeycapSetRepository,
+	images repository.KeycapKitImageStore,
 	prefs repository.PreferencesReader,
 ) mcp.ToolHandlerFor[schema.CreateKeycapSetInput, schema.CreateKeycapSetOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.CreateKeycapSetInput) (*mcp.CallToolResult, schema.CreateKeycapSetOutput, error) {
@@ -185,12 +193,19 @@ func handleCreateKeycapSet(
 		}
 
 		// No build can use a set that didn't exist until now.
-		return nil, schema.CreateKeycapSetOutput{KeycapSet: repomcp.KeycapSet{}.ToMCP(*created, true, ownerPrefs, availability.Usage{})}, nil
+		out, err := repomcp.KeycapSet{Images: images}.ToMCP(ctx, *created, true, ownerPrefs, availability.Usage{})
+		if err != nil {
+			log.FromContext(ctx).Error("mapping keycap set to MCP", log.Error, err, log.KeycapSetID, created.ID)
+			return nil, schema.CreateKeycapSetOutput{}, errors.New("failed to create keycap set")
+		}
+
+		return nil, schema.CreateKeycapSetOutput{KeycapSet: out}, nil
 	}
 }
 
 func handleUpdateKeycapSet(
 	keycapSetRepo repository.KeycapSetRepository,
+	images repository.KeycapKitImageStore,
 	buildRepo repository.BuildRepository,
 	prefs repository.PreferencesReader,
 ) mcp.ToolHandlerFor[schema.UpdateKeycapSetInput, schema.UpdateKeycapSetOutput] {
@@ -223,7 +238,13 @@ func handleUpdateKeycapSet(
 			return nil, schema.UpdateKeycapSetOutput{}, mutErr
 		}
 
-		return nil, schema.UpdateKeycapSetOutput{KeycapSet: repomcp.KeycapSet{}.ToMCP(*updated, true, ownerPrefs, usage)}, nil
+		out, err := repomcp.KeycapSet{Images: images}.ToMCP(ctx, *updated, true, ownerPrefs, usage)
+		if err != nil {
+			log.FromContext(ctx).Error("mapping keycap set to MCP", log.Error, err, log.KeycapSetID, in.KeycapSetID)
+			return nil, schema.UpdateKeycapSetOutput{}, errors.New("failed to update keycap set")
+		}
+
+		return nil, schema.UpdateKeycapSetOutput{KeycapSet: out}, nil
 	}
 }
 
@@ -269,6 +290,7 @@ func validatedKeycapSet(
 
 func handleCreateKeycapKit(
 	keycapSetRepo repository.KeycapSetRepository,
+	images repository.KeycapKitImageStore,
 	prefs repository.PreferencesReader,
 ) mcp.ToolHandlerFor[schema.CreateKeycapKitInput, schema.CreateKeycapKitOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.CreateKeycapKitInput) (*mcp.CallToolResult, schema.CreateKeycapKitOutput, error) {
@@ -290,12 +312,19 @@ func handleCreateKeycapKit(
 			return nil, schema.CreateKeycapKitOutput{}, mutErr
 		}
 
-		return nil, schema.CreateKeycapKitOutput{KeycapKit: repomcp.KeycapSet{}.KitToMCP(*created, true, ownerPrefs)}, nil
+		out, err := repomcp.KeycapSet{Images: images}.KitToMCP(ctx, *created, true, ownerPrefs)
+		if err != nil {
+			log.FromContext(ctx).Error("mapping keycap kit to MCP", log.Error, err, log.KeycapSetID, in.KeycapSetID, log.KeycapKitID, kit.KitID)
+			return nil, schema.CreateKeycapKitOutput{}, errors.New("failed to create keycap kit")
+		}
+
+		return nil, schema.CreateKeycapKitOutput{KeycapKit: out}, nil
 	}
 }
 
 func handleUpdateKeycapKit(
 	keycapSetRepo repository.KeycapSetRepository,
+	images repository.KeycapKitImageStore,
 	prefs repository.PreferencesReader,
 ) mcp.ToolHandlerFor[schema.UpdateKeycapKitInput, schema.UpdateKeycapKitOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.UpdateKeycapKitInput) (*mcp.CallToolResult, schema.UpdateKeycapKitOutput, error) {
@@ -317,7 +346,13 @@ func handleUpdateKeycapKit(
 			return nil, schema.UpdateKeycapKitOutput{}, mutErr
 		}
 
-		return nil, schema.UpdateKeycapKitOutput{KeycapKit: repomcp.KeycapSet{}.KitToMCP(*updated, true, ownerPrefs)}, nil
+		out, err := repomcp.KeycapSet{Images: images}.KitToMCP(ctx, *updated, true, ownerPrefs)
+		if err != nil {
+			log.FromContext(ctx).Error("mapping keycap kit to MCP", log.Error, err, log.KeycapSetID, in.KeycapSetID, log.KeycapKitID, in.KitID)
+			return nil, schema.UpdateKeycapKitOutput{}, errors.New("failed to update keycap kit")
+		}
+
+		return nil, schema.UpdateKeycapKitOutput{KeycapKit: out}, nil
 	}
 }
 

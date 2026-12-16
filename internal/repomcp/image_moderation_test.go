@@ -3,11 +3,13 @@ package repomcp
 import (
 	"testing"
 
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/roguekeyboards/mykeebs-api/internal/availability"
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
+	"github.com/roguekeyboards/mykeebs-api/internal/repository/mocks"
 )
 
 type ImageModerationSuite struct {
@@ -48,21 +50,27 @@ func (s *ImageModerationSuite) TestKeyboardImages_Owner_EveryImageWithStatus() {
 	e.RejectionReason = ptr("Explicit")
 	kb.Images["rejected"] = e
 
+	images := mocks.NewMockKeyboardImageStore(s.T())
+	images.EXPECT().SignGet(mock.Anything, repository.KeyboardImageKey("k/approved")).Return("https://img/k/approved", nil)
+
 	s.Equal([]schema.KeyboardImage{
 		{ImageID: "pending", Status: ptr("pending")},
-		{ImageID: "approved", Status: ptr("approved")},
+		{ImageID: "approved", URL: ptr("https://img/k/approved"), Status: ptr("approved")},
 		{ImageID: "rejected", Status: ptr("rejected"), RejectionReason: ptr("Explicit")},
-	}, Keyboard{}.ImagesToMCP(kb, true))
+	}, must(Keyboard{Images: images}.ImagesToMCP(s.T().Context(), kb, true)))
 }
 
 func (s *ImageModerationSuite) TestKeyboardImages_NonOwner_ApprovedOnly() {
 	kb := s.keyboard(repository.ImageStatusPending, repository.ImageStatusApproved, repository.ImageStatusRejected)
 
-	s.Equal([]schema.KeyboardImage{{ImageID: "approved"}}, Keyboard{}.ImagesToMCP(kb, false))
+	images := mocks.NewMockKeyboardImageStore(s.T())
+	images.EXPECT().SignGet(mock.Anything, repository.KeyboardImageKey("k/approved")).Return("https://img/k/approved", nil)
+
+	s.Equal([]schema.KeyboardImage{{ImageID: "approved", URL: ptr("https://img/k/approved")}}, must(Keyboard{Images: images}.ImagesToMCP(s.T().Context(), kb, false)))
 }
 
 func (s *ImageModerationSuite) TestKeyboardImages_NonOwner_NoneApproved_EmptyNotNil() {
-	s.Equal([]schema.KeyboardImage{}, Keyboard{}.ImagesToMCP(s.keyboard(repository.ImageStatusPending), false))
+	s.Equal([]schema.KeyboardImage{}, must(Keyboard{Images: mocks.NewMockKeyboardImageStore(s.T())}.ImagesToMCP(s.T().Context(), s.keyboard(repository.ImageStatusPending), false)))
 }
 
 func (s *ImageModerationSuite) build(statuses ...repository.ImageStatus) repository.Build {
@@ -82,23 +90,26 @@ func (s *ImageModerationSuite) TestBuildHasImages() {
 func (s *ImageModerationSuite) TestBuildImages() {
 	b := s.build(repository.ImageStatusPending, repository.ImageStatusApproved)
 
+	images := mocks.NewMockBuildImageStore(s.T())
+	images.EXPECT().SignGet(mock.Anything, repository.BuildImageKey("b/approved")).Return("https://img/b/approved", nil)
+
 	s.Equal([]schema.BuildImage{
 		{ImageID: "pending", Status: ptr("pending")},
-		{ImageID: "approved", Status: ptr("approved")},
-	}, Build{}.ImagesToMCP(b, true))
-	s.Equal([]schema.BuildImage{{ImageID: "approved"}}, Build{}.ImagesToMCP(b, false))
+		{ImageID: "approved", URL: ptr("https://img/b/approved"), Status: ptr("approved")},
+	}, must(Build{Images: images}.ImagesToMCP(s.T().Context(), b, true)))
+	s.Equal([]schema.BuildImage{{ImageID: "approved", URL: ptr("https://img/b/approved")}}, must(Build{Images: images}.ImagesToMCP(s.T().Context(), b, false)))
 }
 
 func (s *ImageModerationSuite) TestSwitch() {
 	path := repository.SwitchImageKey("s/1")
 	sw := repository.Switch{ImagePath: &path, ImageStatus: repository.ImageStatusRejected, ImageRejectionReason: ptr("Violence")}
 
-	owner := Switch{}.ToMCP(sw, true, repository.ProfilePreferences{}, availability.Usage{})
+	owner := must(Switch{Images: mocks.NewMockSwitchImageStore(s.T())}.ToMCP(s.T().Context(), sw, true, repository.ProfilePreferences{}, availability.Usage{}))
 	s.True(owner.HasImage)
 	s.Equal(ptr("rejected"), owner.ImageStatus)
 	s.Equal(ptr("Violence"), owner.ImageRejectionReason)
 
-	other := Switch{}.ToMCP(sw, false, repository.ProfilePreferences{}, availability.Usage{})
+	other := must(Switch{Images: mocks.NewMockSwitchImageStore(s.T())}.ToMCP(s.T().Context(), sw, false, repository.ProfilePreferences{}, availability.Usage{}))
 	s.False(other.HasImage)
 	s.Nil(other.ImageStatus)
 	s.Nil(other.ImageRejectionReason)
@@ -106,7 +117,7 @@ func (s *ImageModerationSuite) TestSwitch() {
 }
 
 func (s *ImageModerationSuite) TestSwitch_NoImage_NoStatus() {
-	s.Nil(Switch{}.ToMCP(repository.Switch{}, true, repository.ProfilePreferences{}, availability.Usage{}).ImageStatus)
+	s.Nil(must(Switch{Images: mocks.NewMockSwitchImageStore(s.T())}.ToMCP(s.T().Context(), repository.Switch{}, true, repository.ProfilePreferences{}, availability.Usage{})).ImageStatus)
 }
 
 func (s *ImageModerationSuite) TestKeycapKit() {
@@ -114,12 +125,12 @@ func (s *ImageModerationSuite) TestKeycapKit() {
 	kit := repository.KeycapKit{KitID: "kit1", ImagePath: &path, ImageStatus: repository.ImageStatusPending}
 	set := repository.KeycapSet{Kits: map[string]repository.KeycapKit{"kit1": kit}, PrimaryKitID: ptr("kit1")}
 
-	owner := KeycapSet{}.KitToMCP(kit, true, repository.ProfilePreferences{})
+	owner := must(KeycapSet{Images: mocks.NewMockKeycapKitImageStore(s.T())}.KitToMCP(s.T().Context(), kit, true, repository.ProfilePreferences{}))
 	s.True(owner.HasImage)
 	s.Equal(ptr("pending"), owner.ImageStatus)
 	s.True(KeycapSet{}.ToMCPSummary(set, true, repository.ProfilePreferences{}, availability.Usage{}).PrimaryKitHasImage)
 
-	other := KeycapSet{}.KitToMCP(kit, false, repository.ProfilePreferences{})
+	other := must(KeycapSet{Images: mocks.NewMockKeycapKitImageStore(s.T())}.KitToMCP(s.T().Context(), kit, false, repository.ProfilePreferences{}))
 	s.False(other.HasImage)
 	s.Nil(other.ImageStatus)
 	s.False(KeycapSet{}.ToMCPSummary(set, false, repository.ProfilePreferences{}, availability.Usage{}).PrimaryKitHasImage)
@@ -129,12 +140,17 @@ func (s *ImageModerationSuite) TestProfile() {
 	path := repository.ProfileImageKey("p/1")
 	prof := repository.Profile{AvatarPath: &path, AvatarStatus: repository.ImageStatusApproved}
 
-	owner := Profile{}.ToMCP(prof, true)
+	images := mocks.NewMockProfileImageStore(s.T())
+	images.EXPECT().SignGet(mock.Anything, path).Return("https://img/p/1", nil)
+
+	owner := must(Profile{Images: images}.ToMCP(s.T().Context(), prof, true))
 	s.True(owner.HasAvatar)
+	s.Equal(ptr("https://img/p/1"), owner.AvatarURL)
 	s.Equal(ptr("approved"), owner.AvatarStatus)
 
-	other := Profile{}.ToMCP(prof, false)
+	other := must(Profile{Images: images}.ToMCP(s.T().Context(), prof, false))
 	s.True(other.HasAvatar)
+	s.Equal(ptr("https://img/p/1"), other.AvatarURL)
 	s.Nil(other.AvatarStatus)
 
 	prof.AvatarStatus = repository.ImageStatusPending

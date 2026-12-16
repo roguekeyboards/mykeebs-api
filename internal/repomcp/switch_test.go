@@ -2,13 +2,16 @@ package repomcp
 
 import (
 	"encoding/json"
+	"errors"
 	"testing"
 
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/roguekeyboards/mykeebs-api/internal/availability"
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
+	"github.com/roguekeyboards/mykeebs-api/internal/repository/mocks"
 )
 
 type SwitchToMCPSuite struct {
@@ -55,7 +58,7 @@ func (s *SwitchToMCPSuite) TestMapsAllFields() {
 		Visibility: repository.VisibilityPublic,
 	}
 
-	out := Switch{}.ToMCP(sw, true, repository.ProfilePreferences{}, availability.Usage{})
+	out := must(Switch{Images: mocks.NewMockSwitchImageStore(s.T())}.ToMCP(s.T().Context(), sw, true, repository.ProfilePreferences{}, availability.Usage{}))
 
 	s.Equal("sw-1", out.ID)
 	s.Require().NotNil(out.Manufacturer)
@@ -87,13 +90,13 @@ func (s *SwitchToMCPSuite) TestMapsAllFields() {
 }
 
 func (s *SwitchToMCPSuite) TestNonOwner_OmitsVisibility() {
-	out := Switch{}.ToMCP(repository.Switch{ID: "sw-1", Visibility: repository.VisibilityPublic}, false, repository.ProfilePreferences{}, availability.Usage{})
+	out := must(Switch{Images: mocks.NewMockSwitchImageStore(s.T())}.ToMCP(s.T().Context(), repository.Switch{ID: "sw-1", Visibility: repository.VisibilityPublic}, false, repository.ProfilePreferences{}, availability.Usage{}))
 
 	s.Nil(out.Visibility)
 }
 
 func (s *SwitchToMCPSuite) TestEmptyGroups_CollapseToNil() {
-	out := Switch{}.ToMCP(repository.Switch{ID: "sw-1", Visibility: repository.VisibilityPrivate}, true, repository.ProfilePreferences{}, availability.Usage{})
+	out := must(Switch{Images: mocks.NewMockSwitchImageStore(s.T())}.ToMCP(s.T().Context(), repository.Switch{ID: "sw-1", Visibility: repository.VisibilityPrivate}, true, repository.ProfilePreferences{}, availability.Usage{}))
 
 	s.Nil(out.Material)
 	s.Nil(out.Force)
@@ -109,9 +112,9 @@ func (s *SwitchToMCPSuite) TestEmptyGroups_CollapseToNil() {
 func (s *SwitchToMCPSuite) TestPartiallySetGroup_IsRetained() {
 	bottomOut := 62.0
 
-	out := Switch{}.ToMCP(repository.Switch{
+	out := must(Switch{Images: mocks.NewMockSwitchImageStore(s.T())}.ToMCP(s.T().Context(), repository.Switch{
 		Force: repository.SwitchForce{BottomOut: &bottomOut},
-	}, true, repository.ProfilePreferences{}, availability.Usage{})
+	}, true, repository.ProfilePreferences{}, availability.Usage{}))
 
 	s.Require().NotNil(out.Force)
 	s.Require().NotNil(out.Force.BottomOut)
@@ -122,9 +125,9 @@ func (s *SwitchToMCPSuite) TestPartiallySetGroup_IsRetained() {
 func (s *SwitchToMCPSuite) TestOnlySpringLengthSet_SpringRetained() {
 	length := 18.0
 
-	out := Switch{}.ToMCP(repository.Switch{
+	out := must(Switch{Images: mocks.NewMockSwitchImageStore(s.T())}.ToMCP(s.T().Context(), repository.Switch{
 		Spring: repository.SwitchSpring{Length: &length},
-	}, true, repository.ProfilePreferences{}, availability.Usage{})
+	}, true, repository.ProfilePreferences{}, availability.Usage{}))
 
 	s.Require().NotNil(out.Spring)
 	s.Require().NotNil(out.Spring.Length)
@@ -135,10 +138,10 @@ func (s *SwitchToMCPSuite) TestRecordedZero_SurvivesRoundTrip() {
 	pins := 0
 	price := 0.0
 
-	out := Switch{}.ToMCP(repository.Switch{
+	out := must(Switch{Images: mocks.NewMockSwitchImageStore(s.T())}.ToMCP(s.T().Context(), repository.Switch{
 		Pins:      &pins,
 		Purchases: repository.BulkPurchases{{Price: &price, Quantity: 1}},
-	}, true, repository.ProfilePreferences{Currency: "USD"}, availability.Usage{})
+	}, true, repository.ProfilePreferences{Currency: "USD"}, availability.Usage{}))
 
 	s.Require().NotNil(out.Pins)
 	s.Zero(*out.Pins)
@@ -155,17 +158,39 @@ func (s *SwitchToMCPSuite) TestRecordedZero_SurvivesRoundTrip() {
 }
 
 func (s *SwitchToMCPSuite) TestNoImagePath_HasImageFalse() {
-	out := Switch{}.ToMCP(repository.Switch{}, true, repository.ProfilePreferences{}, availability.Usage{})
+	out := must(Switch{Images: mocks.NewMockSwitchImageStore(s.T())}.ToMCP(s.T().Context(), repository.Switch{}, true, repository.ProfilePreferences{}, availability.Usage{}))
 
 	s.False(out.HasImage)
 }
 
-func (s *SwitchToMCPSuite) TestImagePathSet_HasImageTrue() {
+func (s *SwitchToMCPSuite) TestApprovedImage_Signed() {
 	key := repository.SwitchImageKey("switches/u/sw-1/image/up1")
+	images := mocks.NewMockSwitchImageStore(s.T())
+	images.EXPECT().SignGet(mock.Anything, key).Return("https://img/sw-1", nil)
 
-	out := Switch{}.ToMCP(repository.Switch{ImagePath: &key}, true, repository.ProfilePreferences{}, availability.Usage{})
+	out := must(Switch{Images: images}.ToMCP(s.T().Context(), repository.Switch{ImagePath: &key}, false, repository.ProfilePreferences{}, availability.Usage{}))
 
 	s.True(out.HasImage)
+	s.Equal(new("https://img/sw-1"), out.ImageURL)
+}
+
+func (s *SwitchToMCPSuite) TestPendingImage_NotSigned() {
+	key := repository.SwitchImageKey("switches/u/sw-1/image/up1")
+
+	out := must(Switch{Images: mocks.NewMockSwitchImageStore(s.T())}.ToMCP(s.T().Context(), repository.Switch{ImagePath: &key, ImageStatus: repository.ImageStatusPending}, true, repository.ProfilePreferences{}, availability.Usage{}))
+
+	s.True(out.HasImage)
+	s.Nil(out.ImageURL)
+}
+
+func (s *SwitchToMCPSuite) TestSignError_Returned() {
+	key := repository.SwitchImageKey("switches/u/sw-1/image/up1")
+	images := mocks.NewMockSwitchImageStore(s.T())
+	images.EXPECT().SignGet(mock.Anything, key).Return("", errors.New("boom"))
+
+	_, err := Switch{Images: images}.ToMCP(s.T().Context(), repository.Switch{ImagePath: &key}, true, repository.ProfilePreferences{}, availability.Usage{})
+
+	s.Error(err)
 }
 
 func (s *SwitchToMCPSuite) TestNonOwnerShowPriceToOthersFalse_OmitsPriceKeepsRestOfPurchase() {
@@ -173,11 +198,11 @@ func (s *SwitchToMCPSuite) TestNonOwnerShowPriceToOthersFalse_OmitsPriceKeepsRes
 	status := "Delivered"
 	price := 65.0
 
-	out := Switch{}.ToMCP(repository.Switch{
+	out := must(Switch{Images: mocks.NewMockSwitchImageStore(s.T())}.ToMCP(s.T().Context(), repository.Switch{
 		ID:         "sw-1",
 		Purchases:  repository.BulkPurchases{{Vendor: &vendor, OrderStatus: &status, Price: &price}},
 		Visibility: repository.VisibilityPublic,
-	}, false, repository.ProfilePreferences{ShowPriceToOthers: false}, availability.Usage{})
+	}, false, repository.ProfilePreferences{ShowPriceToOthers: false}, availability.Usage{}))
 
 	s.Require().Len(out.Purchases, 1)
 	s.Nil(out.Purchases[0].Price)
@@ -189,11 +214,11 @@ func (s *SwitchToMCPSuite) TestNonOwnerShowPriceToOthersFalse_OmitsPriceKeepsRes
 func (s *SwitchToMCPSuite) TestNonOwnerShowPriceToOthersTrue_IncludesPrice() {
 	price := 65.0
 
-	out := Switch{}.ToMCP(repository.Switch{
+	out := must(Switch{Images: mocks.NewMockSwitchImageStore(s.T())}.ToMCP(s.T().Context(), repository.Switch{
 		ID:         "sw-1",
 		Purchases:  repository.BulkPurchases{{Price: &price}},
 		Visibility: repository.VisibilityPublic,
-	}, false, repository.ProfilePreferences{Currency: "EUR", ShowPriceToOthers: true}, availability.Usage{})
+	}, false, repository.ProfilePreferences{Currency: "EUR", ShowPriceToOthers: true}, availability.Usage{}))
 
 	s.Require().Len(out.Purchases, 1)
 	s.Require().NotNil(out.Purchases[0].Price)
@@ -205,11 +230,11 @@ func (s *SwitchToMCPSuite) TestNonOwnerShowPriceToOthersTrue_IncludesPrice() {
 func (s *SwitchToMCPSuite) TestOwner_AlwaysIncludesPriceRegardlessOfShowPriceToMe() {
 	price := 65.0
 
-	out := Switch{}.ToMCP(repository.Switch{
+	out := must(Switch{Images: mocks.NewMockSwitchImageStore(s.T())}.ToMCP(s.T().Context(), repository.Switch{
 		ID:         "sw-1",
 		Purchases:  repository.BulkPurchases{{Price: &price}},
 		Visibility: repository.VisibilityPublic,
-	}, true, repository.ProfilePreferences{Currency: "EUR", ShowPriceToMe: false}, availability.Usage{})
+	}, true, repository.ProfilePreferences{Currency: "EUR", ShowPriceToMe: false}, availability.Usage{}))
 
 	s.Require().Len(out.Purchases, 1)
 	s.Require().NotNil(out.Purchases[0].Price)
@@ -410,10 +435,10 @@ func (s *SwitchToMCPSummarySuite) TestSeveralPurchases_AggregatesStatusAndPrice(
 }
 
 func (s *SwitchToMCPSuite) TestSeveralPurchases_MapsEachAndTotalsQuantity() {
-	out := Switch{}.ToMCP(repository.Switch{
+	out := must(Switch{Images: mocks.NewMockSwitchImageStore(s.T())}.ToMCP(s.T().Context(), repository.Switch{
 		ID:        "sw-1",
 		Purchases: repository.BulkPurchases{{Vendor: new("CannonKeys"), Quantity: 70}, {Vendor: new("Divinikey"), Quantity: 35}},
-	}, true, repository.ProfilePreferences{}, availability.Usage{})
+	}, true, repository.ProfilePreferences{}, availability.Usage{}))
 
 	s.Equal([]schema.SwitchPurchase{{Vendor: new("CannonKeys"), Quantity: 70}, {Vendor: new("Divinikey"), Quantity: 35}}, out.Purchases)
 	s.Equal(new(105), out.TotalQuantity)
@@ -443,7 +468,7 @@ func (s *SwitchFromMCPSuite) TestMods_RoundTrip() {
 	}
 
 	sw := Switch{}.FromMCP(schema.SwitchInput{Brand: "B", Name: "N", Type: "Linear", Visibility: "private", Mods: mods})
-	out := Switch{}.ToMCP(sw, true, repository.ProfilePreferences{}, availability.Usage{})
+	out := must(Switch{Images: mocks.NewMockSwitchImageStore(s.T())}.ToMCP(s.T().Context(), sw, true, repository.ProfilePreferences{}, availability.Usage{}))
 
 	s.Equal(mods, out.Mods)
 }
@@ -466,7 +491,7 @@ func (s *SwitchToMCPSuite) TestOneModSet_OmitsTheOtherMods() {
 		Mods: repository.SwitchMods{Stem: repository.SwitchStemMod{Lube: &lube}},
 	}
 
-	out := Switch{}.ToMCP(sw, true, repository.ProfilePreferences{}, availability.Usage{})
+	out := must(Switch{Images: mocks.NewMockSwitchImageStore(s.T())}.ToMCP(s.T().Context(), sw, true, repository.ProfilePreferences{}, availability.Usage{}))
 
 	s.Equal(&schema.SwitchMods{Stem: &schema.SwitchStemMod{Lube: &lube}}, out.Mods)
 }

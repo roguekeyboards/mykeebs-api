@@ -291,7 +291,7 @@ func (s *HandleGetSwitchSuite) TestSucceeds() {
 		}, nil)
 	s.mockPrefs.EXPECT().GetPreferences(mock.Anything, callerID).Return(repository.DefaultProfilePreferences(), nil)
 
-	handler := handleGetSwitch(s.mockRepo, s.mockBuilds, s.mockPrefs)
+	handler := handleGetSwitch(s.mockRepo, mocks.NewMockSwitchImageStore(s.T()), s.mockBuilds, s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.GetSwitchInput{SwitchID: "sw-1"})
 
 	s.Require().NoError(err)
@@ -307,7 +307,7 @@ func (s *HandleGetSwitchSuite) TestSubtractsCurrentBuilds() {
 	s.mockPrefs.EXPECT().GetPreferences(mock.Anything, callerID).Return(repository.ProfilePreferences{}, nil)
 	s.builds = []repository.Build{sw1On65SwitchBuild}
 
-	handler := handleGetSwitch(s.mockRepo, s.mockBuilds, s.mockPrefs)
+	handler := handleGetSwitch(s.mockRepo, mocks.NewMockSwitchImageStore(s.T()), s.mockBuilds, s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.GetSwitchInput{SwitchID: "sw-1"})
 
 	s.Require().NoError(err)
@@ -319,7 +319,7 @@ func (s *HandleGetSwitchSuite) TestNotFound_ReturnsNotFound() {
 		Get(mock.Anything, mock.Anything, "missing").
 		Return(nil, repository.ErrNotFound)
 
-	handler := handleGetSwitch(s.mockRepo, s.mockBuilds, s.mockPrefs)
+	handler := handleGetSwitch(s.mockRepo, mocks.NewMockSwitchImageStore(s.T()), s.mockBuilds, s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.GetSwitchInput{SwitchID: "missing"})
 
 	s.Require().ErrorIs(err, errSwitchNotFound)
@@ -333,7 +333,7 @@ func (s *HandleGetSwitchSuite) TestOtherUsersPrivateSwitch_ReturnsNotFound() {
 			Visibility: repository.VisibilityPrivate,
 		}, nil)
 
-	handler := handleGetSwitch(s.mockRepo, s.mockBuilds, s.mockPrefs)
+	handler := handleGetSwitch(s.mockRepo, mocks.NewMockSwitchImageStore(s.T()), s.mockBuilds, s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.GetSwitchInput{SwitchID: "sw-1", UserID: otherID})
 
 	s.Require().ErrorIs(err, errSwitchNotFound)
@@ -349,7 +349,7 @@ func (s *HandleGetSwitchSuite) TestOtherUsersPublicSwitch_Succeeds() {
 		}, nil)
 	s.mockPrefs.EXPECT().GetPreferences(mock.Anything, otherID).Return(repository.ProfilePreferences{}, nil)
 
-	handler := handleGetSwitch(s.mockRepo, s.mockBuilds, s.mockPrefs)
+	handler := handleGetSwitch(s.mockRepo, mocks.NewMockSwitchImageStore(s.T()), s.mockBuilds, s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.GetSwitchInput{SwitchID: "sw-1", UserID: otherID})
 
 	s.Require().NoError(err)
@@ -367,7 +367,7 @@ func (s *HandleGetSwitchSuite) TestOtherUsersPublicSwitchShowPriceToOthersTrue_I
 		}, nil)
 	s.mockPrefs.EXPECT().GetPreferences(mock.Anything, otherID).Return(repository.ProfilePreferences{ShowPriceToOthers: true}, nil)
 
-	handler := handleGetSwitch(s.mockRepo, s.mockBuilds, s.mockPrefs)
+	handler := handleGetSwitch(s.mockRepo, mocks.NewMockSwitchImageStore(s.T()), s.mockBuilds, s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.GetSwitchInput{SwitchID: "sw-1", UserID: otherID})
 
 	s.Require().NoError(err)
@@ -386,7 +386,7 @@ func (s *HandleGetSwitchSuite) TestOtherUsersPublicSwitchShowPriceToOthersFalse_
 		}, nil)
 	s.mockPrefs.EXPECT().GetPreferences(mock.Anything, otherID).Return(repository.ProfilePreferences{ShowPriceToOthers: false}, nil)
 
-	handler := handleGetSwitch(s.mockRepo, s.mockBuilds, s.mockPrefs)
+	handler := handleGetSwitch(s.mockRepo, mocks.NewMockSwitchImageStore(s.T()), s.mockBuilds, s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.GetSwitchInput{SwitchID: "sw-1", UserID: otherID})
 
 	s.Require().NoError(err)
@@ -405,7 +405,7 @@ func (s *HandleGetSwitchSuite) TestOwner_AlwaysIncludesPriceAndCurrency() {
 	s.mockPrefs.EXPECT().GetPreferences(mock.Anything, callerID).
 		Return(repository.ProfilePreferences{Currency: "EUR", ShowPriceToMe: false}, nil)
 
-	handler := handleGetSwitch(s.mockRepo, s.mockBuilds, s.mockPrefs)
+	handler := handleGetSwitch(s.mockRepo, mocks.NewMockSwitchImageStore(s.T()), s.mockBuilds, s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.GetSwitchInput{SwitchID: "sw-1"})
 
 	s.Require().NoError(err)
@@ -421,7 +421,7 @@ func (s *HandleGetSwitchSuite) TestRepositoryError_ReturnsError() {
 		Get(mock.Anything, mock.Anything, mock.Anything).
 		Return(nil, errors.New("get failed"))
 
-	handler := handleGetSwitch(s.mockRepo, s.mockBuilds, s.mockPrefs)
+	handler := handleGetSwitch(s.mockRepo, mocks.NewMockSwitchImageStore(s.T()), s.mockBuilds, s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.GetSwitchInput{SwitchID: "sw-1"})
 
 	s.Require().ErrorContains(err, "failed to get switch")
@@ -461,7 +461,7 @@ func (s *HandleCreateSwitchSuite) TestSucceeds() {
 			return &sw, nil
 		})
 
-	handler := handleCreateSwitch(s.mockSwitches, s.mockPrefs)
+	handler := handleCreateSwitch(s.mockSwitches, mocks.NewMockSwitchImageStore(s.T()), s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.CreateSwitchInput{SwitchInput: validInput()})
 
 	s.Require().NoError(err)
@@ -473,7 +473,7 @@ func (s *HandleCreateSwitchSuite) TestUnapprovedLookupValue_ReturnsError() {
 	in := validInput()
 	in.Type = "NotAType"
 
-	handler := handleCreateSwitch(s.mockSwitches, s.mockPrefs)
+	handler := handleCreateSwitch(s.mockSwitches, mocks.NewMockSwitchImageStore(s.T()), s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.CreateSwitchInput{SwitchInput: in})
 
 	s.Require().ErrorContains(err, "not an approved")
@@ -485,7 +485,7 @@ func (s *HandleCreateSwitchSuite) TestAlreadyExists_ReturnsAlreadyExists() {
 		Create(mock.Anything, mock.Anything).
 		Return(nil, repository.ErrAlreadyExists)
 
-	handler := handleCreateSwitch(s.mockSwitches, s.mockPrefs)
+	handler := handleCreateSwitch(s.mockSwitches, mocks.NewMockSwitchImageStore(s.T()), s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.CreateSwitchInput{SwitchInput: validInput()})
 
 	s.Require().ErrorIs(err, errSwitchAlreadyExists)
@@ -496,7 +496,7 @@ func (s *HandleCreateSwitchSuite) TestRepositoryError_ReturnsError() {
 		Create(mock.Anything, mock.Anything).
 		Return(nil, errors.New("put failed"))
 
-	handler := handleCreateSwitch(s.mockSwitches, s.mockPrefs)
+	handler := handleCreateSwitch(s.mockSwitches, mocks.NewMockSwitchImageStore(s.T()), s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.CreateSwitchInput{SwitchInput: validInput()})
 
 	s.Require().ErrorContains(err, "failed to create switch")
@@ -513,7 +513,7 @@ func (s *HandleCreateSwitchSuite) TestWellFormedDates_Succeed() {
 			return &sw, nil
 		})
 
-	handler := handleCreateSwitch(s.mockSwitches, s.mockPrefs)
+	handler := handleCreateSwitch(s.mockSwitches, mocks.NewMockSwitchImageStore(s.T()), s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.CreateSwitchInput{SwitchInput: in})
 
 	s.Require().NoError(err)
@@ -553,7 +553,7 @@ func (s *HandleUpdateSwitchSuite) TestSucceeds() {
 			return &sw, nil
 		})
 
-	handler := handleUpdateSwitch(s.mockSwitches, s.mockBuilds, s.mockPrefs)
+	handler := handleUpdateSwitch(s.mockSwitches, mocks.NewMockSwitchImageStore(s.T()), s.mockBuilds, s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.UpdateSwitchInput{
 		SwitchID:    "sw-1",
 		SwitchInput: validInput(),
@@ -568,7 +568,7 @@ func (s *HandleUpdateSwitchSuite) TestSubtractsCurrentBuilds() {
 	s.mockSwitches.EXPECT().Update(mock.Anything, mock.Anything).Return(&sw, nil)
 	s.builds = []repository.Build{sw1On65SwitchBuild}
 
-	handler := handleUpdateSwitch(s.mockSwitches, s.mockBuilds, s.mockPrefs)
+	handler := handleUpdateSwitch(s.mockSwitches, mocks.NewMockSwitchImageStore(s.T()), s.mockBuilds, s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.UpdateSwitchInput{SwitchID: "sw-1", SwitchInput: validInput()})
 
 	s.Require().NoError(err)
@@ -578,7 +578,7 @@ func (s *HandleUpdateSwitchSuite) TestSubtractsCurrentBuilds() {
 func (s *HandleUpdateSwitchSuite) TestBuildsError_ReturnsErrorBeforeWrite() {
 	s.buildsErr = errors.New("boom")
 
-	handler := handleUpdateSwitch(s.mockSwitches, s.mockBuilds, s.mockPrefs)
+	handler := handleUpdateSwitch(s.mockSwitches, mocks.NewMockSwitchImageStore(s.T()), s.mockBuilds, s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.UpdateSwitchInput{SwitchID: "sw-1", SwitchInput: validInput()})
 
 	s.Require().EqualError(err, "failed to update switch")
@@ -589,7 +589,7 @@ func (s *HandleUpdateSwitchSuite) TestNotFound_ReturnsNotFound() {
 		Update(mock.Anything, mock.Anything).
 		Return(nil, repository.ErrNotFound)
 
-	handler := handleUpdateSwitch(s.mockSwitches, s.mockBuilds, s.mockPrefs)
+	handler := handleUpdateSwitch(s.mockSwitches, mocks.NewMockSwitchImageStore(s.T()), s.mockBuilds, s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.UpdateSwitchInput{
 		SwitchID:    "missing",
 		SwitchInput: validInput(),
@@ -937,7 +937,7 @@ func (s *HandleCreateSwitchSuite) TestReturnsOwnersCurrencyWithPrice() {
 	s.mockSwitches.EXPECT().Create(mock.Anything, mock.Anything).
 		Return(&repository.Switch{ID: "sw-1", Purchases: repository.BulkPurchases{{Price: &price}}}, nil)
 
-	handler := handleCreateSwitch(s.mockSwitches, s.mockPrefs)
+	handler := handleCreateSwitch(s.mockSwitches, mocks.NewMockSwitchImageStore(s.T()), s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.CreateSwitchInput{SwitchInput: validInput()})
 
 	s.Require().NoError(err)
@@ -949,7 +949,7 @@ func (s *HandleCreateSwitchSuite) TestPreferencesError_ReturnsErrorBeforeWrite()
 	s.mockPrefs.ExpectedCalls = nil
 	s.mockPrefs.EXPECT().GetPreferences(mock.Anything, callerID).Return(repository.ProfilePreferences{}, errors.New("boom"))
 
-	handler := handleCreateSwitch(s.mockSwitches, s.mockPrefs)
+	handler := handleCreateSwitch(s.mockSwitches, mocks.NewMockSwitchImageStore(s.T()), s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.CreateSwitchInput{SwitchInput: validInput()})
 
 	s.Require().EqualError(err, "failed to create switch")
@@ -960,7 +960,7 @@ func (s *HandleUpdateSwitchSuite) TestReturnsOwnersCurrencyWithPrice() {
 	s.mockSwitches.EXPECT().Update(mock.Anything, mock.Anything).
 		Return(&repository.Switch{ID: "sw-1", Purchases: repository.BulkPurchases{{Price: &price}}}, nil)
 
-	handler := handleUpdateSwitch(s.mockSwitches, s.mockBuilds, s.mockPrefs)
+	handler := handleUpdateSwitch(s.mockSwitches, mocks.NewMockSwitchImageStore(s.T()), s.mockBuilds, s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.UpdateSwitchInput{SwitchID: "sw-1", SwitchInput: validInput()})
 
 	s.Require().NoError(err)
@@ -972,7 +972,7 @@ func (s *HandleUpdateSwitchSuite) TestPreferencesError_ReturnsErrorBeforeWrite()
 	s.mockPrefs.ExpectedCalls = nil
 	s.mockPrefs.EXPECT().GetPreferences(mock.Anything, callerID).Return(repository.ProfilePreferences{}, errors.New("boom"))
 
-	handler := handleUpdateSwitch(s.mockSwitches, s.mockBuilds, s.mockPrefs)
+	handler := handleUpdateSwitch(s.mockSwitches, mocks.NewMockSwitchImageStore(s.T()), s.mockBuilds, s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.UpdateSwitchInput{SwitchID: "sw-1", SwitchInput: validInput()})
 
 	s.Require().EqualError(err, "failed to update switch")

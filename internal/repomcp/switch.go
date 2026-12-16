@@ -1,19 +1,27 @@
 package repomcp
 
 import (
+	"context"
+
 	"github.com/roguekeyboards/mykeebs-api/internal/availability"
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 	"github.com/roguekeyboards/mykeebs-api/internal/switchsplit"
 )
 
-// Switch maps repository.Switch to and from its MCP tool shape. ToMCP
-// reports only HasImage, never a signed URL.
-type Switch struct{}
+// Switch maps repository.Switch to and from its MCP tool shape.
+type Switch struct {
+	Images repository.SwitchImageStore
+}
 
 // ToMCP leaves out a material, force or spring group with no field set. It shows purchase
 // prices to the owner always, and to anyone else only if ownerPrefs.ShowPriceToOthers.
-func (s Switch) ToMCP(sw repository.Switch, isOwner bool, ownerPrefs repository.ProfilePreferences, usage availability.Usage) schema.Switch {
+func (s Switch) ToMCP(ctx context.Context, sw repository.Switch, isOwner bool, ownerPrefs repository.ProfilePreferences, usage availability.Usage) (schema.Switch, error) {
+	imgURL, err := imageURL(ctx, s.Images, sw.ImagePath, sw.ImageStatus)
+	if err != nil {
+		return schema.Switch{}, err
+	}
+
 	out := schema.Switch{
 		ID:                sw.ID,
 		Brand:             sw.Brand,
@@ -33,6 +41,7 @@ func (s Switch) ToMCP(sw repository.Switch, isOwner bool, ownerPrefs repository.
 		Notes:             sw.Notes,
 		Visibility:        ownerVisibility(sw.Visibility, isOwner),
 		HasImage:          sw.ImagePath != nil && sw.ImageStatus.VisibleTo(isOwner),
+		ImageURL:          imgURL,
 	}
 	if ownerPrefs.ShowPriceSingle(isOwner) {
 		out.TotalCost = sw.Purchases.TotalPrice()
@@ -40,7 +49,7 @@ func (s Switch) ToMCP(sw repository.Switch, isOwner bool, ownerPrefs repository.
 	out.Currency = ownerPrefs.CurrencyFor(out.TotalCost)
 	out.ImageStatus, out.ImageRejectionReason = imageStatusToMCP(sw.ImagePath != nil, sw.ImageStatus, sw.ImageRejectionReason, isOwner)
 
-	return out
+	return out, nil
 }
 
 // ToMCPSummary lifts the purchases' order_status out, and shows the price per

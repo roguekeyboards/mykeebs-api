@@ -3,10 +3,12 @@ package repomcp
 import (
 	"testing"
 
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
+	"github.com/roguekeyboards/mykeebs-api/internal/repository/mocks"
 )
 
 type ProfileMapperSuite struct {
@@ -31,7 +33,7 @@ func (s *ProfileMapperSuite) TestProfileToMCP_FullProfile() {
 		},
 	}
 
-	out := Profile{}.ToMCP(p, true)
+	out := must(Profile{Images: mocks.NewMockProfileImageStore(s.T())}.ToMCP(s.T().Context(), p, true))
 
 	s.Equal("alice", out.Username)
 	s.Equal("user-alice", out.UserID)
@@ -46,15 +48,19 @@ func (s *ProfileMapperSuite) TestProfileToMCP_FullProfile() {
 	s.False(out.HasAvatar)
 }
 
-func (s *ProfileMapperSuite) TestProfileToMCP_AvatarReportedAsBool() {
+func (s *ProfileMapperSuite) TestProfileToMCP_AvatarSigned() {
 	key := repository.ProfileImageKey("profiles/user-alice/avatar/up1")
-	out := Profile{}.ToMCP(repository.Profile{Username: "alice", AvatarPath: &key}, true)
+	images := mocks.NewMockProfileImageStore(s.T())
+	images.EXPECT().SignGet(mock.Anything, key).Return("https://img/avatar", nil)
+
+	out := must(Profile{Images: images}.ToMCP(s.T().Context(), repository.Profile{Username: "alice", AvatarPath: &key}, true))
 
 	s.True(out.HasAvatar)
+	s.Equal(new("https://img/avatar"), out.AvatarURL)
 }
 
 func (s *ProfileMapperSuite) TestProfileToMCP_EmptyLinks_Nil() {
-	out := Profile{}.ToMCP(repository.Profile{Username: "alice"}, true)
+	out := must(Profile{Images: mocks.NewMockProfileImageStore(s.T())}.ToMCP(s.T().Context(), repository.Profile{Username: "alice"}, true))
 
 	s.Nil(out.Links)
 }
@@ -113,17 +119,17 @@ func (s *ProfileMapperSuite) TestProfileToMCP_MapsPreferences() {
 		Preferences: repository.ProfilePreferences{Currency: "EUR", ShowPriceToMe: false, ShowPriceToOthers: true},
 	}
 
-	out := Profile{}.ToMCP(p, true)
+	out := must(Profile{Images: mocks.NewMockProfileImageStore(s.T())}.ToMCP(s.T().Context(), p, true))
 
 	s.Require().NotNil(out.Preferences)
 	s.Equal(schema.ProfilePreferences{Currency: "EUR", ShowPriceToMe: false, ShowPriceToOthers: true}, *out.Preferences)
 }
 
 func (s *ProfileMapperSuite) TestProfileToMCP_NonOwner_OmitsPreferences() {
-	out := Profile{}.ToMCP(repository.Profile{
+	out := must(Profile{Images: mocks.NewMockProfileImageStore(s.T())}.ToMCP(s.T().Context(), repository.Profile{
 		Username:    "alice",
 		Preferences: repository.ProfilePreferences{Currency: "EUR", ShowPriceToOthers: true},
-	}, false)
+	}, false))
 
 	s.Nil(out.Preferences)
 }

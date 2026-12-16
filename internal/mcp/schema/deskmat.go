@@ -20,7 +20,7 @@ type DeskmatSummary struct {
 	Name        string   `json:"name" jsonschema:"the deskmat's name"`
 	Material    *string  `json:"material,omitempty" jsonschema:"the deskmat's surface material, e.g. Cloth or Cork"`
 	OrderStatus *string  `json:"order_status,omitempty" jsonschema:"where the order stands, e.g. Ordered or Delivered"`
-	HasImages   bool     `json:"has_images" jsonschema:"whether this deskmat has any images you can see; call list_deskmat_images for their ids"`
+	HasImages   bool     `json:"has_images" jsonschema:"whether this deskmat has any images you can see; call list_deskmat_images for their ids and URLs"`
 	Price       *float64 `json:"price,omitempty" jsonschema:"price paid; present for the owner only if their show_price_to_me preference is set, and for any other caller only if the owner's show_price_to_others is"`
 	Currency    *string  `json:"currency,omitempty" jsonschema:"the owner's display currency (an ISO 4217 code) for price; present exactly when price is"`
 	Visibility  *string  `json:"visibility,omitempty" jsonschema:"who can read this deskmat: public, authenticated or private; only present for the deskmat's owner"`
@@ -84,7 +84,7 @@ type DeskmatInput struct {
 }
 
 // Deskmat reports HasImages rather than the image list; list_deskmat_images
-// returns their ids.
+// returns their ids and URLs.
 type Deskmat struct {
 	ID            string           `json:"id" jsonschema:"the deskmat's unique id"`
 	Brand         string           `json:"brand" jsonschema:"the deskmat's brand"`
@@ -98,7 +98,7 @@ type Deskmat struct {
 	Purchase      *DeskmatPurchase `json:"purchase,omitempty" jsonschema:"where it was bought and the order's status"`
 	Notes         *string          `json:"notes,omitempty" jsonschema:"free-form notes"`
 	Visibility    *string          `json:"visibility,omitempty" jsonschema:"who can read this deskmat: public, authenticated or private; only present for the deskmat's owner"`
-	HasImages     bool             `json:"has_images" jsonschema:"whether this deskmat has any images you can see; call list_deskmat_images for their ids"`
+	HasImages     bool             `json:"has_images" jsonschema:"whether this deskmat has any images you can see; call list_deskmat_images for their ids and URLs"`
 }
 
 // DeskmatPurchase is a deskmat's purchase and order lifecycle.
@@ -133,9 +133,10 @@ type ListDeskmatImagesOutput struct {
 	Images []DeskmatImage `json:"images" jsonschema:"the deskmat's images"`
 }
 
-// DeskmatImage is one image on file for a deskmat. It has no URL.
+// DeskmatImage is one image on file for a deskmat.
 type DeskmatImage struct {
 	ImageID         string  `json:"image_id" jsonschema:"the image's id"`
+	URL             *string `json:"url,omitempty" jsonschema:"a signed URL to download the image from, valid for 12 to 24 hours; don't store it. Absent unless the image is approved"`
 	Status          *string `json:"status,omitempty" jsonschema:"the image's moderation status: pending, approved or rejected; only present for the deskmat's owner"`
 	RejectionReason *string `json:"rejection_reason,omitempty" jsonschema:"why the image was rejected: a moderation label, not_webp, too_large (longest side over 2560px) or unprocessable; only present for the deskmat's owner"`
 }

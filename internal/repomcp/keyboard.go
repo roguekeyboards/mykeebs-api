@@ -1,13 +1,16 @@
 package repomcp
 
 import (
+	"context"
+
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// Keyboard maps repository.Keyboard to and from its MCP tool shape. ToMCP
-// reports only HasImages, never a signed URL.
-type Keyboard struct{}
+// Keyboard maps repository.Keyboard to and from its MCP tool shape.
+type Keyboard struct {
+	Images repository.KeyboardImageStore
+}
 
 // ToMCP shows prices (purchase.price, each part's purchase.price, total_cost) to the owner
 // always, and to anyone else only if ownerPrefs.ShowPriceToOthers.
@@ -57,18 +60,22 @@ func (k Keyboard) ToMCPSummary(kb repository.Keyboard, isOwner bool, ownerPrefs 
 
 // ImagesToMCP lists the keyboard's images the caller may see, in the
 // order they were added. Only the owner sees each one's status.
-func (k Keyboard) ImagesToMCP(kb repository.Keyboard, isOwner bool) []schema.KeyboardImage {
+func (k Keyboard) ImagesToMCP(ctx context.Context, kb repository.Keyboard, isOwner bool) ([]schema.KeyboardImage, error) {
 	out := []schema.KeyboardImage{}
 	for _, img := range repository.SortedKeyboardImages(kb.Images) {
 		if !img.Status.VisibleTo(isOwner) {
 			continue
 		}
-		entry := schema.KeyboardImage{ImageID: img.ImageID}
+		url, err := imageURL(ctx, k.Images, &img.Path, img.Status)
+		if err != nil {
+			return nil, err
+		}
+		entry := schema.KeyboardImage{ImageID: img.ImageID, URL: url}
 		entry.Status, entry.RejectionReason = imageStatusToMCP(true, img.Status, img.RejectionReason, isOwner)
 		out = append(out, entry)
 	}
 
-	return out
+	return out, nil
 }
 
 func (k Keyboard) designToMCP(d repository.KeyboardDesign) *schema.KeyboardDesign {
