@@ -89,7 +89,7 @@ type ArtisanInput struct {
 	Visibility  string                `json:"visibility" jsonschema:"who can read this artisan: public (anyone), authenticated (any signed-in user) or private (only you)"`
 }
 
-// Artisan reports HasImage rather than the image itself.
+// Artisan is an artisan keycap as the MCP tools return it.
 type Artisan struct {
 	ID          string           `json:"id" jsonschema:"the artisan's unique id"`
 	Maker       string           `json:"maker" jsonschema:"who made the artisan"`
@@ -105,6 +105,7 @@ type Artisan struct {
 	Notes       *string          `json:"notes,omitempty" jsonschema:"free-form notes"`
 	Visibility  *string          `json:"visibility,omitempty" jsonschema:"who can read this artisan: public, authenticated or private; only present for the artisan's owner"`
 	HasImage    bool             `json:"has_image" jsonschema:"whether this artisan has an image you can see"`
+	ImageURL    *string          `json:"image_url,omitempty" jsonschema:"a signed URL to download the image from, valid for 12 to 24 hours; don't store it. Absent unless the image is approved"`
 
 	ImageStatus          *string `json:"image_status,omitempty" jsonschema:"the image's moderation status: pending, approved or rejected; only present for the artisan's owner"`
 	ImageRejectionReason *string `json:"image_rejection_reason,omitempty" jsonschema:"why the image was rejected: a moderation label, not_webp, too_large (longest side over 2560px) or unprocessable; only present for the artisan's owner"`

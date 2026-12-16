@@ -22,12 +22,13 @@ func TestSwitches(t *testing.T) {
 
 type getOutput struct {
 	Switch struct {
-		ID         string `json:"id"`
-		Brand      string `json:"brand"`
-		Name       string `json:"name"`
-		Type       string `json:"type"`
-		Visibility string `json:"visibility"`
-		HasImage   bool   `json:"has_image"`
+		ID         string  `json:"id"`
+		Brand      string  `json:"brand"`
+		Name       string  `json:"name"`
+		Type       string  `json:"type"`
+		Visibility string  `json:"visibility"`
+		HasImage   bool    `json:"has_image"`
+		ImageURL   *string `json:"image_url"`
 		Spring     *struct {
 			Length *float64 `json:"length"`
 		} `json:"spring"`

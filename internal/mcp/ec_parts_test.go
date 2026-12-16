@@ -87,7 +87,7 @@ func (s *HandleGetECPartSuite) TestSucceeds() {
 		Return(&repository.ECPart{ID: "p1", PartType: repository.ECPartTypeSliders, Sliders: &repository.ECSliders{Stem: new(repository.ECSliderStemMX)}, Visibility: repository.VisibilityPrivate}, nil)
 	s.mockPrefs.EXPECT().GetPreferences(mock.Anything, callerID).Return(repository.ProfilePreferences{}, nil)
 
-	_, out, err := handleGetECPart(s.mockRepo, s.mockPrefs)(callerContext(s.T()), nil, schema.GetECPartInput{ECPartID: "p1"})
+	_, out, err := handleGetECPart(s.mockRepo, mocks.NewMockECPartImageStore(s.T()), s.mockPrefs)(callerContext(s.T()), nil, schema.GetECPartInput{ECPartID: "p1"})
 
 	s.Require().NoError(err)
 	s.Equal(&schema.ECSliders{Stem: new("MX")}, out.ECPart.Sliders)
@@ -97,7 +97,7 @@ func (s *HandleGetECPartSuite) TestOtherUsersPrivatePart_ReturnsNotFound() {
 	s.mockRepo.EXPECT().Get(mock.Anything, "other", "p1").
 		Return(&repository.ECPart{ID: "p1", Visibility: repository.VisibilityPrivate}, nil)
 
-	_, _, err := handleGetECPart(s.mockRepo, s.mockPrefs)(callerContext(s.T()), nil, schema.GetECPartInput{ECPartID: "p1", UserID: "other"})
+	_, _, err := handleGetECPart(s.mockRepo, mocks.NewMockECPartImageStore(s.T()), s.mockPrefs)(callerContext(s.T()), nil, schema.GetECPartInput{ECPartID: "p1", UserID: "other"})
 
 	s.ErrorIs(err, errECPartNotFound)
 }
@@ -130,7 +130,7 @@ func (s *HandleCreateECPartSuite) TestSucceeds() {
 		})).
 		RunAndReturn(func(_ context.Context, p repository.ECPart) (*repository.ECPart, error) { return &p, nil })
 
-	_, out, err := handleCreateECPart(s.mockRepo, s.mockPrefs)(callerContext(s.T()), nil, schema.CreateECPartInput{ECPartInput: validECPartInput()})
+	_, out, err := handleCreateECPart(s.mockRepo, mocks.NewMockECPartImageStore(s.T()), s.mockPrefs)(callerContext(s.T()), nil, schema.CreateECPartInput{ECPartInput: validECPartInput()})
 
 	s.Require().NoError(err)
 	s.NotEmpty(out.ECPart.ID)
@@ -147,7 +147,7 @@ func (s *HandleCreateECPartSuite) TestInvalidInputs_ReturnErrorsWithoutCreating(
 		in := validECPartInput()
 		tc.edit(&in)
 
-		_, _, err := handleCreateECPart(s.mockRepo, s.mockPrefs)(callerContext(s.T()), nil, schema.CreateECPartInput{ECPartInput: in})
+		_, _, err := handleCreateECPart(s.mockRepo, mocks.NewMockECPartImageStore(s.T()), s.mockPrefs)(callerContext(s.T()), nil, schema.CreateECPartInput{ECPartInput: in})
 
 		s.ErrorContains(err, tc.want, name)
 	}
@@ -157,7 +157,7 @@ func (s *HandleCreateECPartSuite) TestRepositoryError_ReturnsError() {
 	s.mockPrefs.EXPECT().GetPreferences(mock.Anything, callerID).Return(repository.ProfilePreferences{}, nil)
 	s.mockRepo.EXPECT().Create(mock.Anything, mock.Anything).Return(nil, errors.New("dynamodb down"))
 
-	_, _, err := handleCreateECPart(s.mockRepo, s.mockPrefs)(callerContext(s.T()), nil, schema.CreateECPartInput{ECPartInput: validECPartInput()})
+	_, _, err := handleCreateECPart(s.mockRepo, mocks.NewMockECPartImageStore(s.T()), s.mockPrefs)(callerContext(s.T()), nil, schema.CreateECPartInput{ECPartInput: validECPartInput()})
 
 	s.ErrorContains(err, "failed to create EC part")
 }
@@ -184,7 +184,7 @@ func (s *HandleUpdateECPartSuite) TestSucceeds() {
 		Update(mock.Anything, mock.MatchedBy(func(p repository.ECPart) bool { return p.ID == "p1" })).
 		RunAndReturn(func(_ context.Context, p repository.ECPart) (*repository.ECPart, error) { return &p, nil })
 
-	_, out, err := handleUpdateECPart(s.mockRepo, s.mockPrefs)(callerContext(s.T()), nil, schema.UpdateECPartInput{ECPartID: "p1", ECPartInput: validECPartInput()})
+	_, out, err := handleUpdateECPart(s.mockRepo, mocks.NewMockECPartImageStore(s.T()), s.mockPrefs)(callerContext(s.T()), nil, schema.UpdateECPartInput{ECPartID: "p1", ECPartInput: validECPartInput()})
 
 	s.Require().NoError(err)
 	s.Equal("p1", out.ECPart.ID)
@@ -194,7 +194,7 @@ func (s *HandleUpdateECPartSuite) TestNotFound_ReturnsMutationNotFound() {
 	s.mockPrefs.EXPECT().GetPreferences(mock.Anything, callerID).Return(repository.ProfilePreferences{}, nil)
 	s.mockRepo.EXPECT().Update(mock.Anything, mock.Anything).Return(nil, repository.ErrNotFound)
 
-	_, _, err := handleUpdateECPart(s.mockRepo, s.mockPrefs)(callerContext(s.T()), nil, schema.UpdateECPartInput{ECPartID: "p1", ECPartInput: validECPartInput()})
+	_, _, err := handleUpdateECPart(s.mockRepo, mocks.NewMockECPartImageStore(s.T()), s.mockPrefs)(callerContext(s.T()), nil, schema.UpdateECPartInput{ECPartID: "p1", ECPartInput: validECPartInput()})
 
 	s.ErrorIs(err, errMutationNotFound)
 }

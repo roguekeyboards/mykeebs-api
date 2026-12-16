@@ -7,10 +7,10 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// Deskmat maps repository.Deskmat to and from its MCP tool shape. ToMCP
-// reports only HasImages, never a signed URL.
+// Deskmat maps repository.Deskmat to and from its MCP tool shape.
 type Deskmat struct {
 	KeycapSetRepo repository.KeycapSetRepository
+	Images        repository.DeskmatImageStore
 }
 
 // ToMCP shows purchase.price to the owner always, and to anyone else only if
@@ -60,18 +60,22 @@ func (d Deskmat) ToMCPSummary(dm repository.Deskmat, isOwner bool, ownerPrefs re
 
 // ImagesToMCP lists the deskmat's images the caller may see, in the order
 // they were added. Only the owner sees each one's status.
-func (d Deskmat) ImagesToMCP(dm repository.Deskmat, isOwner bool) []schema.DeskmatImage {
+func (d Deskmat) ImagesToMCP(ctx context.Context, dm repository.Deskmat, isOwner bool) ([]schema.DeskmatImage, error) {
 	out := []schema.DeskmatImage{}
 	for _, img := range repository.SortedDeskmatImages(dm.Images) {
 		if !img.Status.VisibleTo(isOwner) {
 			continue
 		}
-		entry := schema.DeskmatImage{ImageID: img.ImageID}
+		url, err := imageURL(ctx, d.Images, &img.Path, img.Status)
+		if err != nil {
+			return nil, err
+		}
+		entry := schema.DeskmatImage{ImageID: img.ImageID, URL: url}
 		entry.Status, entry.RejectionReason = imageStatusToMCP(true, img.Status, img.RejectionReason, isOwner)
 		out = append(out, entry)
 	}
 
-	return out
+	return out, nil
 }
 
 func (d Deskmat) hasImages(dm repository.Deskmat, isOwner bool) bool {

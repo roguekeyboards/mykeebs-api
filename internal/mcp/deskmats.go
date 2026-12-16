@@ -51,7 +51,7 @@ var deleteDeskmatTool = &mcp.Tool{
 
 var listDeskmatImagesTool = &mcp.Tool{
 	Name:        "list_deskmat_images",
-	Description: "Lists the ids of a deskmat's images, e.g. for delete_deskmat_image. Its owner gets every image with its moderation status; anyone else gets approved images only.",
+	Description: "Lists a deskmat's images: each one's id, e.g. for delete_deskmat_image, and once approved a signed URL to download it. Its owner gets every image with its moderation status; anyone else gets approved images only.",
 }
 
 var addDeskmatImageTool = &mcp.Tool{
@@ -228,6 +228,7 @@ func handleDeleteDeskmat(
 
 func handleListDeskmatImages(
 	repo repository.DeskmatRepository,
+	images repository.DeskmatImageStore,
 ) mcp.ToolHandlerFor[schema.ListDeskmatImagesInput, schema.ListDeskmatImagesOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.ListDeskmatImagesInput) (*mcp.CallToolResult, schema.ListDeskmatImagesOutput, error) {
 		dm, err := ownedReadable(ctx, repo.Get, func(d repository.Deskmat) repository.Visibility { return d.Visibility },
@@ -236,9 +237,13 @@ func handleListDeskmatImages(
 			return nil, schema.ListDeskmatImagesOutput{}, err
 		}
 
-		images := repomcp.Deskmat{}.ImagesToMCP(*dm, authz.IsOwner(ctx, dm.UserID))
+		out, err := repomcp.Deskmat{Images: images}.ImagesToMCP(ctx, *dm, authz.IsOwner(ctx, dm.UserID))
+		if err != nil {
+			log.FromContext(ctx).Error("mapping deskmat images to MCP", log.Error, err, log.DeskmatID, in.DeskmatID)
+			return nil, schema.ListDeskmatImagesOutput{}, errors.New("failed to list deskmat images")
+		}
 
-		return nil, schema.ListDeskmatImagesOutput{Images: images}, nil
+		return nil, schema.ListDeskmatImagesOutput{Images: out}, nil
 	}
 }
 

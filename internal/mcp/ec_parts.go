@@ -99,6 +99,7 @@ func handleListECParts(
 
 func handleGetECPart(
 	repo repository.ECPartRepository,
+	images repository.ECPartImageStore,
 	prefs repository.PreferencesReader,
 ) mcp.ToolHandlerFor[schema.GetECPartInput, schema.GetECPartOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.GetECPartInput) (*mcp.CallToolResult, schema.GetECPartOutput, error) {
@@ -119,12 +120,19 @@ func handleGetECPart(
 			return nil, schema.GetECPartOutput{}, errors.New("failed to get EC part")
 		}
 
-		return nil, schema.GetECPartOutput{ECPart: repomcp.ECPart{}.ToMCP(*p, authz.IsOwner(ctx, ownerID), ownerPrefs)}, nil
+		out, err := repomcp.ECPart{Images: images}.ToMCP(ctx, *p, authz.IsOwner(ctx, ownerID), ownerPrefs)
+		if err != nil {
+			log.FromContext(ctx).Error("mapping EC part to MCP", log.Error, err, log.ECPartID, in.ECPartID)
+			return nil, schema.GetECPartOutput{}, errors.New("failed to get EC part")
+		}
+
+		return nil, schema.GetECPartOutput{ECPart: out}, nil
 	}
 }
 
 func handleCreateECPart(
 	repo repository.ECPartRepository,
+	images repository.ECPartImageStore,
 	prefs repository.PreferencesReader,
 ) mcp.ToolHandlerFor[schema.CreateECPartInput, schema.CreateECPartOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.CreateECPartInput) (*mcp.CallToolResult, schema.CreateECPartOutput, error) {
@@ -149,12 +157,19 @@ func handleCreateECPart(
 			return nil, schema.CreateECPartOutput{}, errors.New("failed to create EC part")
 		}
 
-		return nil, schema.CreateECPartOutput{ECPart: repomcp.ECPart{}.ToMCP(*created, true, ownerPrefs)}, nil
+		out, err := repomcp.ECPart{Images: images}.ToMCP(ctx, *created, true, ownerPrefs)
+		if err != nil {
+			log.FromContext(ctx).Error("mapping EC part to MCP", log.Error, err, log.ECPartID, created.ID)
+			return nil, schema.CreateECPartOutput{}, errors.New("failed to create EC part")
+		}
+
+		return nil, schema.CreateECPartOutput{ECPart: out}, nil
 	}
 }
 
 func handleUpdateECPart(
 	repo repository.ECPartRepository,
+	images repository.ECPartImageStore,
 	prefs repository.PreferencesReader,
 ) mcp.ToolHandlerFor[schema.UpdateECPartInput, schema.UpdateECPartOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.UpdateECPartInput) (*mcp.CallToolResult, schema.UpdateECPartOutput, error) {
@@ -175,7 +190,13 @@ func handleUpdateECPart(
 			return nil, schema.UpdateECPartOutput{}, mutErr
 		}
 
-		return nil, schema.UpdateECPartOutput{ECPart: repomcp.ECPart{}.ToMCP(*updated, true, ownerPrefs)}, nil
+		out, err := repomcp.ECPart{Images: images}.ToMCP(ctx, *updated, true, ownerPrefs)
+		if err != nil {
+			log.FromContext(ctx).Error("mapping EC part to MCP", log.Error, err, log.ECPartID, in.ECPartID)
+			return nil, schema.UpdateECPartOutput{}, errors.New("failed to update EC part")
+		}
+
+		return nil, schema.UpdateECPartOutput{ECPart: out}, nil
 	}
 }
 

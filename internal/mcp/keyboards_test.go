@@ -653,11 +653,37 @@ func (s *HandleListKeyboardImagesSuite) TestSucceeds() {
 			}),
 		}, nil)
 
-	handler := handleListKeyboardImages(s.mockRepo)
+	images := mocks.NewMockKeyboardImageStore(s.T())
+	images.EXPECT().SignGet(mock.Anything, repository.KeyboardImageKey("keyboards/caller-0001/kb-1/images/img-1")).Return("https://img/img-1", nil)
+	images.EXPECT().SignGet(mock.Anything, repository.KeyboardImageKey("keyboards/caller-0001/kb-1/images/img-2")).Return("https://img/img-2", nil)
+
+	handler := handleListKeyboardImages(s.mockRepo, images)
 	_, out, err := handler(callerContext(s.T()), nil, schema.ListKeyboardImagesInput{KeyboardID: "kb-1"})
 
 	s.Require().NoError(err)
-	s.Equal([]schema.KeyboardImage{{ImageID: "img-1"}, {ImageID: "img-2"}}, out.Images)
+	s.Equal([]schema.KeyboardImage{
+		{ImageID: "img-1", URL: new("https://img/img-1")},
+		{ImageID: "img-2", URL: new("https://img/img-2")},
+	}, out.Images)
+}
+
+func (s *HandleListKeyboardImagesSuite) TestSignFails_ReturnsError() {
+	s.mockRepo.EXPECT().
+		Get(mock.Anything, callerID, "kb-1").
+		Return(&repository.Keyboard{
+			ID:         "kb-1",
+			Visibility: repository.VisibilityPrivate,
+			Images: repository.KeyboardImagesMap([]repository.KeyboardImage{
+				{ImageID: "img-1", Path: "keyboards/caller-0001/kb-1/images/img-1"},
+			}),
+		}, nil)
+	images := mocks.NewMockKeyboardImageStore(s.T())
+	images.EXPECT().SignGet(mock.Anything, mock.Anything).Return("", errors.New("boom"))
+
+	handler := handleListKeyboardImages(s.mockRepo, images)
+	_, _, err := handler(callerContext(s.T()), nil, schema.ListKeyboardImagesInput{KeyboardID: "kb-1"})
+
+	s.Require().EqualError(err, "failed to list keyboard images")
 }
 
 func (s *HandleListKeyboardImagesSuite) TestKeyboardNotFound_ReturnsError() {
@@ -665,7 +691,7 @@ func (s *HandleListKeyboardImagesSuite) TestKeyboardNotFound_ReturnsError() {
 		Get(mock.Anything, callerID, "kb-1").
 		Return(nil, repository.ErrNotFound)
 
-	handler := handleListKeyboardImages(s.mockRepo)
+	handler := handleListKeyboardImages(s.mockRepo, mocks.NewMockKeyboardImageStore(s.T()))
 	_, _, err := handler(callerContext(s.T()), nil, schema.ListKeyboardImagesInput{KeyboardID: "kb-1"})
 
 	s.Require().ErrorIs(err, errKeyboardNotFound)

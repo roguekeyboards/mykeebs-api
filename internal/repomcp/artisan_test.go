@@ -28,7 +28,7 @@ func (s *ArtisanMCPSuite) SetupTest() {
 
 func (s *ArtisanMCPSuite) toMCP(isOwner bool) schema.Artisan {
 	s.keycapSets.EXPECT().Get(mock.Anything, "alice", "ks-1").Return(&repository.KeycapSet{ID: "ks-1"}, nil)
-	out, err := Artisan{KeycapSetRepo: s.keycapSets}.ToMCP(s.T().Context(), artisanFixture(), isOwner, repository.ProfilePreferences{Currency: "USD"}, availability.Usage{})
+	out, err := Artisan{KeycapSetRepo: s.keycapSets, Images: mocks.NewMockArtisanImageStore(s.T())}.ToMCP(s.T().Context(), artisanFixture(), isOwner, repository.ProfilePreferences{Currency: "USD"}, availability.Usage{})
 	s.Require().NoError(err)
 	return out
 }

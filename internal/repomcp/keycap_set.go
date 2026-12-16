@@ -1,24 +1,31 @@
 package repomcp
 
 import (
+	"context"
+
 	"github.com/roguekeyboards/mykeebs-api/internal/availability"
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
 // KeycapSet maps repository.KeycapSet to and from its MCP tool shape.
-// KitToMCP reports only HasImage, never a signed URL.
-type KeycapSet struct{}
+type KeycapSet struct {
+	Images repository.KeycapKitImageStore
+}
 
 // ToMCP shows each kit's purchase.price to the owner always, and to anyone else only if
 // ownerPrefs.ShowPriceToOthers.
-func (ks KeycapSet) ToMCP(set repository.KeycapSet, isOwner bool, ownerPrefs repository.ProfilePreferences, usage availability.Usage) schema.KeycapSet {
+func (ks KeycapSet) ToMCP(ctx context.Context, set repository.KeycapSet, isOwner bool, ownerPrefs repository.ProfilePreferences, usage availability.Usage) (schema.KeycapSet, error) {
 	var kits []schema.KeycapKit
 	if len(set.Kits) > 0 {
 		sorted := repository.SortedKits(set.Kits)
 		kits = make([]schema.KeycapKit, len(sorted))
 		for i, kit := range sorted {
-			kits[i] = ks.KitToMCP(kit, isOwner, ownerPrefs)
+			var err error
+			kits[i], err = ks.KitToMCP(ctx, kit, isOwner, ownerPrefs)
+			if err != nil {
+				return schema.KeycapSet{}, err
+			}
 		}
 	}
 
@@ -41,7 +48,7 @@ func (ks KeycapSet) ToMCP(set repository.KeycapSet, isOwner bool, ownerPrefs rep
 	}
 	out.Currency = ownerPrefs.CurrencyFor(out.TotalCost)
 
-	return out
+	return out, nil
 }
 
 // ToMCPSummary shows TotalCost per ownerPrefs.ShowPriceToMe (owner) or
@@ -83,16 +90,22 @@ func (ks KeycapSet) FromMCP(in schema.KeycapSetInput) repository.KeycapSet {
 }
 
 // KitToMCP maps a repository.KeycapKit to its MCP tool shape.
-func (ks KeycapSet) KitToMCP(k repository.KeycapKit, isOwner bool, ownerPrefs repository.ProfilePreferences) schema.KeycapKit {
+func (ks KeycapSet) KitToMCP(ctx context.Context, k repository.KeycapKit, isOwner bool, ownerPrefs repository.ProfilePreferences) (schema.KeycapKit, error) {
+	imgURL, err := imageURL(ctx, ks.Images, k.ImagePath, k.ImageStatus)
+	if err != nil {
+		return schema.KeycapKit{}, err
+	}
+
 	out := schema.KeycapKit{
 		KitID:    k.KitID,
 		Name:     k.Name,
 		HasImage: k.ImagePath != nil && k.ImageStatus.VisibleTo(isOwner),
+		ImageURL: imgURL,
 		Purchase: ks.kitPurchaseToMCP(k.Purchase, isOwner, ownerPrefs),
 	}
 	out.ImageStatus, out.ImageRejectionReason = imageStatusToMCP(k.ImagePath != nil, k.ImageStatus, k.ImageRejectionReason, isOwner)
 
-	return out
+	return out, nil
 }
 
 // KitFromMCP leaves KitID and ImagePath unset.

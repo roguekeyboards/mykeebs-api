@@ -63,6 +63,62 @@ var _ = Describe("Getting a switch over MCP", func() {
 			})
 		})
 
+		Context("given the caller owns a switch with an approved image", func() {
+			var imageKey string
+
+			BeforeEach(func(ctx SpecContext) {
+				var seedErr error
+				imageKey, seedErr = db.SeedDeliveredSwitchWithApprovedImage(ctx, ownerID, switchID)
+				Expect(seedErr).NotTo(HaveOccurred())
+			})
+
+			AfterEach(func(ctx SpecContext) {
+				Expect(db.DeleteSwitch(ctx, ownerID, switchID)).To(Succeed())
+			})
+
+			When("the get_switch tool is called", func() {
+				BeforeEach(func(ctx SpecContext) {
+					result, err = client.CallTool(ctx, "get_switch", map[string]any{"switch_id": switchID})
+				})
+
+				It("returns a signed image_url for the image", func() {
+					Expect(err).NotTo(HaveOccurred())
+					Expect(result.IsError).To(BeFalse())
+
+					out := api.DecodeStructured[getOutput](result)
+					Expect(out.Switch.HasImage).To(BeTrue())
+					Expect(out.Switch.ImageURL).NotTo(BeNil())
+					Expect(*out.Switch.ImageURL).To(ContainSubstring(imageKey))
+					Expect(*out.Switch.ImageURL).To(ContainSubstring("Signature="))
+				})
+			})
+		})
+
+		Context("given the caller owns a switch whose image is pending moderation", func() {
+			BeforeEach(func(ctx SpecContext) {
+				Expect(db.SeedSwitchWithModeratedImage(ctx, ownerID, switchID, "private", "pending", "")).To(Succeed())
+			})
+
+			AfterEach(func(ctx SpecContext) {
+				Expect(db.DeleteSwitch(ctx, ownerID, switchID)).To(Succeed())
+			})
+
+			When("the get_switch tool is called", func() {
+				BeforeEach(func(ctx SpecContext) {
+					result, err = client.CallTool(ctx, "get_switch", map[string]any{"switch_id": switchID})
+				})
+
+				It("reports the image with no image_url", func() {
+					Expect(err).NotTo(HaveOccurred())
+					Expect(result.IsError).To(BeFalse())
+
+					out := api.DecodeStructured[getOutput](result)
+					Expect(out.Switch.HasImage).To(BeTrue())
+					Expect(out.Switch.ImageURL).To(BeNil())
+				})
+			})
+		})
+
 		Context("given the caller owns the switch and has show_price_to_me false", func() {
 			var profileUsername string
 

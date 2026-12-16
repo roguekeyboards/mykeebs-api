@@ -116,6 +116,7 @@ func handleListSwitches(
 
 func handleGetSwitch(
 	repo repository.SwitchRepository,
+	images repository.SwitchImageStore,
 	buildRepo repository.BuildRepository,
 	prefs repository.PreferencesReader,
 ) mcp.ToolHandlerFor[schema.GetSwitchInput, schema.GetSwitchOutput] {
@@ -144,12 +145,19 @@ func handleGetSwitch(
 			return nil, schema.GetSwitchOutput{}, errors.New("failed to get switch")
 		}
 
-		return nil, schema.GetSwitchOutput{Switch: repomcp.Switch{}.ToMCP(*sw, isOwner, ownerPrefs, usage)}, nil
+		out, err := repomcp.Switch{Images: images}.ToMCP(ctx, *sw, isOwner, ownerPrefs, usage)
+		if err != nil {
+			log.FromContext(ctx).Error("mapping switch to MCP", log.Error, err, log.SwitchID, in.SwitchID)
+			return nil, schema.GetSwitchOutput{}, errors.New("failed to get switch")
+		}
+
+		return nil, schema.GetSwitchOutput{Switch: out}, nil
 	}
 }
 
 func handleCreateSwitch(
 	switchRepo repository.SwitchRepository,
+	images repository.SwitchImageStore,
 	prefs repository.PreferencesReader,
 ) mcp.ToolHandlerFor[schema.CreateSwitchInput, schema.CreateSwitchOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.CreateSwitchInput) (*mcp.CallToolResult, schema.CreateSwitchOutput, error) {
@@ -176,12 +184,19 @@ func handleCreateSwitch(
 		}
 
 		// No build can use a switch that didn't exist until now.
-		return nil, schema.CreateSwitchOutput{Switch: repomcp.Switch{}.ToMCP(*created, true, ownerPrefs, availability.Usage{})}, nil
+		out, err := repomcp.Switch{Images: images}.ToMCP(ctx, *created, true, ownerPrefs, availability.Usage{})
+		if err != nil {
+			log.FromContext(ctx).Error("mapping switch to MCP", log.Error, err, log.SwitchID, created.ID)
+			return nil, schema.CreateSwitchOutput{}, errors.New("failed to create switch")
+		}
+
+		return nil, schema.CreateSwitchOutput{Switch: out}, nil
 	}
 }
 
 func handleUpdateSwitch(
 	switchRepo repository.SwitchRepository,
+	images repository.SwitchImageStore,
 	buildRepo repository.BuildRepository,
 	prefs repository.PreferencesReader,
 ) mcp.ToolHandlerFor[schema.UpdateSwitchInput, schema.UpdateSwitchOutput] {
@@ -214,7 +229,13 @@ func handleUpdateSwitch(
 			return nil, schema.UpdateSwitchOutput{}, mutErr
 		}
 
-		return nil, schema.UpdateSwitchOutput{Switch: repomcp.Switch{}.ToMCP(*updated, true, ownerPrefs, usage)}, nil
+		out, err := repomcp.Switch{Images: images}.ToMCP(ctx, *updated, true, ownerPrefs, usage)
+		if err != nil {
+			log.FromContext(ctx).Error("mapping switch to MCP", log.Error, err, log.SwitchID, in.SwitchID)
+			return nil, schema.UpdateSwitchOutput{}, errors.New("failed to update switch")
+		}
+
+		return nil, schema.UpdateSwitchOutput{Switch: out}, nil
 	}
 }
 
@@ -377,6 +398,12 @@ func handleSplitSwitch(
 		}
 
 		// No build can use a switch that didn't exist until now.
-		return nil, schema.SplitSwitchOutput{Switch: repomcp.Switch{}.ToMCP(*created, true, ownerPrefs, availability.Usage{})}, nil
+		out, err := repomcp.Switch{Images: images}.ToMCP(ctx, *created, true, ownerPrefs, availability.Usage{})
+		if err != nil {
+			log.FromContext(ctx).Error("mapping switch to MCP", log.Error, err, log.SwitchID, created.ID)
+			return nil, schema.SplitSwitchOutput{}, errors.New("failed to split switch")
+		}
+
+		return nil, schema.SplitSwitchOutput{Switch: out}, nil
 	}
 }

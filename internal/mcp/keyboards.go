@@ -52,7 +52,7 @@ var deleteKeyboardTool = &mcp.Tool{
 
 var listKeyboardImagesTool = &mcp.Tool{
 	Name:        "list_keyboard_images",
-	Description: "Lists the ids of a keyboard's images, e.g. for delete_keyboard_image. Its owner gets every image with its moderation status; anyone else gets approved images only.",
+	Description: "Lists a keyboard's images: each one's id, e.g. for delete_keyboard_image, and once approved a signed URL to download it. Its owner gets every image with its moderation status; anyone else gets approved images only.",
 }
 
 var addKeyboardImageTool = &mcp.Tool{
@@ -216,6 +216,7 @@ func handleDeleteKeyboard(
 
 func handleListKeyboardImages(
 	repo repository.KeyboardRepository,
+	images repository.KeyboardImageStore,
 ) mcp.ToolHandlerFor[schema.ListKeyboardImagesInput, schema.ListKeyboardImagesOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.ListKeyboardImagesInput) (*mcp.CallToolResult, schema.ListKeyboardImagesOutput, error) {
 		kb, err := ownedReadable(ctx, repo.Get, func(k repository.Keyboard) repository.Visibility { return k.Visibility },
@@ -224,9 +225,13 @@ func handleListKeyboardImages(
 			return nil, schema.ListKeyboardImagesOutput{}, err
 		}
 
-		images := repomcp.Keyboard{}.ImagesToMCP(*kb, authz.IsOwner(ctx, kb.UserID))
+		out, err := repomcp.Keyboard{Images: images}.ImagesToMCP(ctx, *kb, authz.IsOwner(ctx, kb.UserID))
+		if err != nil {
+			log.FromContext(ctx).Error("mapping keyboard images to MCP", log.Error, err, log.KeyboardID, in.KeyboardID)
+			return nil, schema.ListKeyboardImagesOutput{}, errors.New("failed to list keyboard images")
+		}
 
-		return nil, schema.ListKeyboardImagesOutput{Images: images}, nil
+		return nil, schema.ListKeyboardImagesOutput{Images: out}, nil
 	}
 }
 

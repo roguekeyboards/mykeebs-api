@@ -35,7 +35,7 @@ func (s *HandleGetProfileSuite) TestDiscoverableByID_Returned() {
 	s.mockRepo.EXPECT().Get(mock.Anything, "user-alice").
 		Return(&repository.Profile{OwnerID: "user-alice", Username: "alice", Discoverable: true, Bio: sp("keebs")}, nil)
 
-	handler := handleGetProfile(s.mockRepo)
+	handler := handleGetProfile(s.mockRepo, mocks.NewMockProfileImageStore(s.T()))
 	_, out, err := handler(callerContext(s.T()), nil, schema.GetProfileInput{Identifier: "user-alice"})
 
 	s.Require().NoError(err)
@@ -53,7 +53,7 @@ func (s *HandleGetProfileSuite) TestDiscoverableByUsername_Returned() {
 	s.mockRepo.EXPECT().Get(mock.Anything, "user-alice").
 		Return(&repository.Profile{OwnerID: "user-alice", Username: "alice", Discoverable: true}, nil)
 
-	handler := handleGetProfile(s.mockRepo)
+	handler := handleGetProfile(s.mockRepo, mocks.NewMockProfileImageStore(s.T()))
 	_, out, err := handler(callerContext(s.T()), nil, schema.GetProfileInput{Identifier: "alice"})
 
 	s.Require().NoError(err)
@@ -68,7 +68,7 @@ func (s *HandleGetProfileSuite) TestNonDiscoverable_Owner_Returned() {
 			Preferences: repository.ProfilePreferences{Currency: "EUR"},
 		}, nil)
 
-	handler := handleGetProfile(s.mockRepo)
+	handler := handleGetProfile(s.mockRepo, mocks.NewMockProfileImageStore(s.T()))
 	_, out, err := handler(ctx, nil, schema.GetProfileInput{Identifier: "user-alice"})
 
 	s.Require().NoError(err)
@@ -81,7 +81,7 @@ func (s *HandleGetProfileSuite) TestNonDiscoverable_OtherCaller_NotFoundError() 
 	s.mockRepo.EXPECT().Get(mock.Anything, "user-alice").
 		Return(&repository.Profile{OwnerID: "user-alice", Username: "alice", Discoverable: false}, nil)
 
-	handler := handleGetProfile(s.mockRepo)
+	handler := handleGetProfile(s.mockRepo, mocks.NewMockProfileImageStore(s.T()))
 	_, _, err := handler(callerContext(s.T()), nil, schema.GetProfileInput{Identifier: "user-alice"})
 
 	s.Require().ErrorIs(err, errProfileNotFound)
@@ -91,7 +91,7 @@ func (s *HandleGetProfileSuite) TestNoSuchProfile_NotFoundError() {
 	s.mockRepo.EXPECT().Get(mock.Anything, "ghost").Return(nil, repository.ErrNotFound)
 	s.mockRepo.EXPECT().ResolveUsername(mock.Anything, "ghost").Return("", repository.ErrNotFound)
 
-	handler := handleGetProfile(s.mockRepo)
+	handler := handleGetProfile(s.mockRepo, mocks.NewMockProfileImageStore(s.T()))
 	_, _, err := handler(callerContext(s.T()), nil, schema.GetProfileInput{Identifier: "ghost"})
 
 	s.Require().ErrorIs(err, errProfileNotFound)
@@ -100,7 +100,7 @@ func (s *HandleGetProfileSuite) TestNoSuchProfile_NotFoundError() {
 func (s *HandleGetProfileSuite) TestStoreError_GenericError() {
 	s.mockRepo.EXPECT().Get(mock.Anything, "user-alice").Return(nil, errors.New("dynamo down"))
 
-	handler := handleGetProfile(s.mockRepo)
+	handler := handleGetProfile(s.mockRepo, mocks.NewMockProfileImageStore(s.T()))
 	_, _, err := handler(callerContext(s.T()), nil, schema.GetProfileInput{Identifier: "user-alice"})
 
 	s.Require().Error(err)
@@ -128,7 +128,7 @@ func (s *HandleCreateProfileSuite) SetupTest() {
 }
 
 func (s *HandleCreateProfileSuite) call(in schema.CreateProfileInput) (schema.CreateProfileOutput, error) {
-	_, out, err := handleCreateProfile(s.mockRepo)(callerContext(s.T()), nil, in)
+	_, out, err := handleCreateProfile(s.mockRepo, mocks.NewMockProfileImageStore(s.T()))(callerContext(s.T()), nil, in)
 	return out, err
 }
 
@@ -213,7 +213,7 @@ func (s *HandleUpdateProfileSuite) SetupTest() {
 }
 
 func (s *HandleUpdateProfileSuite) call(in schema.UpdateProfileInput) (schema.UpdateProfileOutput, error) {
-	_, out, err := handleUpdateProfile(s.mockRepo)(callerContext(s.T()), nil, in)
+	_, out, err := handleUpdateProfile(s.mockRepo, mocks.NewMockProfileImageStore(s.T()))(callerContext(s.T()), nil, in)
 	return out, err
 }
 

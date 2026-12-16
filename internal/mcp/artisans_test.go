@@ -106,7 +106,7 @@ func TestHandleGetArtisanSuite(t *testing.T) {
 }
 
 func (s *HandleGetArtisanSuite) get() (schema.GetArtisanOutput, error) {
-	_, out, err := handleGetArtisan(s.repo, s.keycapSets, s.builds, s.prefs)(callerContext(s.T()), nil, schema.GetArtisanInput{ArtisanID: "a1"})
+	_, out, err := handleGetArtisan(s.repo, s.images, s.keycapSets, s.builds, s.prefs)(callerContext(s.T()), nil, schema.GetArtisanInput{ArtisanID: "a1"})
 	return out, err
 }
 
@@ -159,7 +159,7 @@ func TestHandleCreateArtisanSuite(t *testing.T) {
 }
 
 func (s *HandleCreateArtisanSuite) create(in schema.ArtisanInput) (schema.CreateArtisanOutput, error) {
-	_, out, err := handleCreateArtisan(s.repo, s.keycapSets, s.prefs)(callerContext(s.T()), nil, schema.CreateArtisanInput{ArtisanInput: in})
+	_, out, err := handleCreateArtisan(s.repo, s.images, s.keycapSets, s.prefs)(callerContext(s.T()), nil, schema.CreateArtisanInput{ArtisanInput: in})
 	return out, err
 }
 
@@ -217,7 +217,7 @@ func (s *HandleUpdateArtisanSuite) TestNotFound_ReturnsError() {
 	s.noPrefs()
 	s.repo.EXPECT().Update(mock.Anything, mock.MatchedBy(func(a repository.Artisan) bool { return a.ID == "a1" })).Return(nil, repository.ErrNotFound)
 
-	_, _, err := handleUpdateArtisan(s.repo, s.keycapSets, s.builds, s.prefs)(callerContext(s.T()), nil, schema.UpdateArtisanInput{
+	_, _, err := handleUpdateArtisan(s.repo, s.images, s.keycapSets, s.builds, s.prefs)(callerContext(s.T()), nil, schema.UpdateArtisanInput{
 		ArtisanID: "a1", ArtisanInput: schema.ArtisanInput{Maker: "Rama Works", Name: "Enter", Visibility: "public"},
 	})
 

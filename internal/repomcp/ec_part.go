@@ -1,16 +1,25 @@
 package repomcp
 
 import (
+	"context"
+
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
 // ECPart maps repository.ECPart to and from its MCP tool shape.
-type ECPart struct{}
+type ECPart struct {
+	Images repository.ECPartImageStore
+}
 
 // ToMCP shows purchase prices to the owner always, and to anyone else only if
 // ownerPrefs.ShowPriceToOthers.
-func (e ECPart) ToMCP(p repository.ECPart, isOwner bool, ownerPrefs repository.ProfilePreferences) schema.ECPart {
+func (e ECPart) ToMCP(ctx context.Context, p repository.ECPart, isOwner bool, ownerPrefs repository.ProfilePreferences) (schema.ECPart, error) {
+	imgURL, err := imageURL(ctx, e.Images, p.ImagePath, p.ImageStatus)
+	if err != nil {
+		return schema.ECPart{}, err
+	}
+
 	out := schema.ECPart{
 		ID:            p.ID,
 		Brand:         p.Brand,
@@ -27,6 +36,7 @@ func (e ECPart) ToMCP(p repository.ECPart, isOwner bool, ownerPrefs repository.P
 		Notes:         p.Notes,
 		Visibility:    ownerVisibility(p.Visibility, isOwner),
 		HasImage:      p.ImagePath != nil && p.ImageStatus.VisibleTo(isOwner),
+		ImageURL:      imgURL,
 	}
 	if ownerPrefs.ShowPriceSingle(isOwner) {
 		out.TotalCost = p.Purchases.TotalPrice()
@@ -34,7 +44,7 @@ func (e ECPart) ToMCP(p repository.ECPart, isOwner bool, ownerPrefs repository.P
 	out.Currency = ownerPrefs.CurrencyFor(out.TotalCost)
 	out.ImageStatus, out.ImageRejectionReason = imageStatusToMCP(p.ImagePath != nil, p.ImageStatus, p.ImageRejectionReason, isOwner)
 
-	return out
+	return out, nil
 }
 
 // ToMCPSummary shows the price per [repository.ProfilePreferences.ShowPriceSummary].

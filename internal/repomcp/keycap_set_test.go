@@ -3,11 +3,13 @@ package repomcp
 import (
 	"testing"
 
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/roguekeyboards/mykeebs-api/internal/availability"
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
+	"github.com/roguekeyboards/mykeebs-api/internal/repository/mocks"
 )
 
 type KeycapSetToMCPSuite struct {
@@ -25,8 +27,10 @@ func (s *KeycapSetToMCPSuite) TestMapsAllFields() {
 	notes := "grail set"
 	imagePath := repository.KeycapKitImageKey("keycap-sets/u-1/ks-1/kits/kit-1/image/up1")
 	vendor := "Amazon"
+	images := mocks.NewMockKeycapKitImageStore(s.T())
+	images.EXPECT().SignGet(mock.Anything, imagePath).Return("https://img/kit-1", nil)
 
-	out := KeycapSet{}.ToMCP(repository.KeycapSet{
+	out, err := KeycapSet{Images: images}.ToMCP(s.T().Context(), repository.KeycapSet{
 		ID:           "ks-1",
 		Brand:        "GMK",
 		Name:         "Olivia",
@@ -45,6 +49,7 @@ func (s *KeycapSetToMCPSuite) TestMapsAllFields() {
 			"kit-2": {KitID: "kit-2", Name: "Novelties"},
 		},
 	}, true, repository.ProfilePreferences{}, availability.Usage{})
+	s.Require().NoError(err)
 
 	s.Equal("ks-1", out.ID)
 	s.Equal("GMK", out.Brand)
@@ -58,16 +63,19 @@ func (s *KeycapSetToMCPSuite) TestMapsAllFields() {
 
 	s.Equal("kit-1", out.Kits[0].KitID)
 	s.True(out.Kits[0].HasImage)
+	s.Equal(new("https://img/kit-1"), out.Kits[0].ImageURL)
 	s.Require().NotNil(out.Kits[0].Purchase)
 	s.Equal("Amazon", *out.Kits[0].Purchase.Vendor)
 
 	s.Equal("kit-2", out.Kits[1].KitID)
 	s.False(out.Kits[1].HasImage)
+	s.Nil(out.Kits[1].ImageURL)
 	s.Nil(out.Kits[1].Purchase)
 }
 
 func (s *KeycapSetToMCPSuite) TestNonOwner_OmitsVisibility() {
-	out := KeycapSet{}.ToMCP(repository.KeycapSet{ID: "ks-1", Visibility: repository.VisibilityPublic}, false, repository.ProfilePreferences{}, availability.Usage{})
+	out, err := KeycapSet{Images: mocks.NewMockKeycapKitImageStore(s.T())}.ToMCP(s.T().Context(), repository.KeycapSet{ID: "ks-1", Visibility: repository.VisibilityPublic}, false, repository.ProfilePreferences{}, availability.Usage{})
+	s.Require().NoError(err)
 
 	s.Nil(out.Visibility)
 }
@@ -75,12 +83,13 @@ func (s *KeycapSetToMCPSuite) TestNonOwner_OmitsVisibility() {
 func (s *KeycapSetToMCPSuite) TestPrimaryKitID_StillExists_IsPreserved() {
 	kitID := "kit-1"
 
-	out := KeycapSet{}.ToMCP(repository.KeycapSet{
+	out, err := KeycapSet{Images: mocks.NewMockKeycapKitImageStore(s.T())}.ToMCP(s.T().Context(), repository.KeycapSet{
 		ID:           "ks-1",
 		Visibility:   repository.VisibilityPrivate,
 		PrimaryKitID: &kitID,
 		Kits:         map[string]repository.KeycapKit{"kit-1": {KitID: "kit-1", Name: "Base"}},
 	}, true, repository.ProfilePreferences{}, availability.Usage{})
+	s.Require().NoError(err)
 
 	s.Require().NotNil(out.PrimaryKitID)
 	s.Equal("kit-1", *out.PrimaryKitID)
@@ -89,18 +98,19 @@ func (s *KeycapSetToMCPSuite) TestPrimaryKitID_StillExists_IsPreserved() {
 func (s *KeycapSetToMCPSuite) TestPrimaryKitID_KitDeleted_IsNil() {
 	dangling := "no-longer-a-kit"
 
-	out := KeycapSet{}.ToMCP(repository.KeycapSet{
+	out, err := KeycapSet{Images: mocks.NewMockKeycapKitImageStore(s.T())}.ToMCP(s.T().Context(), repository.KeycapSet{
 		ID:           "ks-1",
 		Visibility:   repository.VisibilityPrivate,
 		PrimaryKitID: &dangling,
 		Kits:         map[string]repository.KeycapKit{"kit-1": {KitID: "kit-1", Name: "Base"}},
 	}, true, repository.ProfilePreferences{}, availability.Usage{})
+	s.Require().NoError(err)
 
 	s.Nil(out.PrimaryKitID)
 }
 
 func (s *KeycapSetToMCPSuite) TestKits_ListedInSeqOrder() {
-	out := KeycapSet{}.ToMCP(repository.KeycapSet{
+	out, err := KeycapSet{Images: mocks.NewMockKeycapKitImageStore(s.T())}.ToMCP(s.T().Context(), repository.KeycapSet{
 		ID:         "ks-1",
 		Visibility: repository.VisibilityPrivate,
 		Kits: map[string]repository.KeycapKit{
@@ -108,6 +118,7 @@ func (s *KeycapSetToMCPSuite) TestKits_ListedInSeqOrder() {
 			"zzz": {KitID: "zzz", Name: "Added first", Seq: 10},
 		},
 	}, true, repository.ProfilePreferences{}, availability.Usage{})
+	s.Require().NoError(err)
 
 	s.Require().Len(out.Kits, 2)
 	s.Equal("zzz", out.Kits[0].KitID)
@@ -118,7 +129,7 @@ func (s *KeycapSetToMCPSuite) TestOrderStatus_SetsAggregateFromKits() {
 	ordered := "Ordered"
 	shipped := "Shipped"
 
-	out := KeycapSet{}.ToMCP(repository.KeycapSet{
+	out, err := KeycapSet{Images: mocks.NewMockKeycapKitImageStore(s.T())}.ToMCP(s.T().Context(), repository.KeycapSet{
 		ID:         "ks-1",
 		Visibility: repository.VisibilityPrivate,
 		Kits: map[string]repository.KeycapKit{
@@ -126,13 +137,15 @@ func (s *KeycapSetToMCPSuite) TestOrderStatus_SetsAggregateFromKits() {
 			"kit-2": {KitID: "kit-2", Purchase: repository.KeycapKitPurchase{OrderStatus: &ordered}},
 		},
 	}, true, repository.ProfilePreferences{}, availability.Usage{})
+	s.Require().NoError(err)
 
 	s.Require().NotNil(out.OrderStatus)
 	s.Equal("Ordered", *out.OrderStatus)
 }
 
 func (s *KeycapSetToMCPSuite) TestNilKits_MapsToNilSlice() {
-	out := KeycapSet{}.ToMCP(repository.KeycapSet{ID: "ks-1", Visibility: repository.VisibilityPrivate}, true, repository.ProfilePreferences{}, availability.Usage{})
+	out, err := KeycapSet{Images: mocks.NewMockKeycapKitImageStore(s.T())}.ToMCP(s.T().Context(), repository.KeycapSet{ID: "ks-1", Visibility: repository.VisibilityPrivate}, true, repository.ProfilePreferences{}, availability.Usage{})
+	s.Require().NoError(err)
 
 	s.Nil(out.Kits)
 }
@@ -141,13 +154,14 @@ func (s *KeycapSetToMCPSuite) TestNonOwnerShowPriceToOthersFalse_OmitsKitPriceKe
 	vendor := "Amazon"
 	price := 120.0
 
-	out := KeycapSet{}.ToMCP(repository.KeycapSet{
+	out, err := KeycapSet{Images: mocks.NewMockKeycapKitImageStore(s.T())}.ToMCP(s.T().Context(), repository.KeycapSet{
 		ID:         "ks-1",
 		Visibility: repository.VisibilityPublic,
 		Kits: map[string]repository.KeycapKit{
 			"kit-1": {KitID: "kit-1", Name: "Base", Purchase: repository.KeycapKitPurchase{Vendor: &vendor, Price: &price}},
 		},
 	}, false, repository.ProfilePreferences{ShowPriceToOthers: false}, availability.Usage{})
+	s.Require().NoError(err)
 
 	s.Require().Len(out.Kits, 1)
 	s.Require().NotNil(out.Kits[0].Purchase)
@@ -158,13 +172,14 @@ func (s *KeycapSetToMCPSuite) TestNonOwnerShowPriceToOthersFalse_OmitsKitPriceKe
 func (s *KeycapSetToMCPSuite) TestNonOwnerShowPriceToOthersTrue_IncludesKitPrice() {
 	price := 120.0
 
-	out := KeycapSet{}.ToMCP(repository.KeycapSet{
+	out, err := KeycapSet{Images: mocks.NewMockKeycapKitImageStore(s.T())}.ToMCP(s.T().Context(), repository.KeycapSet{
 		ID:         "ks-1",
 		Visibility: repository.VisibilityPublic,
 		Kits: map[string]repository.KeycapKit{
 			"kit-1": {KitID: "kit-1", Name: "Base", Purchase: repository.KeycapKitPurchase{Price: &price}},
 		},
 	}, false, repository.ProfilePreferences{ShowPriceToOthers: true}, availability.Usage{})
+	s.Require().NoError(err)
 
 	s.Require().Len(out.Kits, 1)
 	s.Require().NotNil(out.Kits[0].Purchase)
@@ -175,13 +190,14 @@ func (s *KeycapSetToMCPSuite) TestNonOwnerShowPriceToOthersTrue_IncludesKitPrice
 func (s *KeycapSetToMCPSuite) TestOwner_AlwaysIncludesKitPriceRegardlessOfShowPriceToMe() {
 	price := 120.0
 
-	out := KeycapSet{}.ToMCP(repository.KeycapSet{
+	out, err := KeycapSet{Images: mocks.NewMockKeycapKitImageStore(s.T())}.ToMCP(s.T().Context(), repository.KeycapSet{
 		ID:         "ks-1",
 		Visibility: repository.VisibilityPublic,
 		Kits: map[string]repository.KeycapKit{
 			"kit-1": {KitID: "kit-1", Name: "Base", Purchase: repository.KeycapKitPurchase{Price: &price}},
 		},
 	}, true, repository.ProfilePreferences{ShowPriceToMe: false}, availability.Usage{})
+	s.Require().NoError(err)
 
 	s.Require().Len(out.Kits, 1)
 	s.Require().NotNil(out.Kits[0].Purchase)
@@ -314,7 +330,8 @@ func (s *KeycapSetToMCPSuite) TestKeycapSetToMCPSummary_NonOwnerShowPriceToOther
 }
 
 func (s *KeycapSetToMCPSuite) TestKeycapKitToMCP_NoPurchaseFields_OmitsPurchase() {
-	out := KeycapSet{}.KitToMCP(repository.KeycapKit{KitID: "kit-1", Name: "Base"}, true, repository.ProfilePreferences{Currency: "EUR"})
+	out, err := KeycapSet{Images: mocks.NewMockKeycapKitImageStore(s.T())}.KitToMCP(s.T().Context(), repository.KeycapKit{KitID: "kit-1", Name: "Base"}, true, repository.ProfilePreferences{Currency: "EUR"})
+	s.Require().NoError(err)
 
 	s.Equal("kit-1", out.KitID)
 	s.False(out.HasImage)
@@ -322,11 +339,12 @@ func (s *KeycapSetToMCPSuite) TestKeycapKitToMCP_NoPurchaseFields_OmitsPurchase(
 }
 
 func (s *KeycapSetToMCPSuite) TestKeycapKitToMCP_OnlyEstimatedDeliveryDate_KeepsPurchase() {
-	out := KeycapSet{}.KitToMCP(repository.KeycapKit{
+	out, err := KeycapSet{Images: mocks.NewMockKeycapKitImageStore(s.T())}.KitToMCP(s.T().Context(), repository.KeycapKit{
 		KitID:    "kit-1",
 		Name:     "Base",
 		Purchase: repository.KeycapKitPurchase{EstimatedDeliveryDate: new("2026-12-31")},
 	}, true, repository.ProfilePreferences{})
+	s.Require().NoError(err)
 
 	s.Require().NotNil(out.Purchase)
 	s.Equal(new("2026-12-31"), out.Purchase.EstimatedDeliveryDate)
@@ -336,11 +354,12 @@ func (s *KeycapSetToMCPSuite) TestKeycapKitToMCP_NonOwnerShowPriceToOthersFalse_
 	vendor := "Amazon"
 	price := 120.0
 
-	out := KeycapSet{}.KitToMCP(repository.KeycapKit{
+	out, err := KeycapSet{Images: mocks.NewMockKeycapKitImageStore(s.T())}.KitToMCP(s.T().Context(), repository.KeycapKit{
 		KitID:    "kit-1",
 		Name:     "Base",
 		Purchase: repository.KeycapKitPurchase{Vendor: &vendor, Price: &price},
 	}, false, repository.ProfilePreferences{Currency: "EUR"})
+	s.Require().NoError(err)
 
 	s.Require().NotNil(out.Purchase)
 	s.Nil(out.Purchase.Price)
@@ -351,11 +370,12 @@ func (s *KeycapSetToMCPSuite) TestKeycapKitToMCP_NonOwnerShowPriceToOthersFalse_
 func (s *KeycapSetToMCPSuite) TestKeycapKitToMCP_Owner_IncludesPrice() {
 	price := 120.0
 
-	out := KeycapSet{}.KitToMCP(repository.KeycapKit{
+	out, err := KeycapSet{Images: mocks.NewMockKeycapKitImageStore(s.T())}.KitToMCP(s.T().Context(), repository.KeycapKit{
 		KitID:    "kit-1",
 		Name:     "Base",
 		Purchase: repository.KeycapKitPurchase{Price: &price},
 	}, true, repository.ProfilePreferences{Currency: "EUR"})
+	s.Require().NoError(err)
 
 	s.Require().NotNil(out.Purchase)
 	s.Require().NotNil(out.Purchase.Price)
@@ -449,21 +469,24 @@ func pricedMCPKeycapSet() repository.KeycapSet {
 }
 
 func (s *KeycapSetToMCPSuite) TestToMCP_Owner_IncludesTotalCostRegardlessOfShowPriceToMe() {
-	out := KeycapSet{}.ToMCP(pricedMCPKeycapSet(), true, repository.ProfilePreferences{Currency: "EUR", ShowPriceToMe: false}, availability.Usage{})
+	out, err := KeycapSet{Images: mocks.NewMockKeycapKitImageStore(s.T())}.ToMCP(s.T().Context(), pricedMCPKeycapSet(), true, repository.ProfilePreferences{Currency: "EUR", ShowPriceToMe: false}, availability.Usage{})
+	s.Require().NoError(err)
 
 	s.Equal(new(155.0), out.TotalCost)
 	s.Equal(new("EUR"), out.Currency)
 }
 
 func (s *KeycapSetToMCPSuite) TestToMCP_NonOwnerShowPriceToOthersTrue_IncludesTotalCost() {
-	out := KeycapSet{}.ToMCP(pricedMCPKeycapSet(), false, repository.ProfilePreferences{Currency: "EUR", ShowPriceToOthers: true}, availability.Usage{})
+	out, err := KeycapSet{Images: mocks.NewMockKeycapKitImageStore(s.T())}.ToMCP(s.T().Context(), pricedMCPKeycapSet(), false, repository.ProfilePreferences{Currency: "EUR", ShowPriceToOthers: true}, availability.Usage{})
+	s.Require().NoError(err)
 
 	s.Equal(new(155.0), out.TotalCost)
 	s.Equal(new("EUR"), out.Currency)
 }
 
 func (s *KeycapSetToMCPSuite) TestToMCP_NonOwnerShowPriceToOthersFalse_OmitsTotalCost() {
-	out := KeycapSet{}.ToMCP(pricedMCPKeycapSet(), false, repository.ProfilePreferences{Currency: "EUR"}, availability.Usage{})
+	out, err := KeycapSet{Images: mocks.NewMockKeycapKitImageStore(s.T())}.ToMCP(s.T().Context(), pricedMCPKeycapSet(), false, repository.ProfilePreferences{Currency: "EUR"}, availability.Usage{})
+	s.Require().NoError(err)
 
 	s.Nil(out.TotalCost)
 	s.Nil(out.Currency)

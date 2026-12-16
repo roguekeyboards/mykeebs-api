@@ -8,16 +8,20 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-// Artisan maps repository.Artisan to and from its MCP tool shape. ToMCP
-// reports only HasImage, never a signed URL.
+// Artisan maps repository.Artisan to and from its MCP tool shape.
 type Artisan struct {
 	KeycapSetRepo repository.KeycapSetRepository
+	Images        repository.ArtisanImageStore
 }
 
 // ToMCP shows purchase.price to the owner always, and to anyone else only if
 // ownerPrefs.ShowPriceToOthers. KeycapSetID is left out when that set no longer exists.
 func (a Artisan) ToMCP(ctx context.Context, art repository.Artisan, isOwner bool, ownerPrefs repository.ProfilePreferences, usage availability.Usage) (schema.Artisan, error) {
 	keycapSetID, err := keycapSetIDToMCP(ctx, a.KeycapSetRepo, art.UserID, art.KeycapSetID)
+	if err != nil {
+		return schema.Artisan{}, err
+	}
+	imgURL, err := imageURL(ctx, a.Images, art.ImagePath, art.ImageStatus)
 	if err != nil {
 		return schema.Artisan{}, err
 	}
@@ -37,6 +41,7 @@ func (a Artisan) ToMCP(ctx context.Context, art repository.Artisan, isOwner bool
 		Notes:       art.Notes,
 		Visibility:  ownerVisibility(art.Visibility, isOwner),
 		HasImage:    art.ImagePath != nil && art.ImageStatus.VisibleTo(isOwner),
+		ImageURL:    imgURL,
 	}
 	out.ImageStatus, out.ImageRejectionReason = imageStatusToMCP(art.ImagePath != nil, art.ImageStatus, art.ImageRejectionReason, isOwner)
 

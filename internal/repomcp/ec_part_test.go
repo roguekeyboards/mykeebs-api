@@ -7,6 +7,7 @@ import (
 
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
+	"github.com/roguekeyboards/mykeebs-api/internal/repository/mocks"
 )
 
 type ECPartSuite struct {
@@ -25,6 +26,9 @@ func (s *ECPartSuite) TestToMCP_MapsSubObjectAndPurchase() {
 		Visibility: repository.VisibilityPrivate,
 	}
 
+	out, err := ECPart{Images: mocks.NewMockECPartImageStore(s.T())}.ToMCP(s.T().Context(), p, true, repository.ProfilePreferences{Currency: "USD"})
+
+	s.Require().NoError(err)
 	s.Equal(schema.ECPart{
 		ID: "p1", Brand: "DynaCap", Name: "Housings", PartType: "housings",
 		Housings:      &schema.ECHousings{Size: new("1U"), Material: new("POM")},
@@ -33,13 +37,14 @@ func (s *ECPartSuite) TestToMCP_MapsSubObjectAndPurchase() {
 		TotalCost:     new(10.0),
 		Currency:      new("USD"),
 		Visibility:    new("private"),
-	}, ECPart{}.ToMCP(p, true, repository.ProfilePreferences{Currency: "USD"}))
+	}, out)
 }
 
 func (s *ECPartSuite) TestToMCP_NonOwner_HidesVisibilityAndUnsharedPrice() {
 	p := repository.ECPart{ID: "p1", Visibility: repository.VisibilityPublic, Purchases: repository.BulkPurchases{{Price: new(36.0)}}}
 
-	out := ECPart{}.ToMCP(p, false, repository.ProfilePreferences{})
+	out, err := ECPart{Images: mocks.NewMockECPartImageStore(s.T())}.ToMCP(s.T().Context(), p, false, repository.ProfilePreferences{})
+	s.Require().NoError(err)
 
 	s.Nil(out.Visibility)
 	s.Require().Len(out.Purchases, 1)
@@ -91,8 +96,10 @@ func (s *ECPartSuite) TestToMCP_Image_ReportsHasImageAndOwnerOnlyStatus() {
 	key := repository.ECPartImageKey("ec-parts/alice/p1/image/u1")
 	p := repository.ECPart{ID: "p1", ImagePath: &key, ImageStatus: repository.ImageStatusPending}
 
-	owner := ECPart{}.ToMCP(p, true, repository.ProfilePreferences{})
-	other := ECPart{}.ToMCP(p, false, repository.ProfilePreferences{})
+	owner, err := ECPart{Images: mocks.NewMockECPartImageStore(s.T())}.ToMCP(s.T().Context(), p, true, repository.ProfilePreferences{})
+	s.Require().NoError(err)
+	other, err := ECPart{Images: mocks.NewMockECPartImageStore(s.T())}.ToMCP(s.T().Context(), p, false, repository.ProfilePreferences{})
+	s.Require().NoError(err)
 
 	s.True(owner.HasImage)
 	s.Equal(new("pending"), owner.ImageStatus)
@@ -109,7 +116,8 @@ func (s *ECPartSuite) TestToMCP_DerivesOrderStatusAndTotalCostSkippingCancelled(
 		{Price: new(50.0), OrderStatus: new("Cancelled")},
 	}}
 
-	out := ECPart{}.ToMCP(p, true, repository.ProfilePreferences{Currency: "USD"})
+	out, err := ECPart{Images: mocks.NewMockECPartImageStore(s.T())}.ToMCP(s.T().Context(), p, true, repository.ProfilePreferences{Currency: "USD"})
+	s.Require().NoError(err)
 
 	s.Equal(new("Ordered"), out.OrderStatus)
 	s.Equal(new(64.8), out.TotalCost)
@@ -119,7 +127,8 @@ func (s *ECPartSuite) TestToMCP_DerivesOrderStatusAndTotalCostSkippingCancelled(
 func (s *ECPartSuite) TestToMCP_NonOwner_HidesUnsharedTotalCostKeepsOrderStatus() {
 	p := repository.ECPart{Purchases: repository.BulkPurchases{{Price: new(36.0), OrderStatus: new("Delivered")}}}
 
-	out := ECPart{}.ToMCP(p, false, repository.ProfilePreferences{Currency: "USD"})
+	out, err := ECPart{Images: mocks.NewMockECPartImageStore(s.T())}.ToMCP(s.T().Context(), p, false, repository.ProfilePreferences{Currency: "USD"})
+	s.Require().NoError(err)
 
 	s.Equal(new("Delivered"), out.OrderStatus)
 	s.Nil(out.TotalCost)

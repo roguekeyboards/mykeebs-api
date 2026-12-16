@@ -104,8 +104,7 @@ type DeleteProfileImageInput struct{}
 // DeleteProfileImageOutput is the delete_profile_image tool's output.
 type DeleteProfileImageOutput struct{}
 
-// Profile is a user's public identity. It reports HasAvatar rather than the
-// image itself.
+// Profile is a user's public identity.
 type Profile struct {
 	Username        string              `json:"username" jsonschema:"the profile's unique username"`
 	UserID          string              `json:"user_id" jsonschema:"the profile owner's user id; pass it as the user_id argument to list_keyboards, list_builds, and the other collection tools"`
@@ -114,6 +113,7 @@ type Profile struct {
 	Bio             *string             `json:"bio,omitempty" jsonschema:"free-form bio, if given"`
 	Links           []ProfileLink       `json:"links,omitempty" jsonschema:"the profile's links (name/url pairs)"`
 	HasAvatar       bool                `json:"has_avatar" jsonschema:"whether this profile has an avatar you can see"`
+	AvatarURL       *string             `json:"avatar_url,omitempty" jsonschema:"a signed URL to download the avatar from, valid for 12 to 24 hours; don't store it. Absent unless the avatar is approved"`
 	Preferences     *ProfilePreferences `json:"preferences,omitempty" jsonschema:"display/visibility preferences; only present for the profile's owner"`
 
 	AvatarStatus          *string `json:"avatar_status,omitempty" jsonschema:"the avatar's moderation status: pending, approved or rejected; only present for the profile's owner"`

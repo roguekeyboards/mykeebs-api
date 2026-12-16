@@ -61,7 +61,7 @@ var deleteBuildImageTool = &mcp.Tool{
 
 var listBuildImagesTool = &mcp.Tool{
 	Name:        "list_build_images",
-	Description: "Lists the ids of a build's images. The owner gets every image with its moderation status; anyone else only approved images.",
+	Description: "Lists a build's images: each one's id, e.g. for delete_build_image, and once approved a signed URL to download it. The owner gets every image with its moderation status; anyone else only approved images.",
 }
 
 func handleListBuilds(
@@ -383,6 +383,7 @@ func handleAddBuildImage(
 
 func handleListBuildImages(
 	repo repository.BuildRepository,
+	images repository.BuildImageStore,
 ) mcp.ToolHandlerFor[schema.ListBuildImagesInput, schema.ListBuildImagesOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.ListBuildImagesInput) (*mcp.CallToolResult, schema.ListBuildImagesOutput, error) {
 		b, err := ownedReadable(ctx, repo.Get, func(b repository.Build) repository.Visibility { return b.Visibility },
@@ -391,9 +392,13 @@ func handleListBuildImages(
 			return nil, schema.ListBuildImagesOutput{}, err
 		}
 
-		images := repomcp.Build{}.ImagesToMCP(*b, authz.IsOwner(ctx, b.UserID))
+		out, err := repomcp.Build{Images: images}.ImagesToMCP(ctx, *b, authz.IsOwner(ctx, b.UserID))
+		if err != nil {
+			log.FromContext(ctx).Error("mapping build images to MCP", log.Error, err, log.BuildID, in.BuildID)
+			return nil, schema.ListBuildImagesOutput{}, errors.New("failed to list build images")
+		}
 
-		return nil, schema.ListBuildImagesOutput{Images: images}, nil
+		return nil, schema.ListBuildImagesOutput{Images: out}, nil
 	}
 }
 
