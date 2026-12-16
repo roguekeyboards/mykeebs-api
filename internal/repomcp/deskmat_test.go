@@ -90,9 +90,12 @@ func (s *DeskmatMCPSuite) TestImagesToMCP_NonOwnerSeesApprovedOnlyInOrder() {
 	images := mocks.NewMockDeskmatImageStore(s.T())
 	images.EXPECT().SignGet(mock.Anything, repository.DeskmatImageKey("deskmats/alice/dm-1/images/front")).Return("https://img/front", nil)
 
-	s.Equal([]schema.DeskmatImage{{ImageID: "front", URL: new("https://img/front")}}, must(Deskmat{Images: images}.ImagesToMCP(s.T().Context(), deskmatFixture(), false)))
+	other, err := Deskmat{Images: images}.ImagesToMCP(s.T().Context(), deskmatFixture(), false)
+	s.Require().NoError(err)
+	s.Equal([]schema.DeskmatImage{{ImageID: "front", URL: new("https://img/front")}}, other)
 
-	owner := must(Deskmat{Images: images}.ImagesToMCP(s.T().Context(), deskmatFixture(), true))
+	owner, err := Deskmat{Images: images}.ImagesToMCP(s.T().Context(), deskmatFixture(), true)
+	s.Require().NoError(err)
 	s.Require().Len(owner, 2)
 	s.Equal("front", owner[0].ImageID)
 	s.Equal("pending", owner[1].ImageID)

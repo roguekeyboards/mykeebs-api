@@ -33,7 +33,8 @@ func (s *ProfileMapperSuite) TestProfileToMCP_FullProfile() {
 		},
 	}
 
-	out := must(Profile{Images: mocks.NewMockProfileImageStore(s.T())}.ToMCP(s.T().Context(), p, true))
+	out, err := Profile{Images: mocks.NewMockProfileImageStore(s.T())}.ToMCP(s.T().Context(), p, true)
+	s.Require().NoError(err)
 
 	s.Equal("alice", out.Username)
 	s.Equal("user-alice", out.UserID)
@@ -53,14 +54,16 @@ func (s *ProfileMapperSuite) TestProfileToMCP_AvatarSigned() {
 	images := mocks.NewMockProfileImageStore(s.T())
 	images.EXPECT().SignGet(mock.Anything, key).Return("https://img/avatar", nil)
 
-	out := must(Profile{Images: images}.ToMCP(s.T().Context(), repository.Profile{Username: "alice", AvatarPath: &key}, true))
+	out, err := Profile{Images: images}.ToMCP(s.T().Context(), repository.Profile{Username: "alice", AvatarPath: &key}, true)
+	s.Require().NoError(err)
 
 	s.True(out.HasAvatar)
 	s.Equal(new("https://img/avatar"), out.AvatarURL)
 }
 
 func (s *ProfileMapperSuite) TestProfileToMCP_EmptyLinks_Nil() {
-	out := must(Profile{Images: mocks.NewMockProfileImageStore(s.T())}.ToMCP(s.T().Context(), repository.Profile{Username: "alice"}, true))
+	out, err := Profile{Images: mocks.NewMockProfileImageStore(s.T())}.ToMCP(s.T().Context(), repository.Profile{Username: "alice"}, true)
+	s.Require().NoError(err)
 
 	s.Nil(out.Links)
 }
@@ -119,17 +122,19 @@ func (s *ProfileMapperSuite) TestProfileToMCP_MapsPreferences() {
 		Preferences: repository.ProfilePreferences{Currency: "EUR", ShowPriceToMe: false, ShowPriceToOthers: true},
 	}
 
-	out := must(Profile{Images: mocks.NewMockProfileImageStore(s.T())}.ToMCP(s.T().Context(), p, true))
+	out, err := Profile{Images: mocks.NewMockProfileImageStore(s.T())}.ToMCP(s.T().Context(), p, true)
+	s.Require().NoError(err)
 
 	s.Require().NotNil(out.Preferences)
 	s.Equal(schema.ProfilePreferences{Currency: "EUR", ShowPriceToMe: false, ShowPriceToOthers: true}, *out.Preferences)
 }
 
 func (s *ProfileMapperSuite) TestProfileToMCP_NonOwner_OmitsPreferences() {
-	out := must(Profile{Images: mocks.NewMockProfileImageStore(s.T())}.ToMCP(s.T().Context(), repository.Profile{
+	out, err := Profile{Images: mocks.NewMockProfileImageStore(s.T())}.ToMCP(s.T().Context(), repository.Profile{
 		Username:    "alice",
 		Preferences: repository.ProfilePreferences{Currency: "EUR", ShowPriceToOthers: true},
-	}, false))
+	}, false)
+	s.Require().NoError(err)
 
 	s.Nil(out.Preferences)
 }
