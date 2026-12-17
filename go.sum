@@ -38,8 +38,8 @@ github.com/aws/aws-sdk-go-v2/service/cloudformation v1.89.1 h1:KTrVO3JOrEvvFuak0
 github.com/aws/aws-sdk-go-v2/service/cloudformation v1.89.1/go.mod h1:Kz4STAhORRpNrV4D7nigoIXDpPGkC4yqSLn6O+PO3tk=
 github.com/aws/aws-sdk-go-v2/service/cloudfront v1.80.1 h1:qZmHdI8yhIGhPO0ca5KVfjOdgrf7yd8BsmG52xyexc8=
 github.com/aws/aws-sdk-go-v2/service/cloudfront v1.80.1/go.mod h1:65ctf+YAbeXkWkIWhUfegpn3xxXe6CFnSNK5+qgaoPQ=
-github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs v1.94.1 h1:ADw5zdz1AiL/JXVS6IcgNWu69qG9gZIV2tFoXv+9UYE=
-github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs v1.94.1/go.mod h1:oOF+6edNhHYI4TqyoU2YSbRZr4J0ODvHDHhCyyX3ncE=
+github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs v1.95.0 h1:Lgra2P4a2B4hAXwN7Uy+BQKQqK+oGgZwp8v/2b7PpAo=
+github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs v1.95.0/go.mod h1:oOF+6edNhHYI4TqyoU2YSbRZr4J0ODvHDHhCyyX3ncE=
 github.com/aws/aws-sdk-go-v2/service/dynamodb v1.76.1 h1:6xA9hypgM+tfoLYnTcRoumlruugpqly0AXopZFfbNm8=
 github.com/aws/aws-sdk-go-v2/service/dynamodb v1.76.1/go.mod h1:T2xZjqTiVq4EBHOJ9G7we0ipgK0Ef+ylJuPNB0bNjZg=
 github.com/aws/aws-sdk-go-v2/service/dynamodbstreams v1.50.1 h1:QixVO+fDOByvK0JlB6vESO77RSO/ZUaM8qc6A07/ao0=
@@ -54,8 +54,8 @@ github.com/aws/aws-sdk-go-v2/service/internal/presigned-url v1.14.18 h1:hprvEddI
 github.com/aws/aws-sdk-go-v2/service/internal/presigned-url v1.14.18/go.mod h1:GqOsCPIDQfIZSnY656+lajrIPij8IA4PdDPp8uKHIU8=
 github.com/aws/aws-sdk-go-v2/service/internal/s3shared v1.21.0 h1:2jkp+gLAc500vTNUzZQWMsNQ97kDvQH73GFuzWtxm+M=
 github.com/aws/aws-sdk-go-v2/service/internal/s3shared v1.21.0/go.mod h1:3djBtWgWTzWxI7/MXDv+zEGz+mByFEp3iOwbz4zcw/s=
-github.com/aws/aws-sdk-go-v2/service/lambda v1.121.1 h1:HB0I6ItMclSeHNhFIDeI7W4yOoIQCaK8uKg3VlX+nuw=
-github.com/aws/aws-sdk-go-v2/service/lambda v1.121.1/go.mod h1:Dyl/8gFDHjWLpWjfb+tatov6Ou8W9oHlcMBbMDL+81E=
+github.com/aws/aws-sdk-go-v2/service/lambda v1.122.0 h1:bnm/upX6zjiBx6VixHmcNkpCrgkWhSxEhs72F+0rU/c=
+github.com/aws/aws-sdk-go-v2/service/lambda v1.122.0/go.mod h1:Dyl/8gFDHjWLpWjfb+tatov6Ou8W9oHlcMBbMDL+81E=
 github.com/aws/aws-sdk-go-v2/service/rekognition v1.64.1 h1:2fzApDpOWN1fLWl2PYer72ny8fNMkfu45OcCIk1dX88=
 github.com/aws/aws-sdk-go-v2/service/rekognition v1.64.1/go.mod h1:Zkk1PHpZLFMD0DWY1TE4CITHjzsUHMVh9EN16HTIwrk=
 github.com/aws/aws-sdk-go-v2/service/s3 v1.119.1 h1:2FGIOPdYXmUA2rhzlvwH/ZNpE7kz+ho6lgb+MDb8BIw=
