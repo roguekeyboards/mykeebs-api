@@ -14,9 +14,9 @@ require (
 	github.com/aws/aws-sdk-go-v2/feature/dynamodb/expression v1.10.19
 	github.com/aws/aws-sdk-go-v2/service/cloudformation v1.89.1
 	github.com/aws/aws-sdk-go-v2/service/cloudfront v1.80.1
-	github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs v1.94.1
+	github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs v1.95.0
 	github.com/aws/aws-sdk-go-v2/service/dynamodb v1.76.1
-	github.com/aws/aws-sdk-go-v2/service/lambda v1.121.1
+	github.com/aws/aws-sdk-go-v2/service/lambda v1.122.0
 	github.com/aws/aws-sdk-go-v2/service/rekognition v1.64.1
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.119.1
 	github.com/aws/aws-sdk-go-v2/service/sns v1.50.1
