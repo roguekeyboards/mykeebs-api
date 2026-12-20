@@ -68,6 +68,23 @@ Resources:
               Value: public, max-age=31536000, immutable
               Override: true
 
+  # CORS only: browsers follow each public copy's own Cache-Control.
+  PublicResponseHeadersPolicy:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: mykeebs-images-public
+        CorsConfig:
+          AccessControlAllowOrigins:
+            Items: !Split [",", !Ref ImageCorsAllowOrigins]
+          AccessControlAllowMethods:
+            Items: [GET, HEAD]
+          AccessControlAllowHeaders:
+            Items: [Accept]
+          AccessControlAllowCredentials: false
+          AccessControlMaxAgeSec: 86400
+          OriginOverride: true
+
   PublicKeyIdParameter:
     Type: AWS::SSM::Parameter
     Properties:
@@ -88,3 +105,10 @@ Resources:
       Name: /mykeebs-api/image-delivery/response-headers-policy-id
       Type: String
       Value: !Ref ImmutableResponseHeadersPolicy
+
+  PublicResponseHeadersPolicyIdParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: /mykeebs-api/image-delivery/public-response-headers-policy-id
+      Type: String
+      Value: !Ref PublicResponseHeadersPolicy

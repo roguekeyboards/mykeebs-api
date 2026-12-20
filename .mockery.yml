@@ -71,6 +71,9 @@ packages:
       OwnerImageStore:
         config:
           structname: 'MockOwnerImageStore'
+      PublicImageStore:
+        config:
+          structname: 'MockPublicImageStore'
   github.com/roguekeyboards/mykeebs-api/internal/repository/dynamo:
     config:
       dir: '{{.InterfaceDir}}/mocks'

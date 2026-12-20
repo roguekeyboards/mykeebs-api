@@ -14,9 +14,11 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
 
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
 	"github.com/roguekeyboards/mykeebs-api/internal/moderation"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository/cloudfront"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository/dynamo"
+	imagestore "github.com/roguekeyboards/mykeebs-api/internal/repository/s3"
 )
 
 type stack struct {
@@ -106,4 +108,18 @@ func (st *stack) dlq() *moderation.DLQ {
 func (st *stack) overrides() *moderation.Overrides {
 	reviews := moderation.NewReviewLog(cloudwatchlogs.NewFromConfig(st.cfg), st.logGroup)
 	return moderation.NewOverrides(s3.NewFromConfig(st.cfg), st.images, reviews, st.buckets, st.cdn)
+}
+
+func (st *stack) publisher() *imagepublish.Publisher {
+	return &imagepublish.Publisher{
+		Keyboards:  st.images.Keyboards,
+		Builds:     st.images.Builds,
+		Switches:   st.images.Switches,
+		ECParts:    st.images.ECParts,
+		Deskmats:   st.images.Deskmats,
+		Artisans:   st.images.Artisans,
+		KeycapSets: st.images.KeycapSets,
+		Profiles:   st.images.Profiles,
+		Store:      imagestore.NewPublicImageStore(s3.NewFromConfig(st.cfg), st.buckets.Images),
+	}
 }

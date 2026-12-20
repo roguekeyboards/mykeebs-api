@@ -2,6 +2,7 @@ package imagekey
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -89,4 +90,53 @@ func (s *ParseSuite) TestUnknown() {
 		_, err := Parse(key)
 		s.ErrorIs(err, ErrUnknownKey, key)
 	}
+}
+
+type ItemPrefixSuite struct {
+	suite.Suite
+	ctx context.Context
+}
+
+func TestItemPrefixSuite(t *testing.T) {
+	suite.Run(t, new(ItemPrefixSuite))
+}
+
+func (s *ItemPrefixSuite) SetupTest() {
+	s.ctx = apictx.WithUserID(context.Background(), "owner-1")
+}
+
+func (s *ItemPrefixSuite) prefix(e Entity, itemID string) string {
+	p, err := ItemPrefix(e, "owner-1", itemID)
+	s.Require().NoError(err)
+	return p
+}
+
+func (s *ItemPrefixSuite) TestPrefixesEachEntitysKeys() {
+	keyboard, _ := repository.NewKeyboardImageKey(s.ctx, "kb-1", "img-1")
+	build, _ := repository.NewBuildImageKey(s.ctx, "b-1", "img-1")
+	deskmat, _ := repository.NewDeskmatImageKey(s.ctx, "dm-1", "img-1")
+	sw, _ := repository.NewSwitchImageKey(s.ctx, "sw-1", "up-1")
+	part, _ := repository.NewECPartImageKey(s.ctx, "part-1", "up-1")
+	artisan, _ := repository.NewArtisanImageKey(s.ctx, "art-1", "up-1")
+	kit, _ := repository.NewKeycapKitImageKey(s.ctx, "set-1", "kit-1", "up-1")
+	avatar, _ := repository.NewProfileImageKey(s.ctx, "up-1")
+
+	s.True(strings.HasPrefix(string(keyboard), s.prefix(Keyboard, "kb-1")))
+	s.True(strings.HasPrefix(string(build), s.prefix(Build, "b-1")))
+	s.True(strings.HasPrefix(string(deskmat), s.prefix(Deskmat, "dm-1")))
+	s.True(strings.HasPrefix(string(sw), s.prefix(Switch, "sw-1")))
+	s.True(strings.HasPrefix(string(part), s.prefix(ECPart, "part-1")))
+	s.True(strings.HasPrefix(string(artisan), s.prefix(Artisan, "art-1")))
+	s.True(strings.HasPrefix(string(kit), s.prefix(KeycapKit, "set-1")))
+	s.True(strings.HasPrefix(string(avatar), s.prefix(Profile, "")))
+}
+
+func (s *ItemPrefixSuite) TestDoesNotPrefixAnotherItemWhoseIDStartsTheSame() {
+	key, _ := repository.NewKeyboardImageKey(s.ctx, "kb-10", "img-1")
+	s.False(strings.HasPrefix(string(key), s.prefix(Keyboard, "kb-1")))
+}
+
+func (s *ItemPrefixSuite) TestRejectsAnUnknownEntity() {
+	_, err := ItemPrefix("widget", "owner-1", "w-1")
+	s.Error(err)
 }
