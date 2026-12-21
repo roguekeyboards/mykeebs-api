@@ -204,6 +204,7 @@ Resources:
                   - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mykeebs-api/image-delivery/key-group-id
                   - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mykeebs-api/image-delivery/public-key-id
                   - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mykeebs-api/image-delivery/response-headers-policy-id
+                  - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mykeebs-api/image-delivery/public-response-headers-policy-id
               - Sid: AccountReads
                 Effect: Allow
                 Action:

@@ -20,6 +20,7 @@ import (
 	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
 
 	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
 	"github.com/roguekeyboards/mykeebs-api/internal/moderation"
 )
 
@@ -39,6 +40,7 @@ type CLI struct {
 	DLQ        DLQCmd        `cmd:"" name:"dlq" help:"List the events the moderation function failed on, without removing them."`
 	Redrive    RedriveCmd    `cmd:"" help:"Rerun the moderation function on dead-lettered events, removing each that succeeds. Stops at the first failure."`
 	Reject     RejectCmd     `cmd:"" help:"Take down an approved image: mark it rejected and move its file to the uploads bucket, which deletes it after the stack's UploadExpirationDays."`
+	SyncPublic SyncPublicCmd `cmd:"" name:"sync-public" help:"Sync every item's unsigned public image copies with its visibility and moderation."`
 }
 
 // RejectionsCmd lists rejections from the moderation function's logs.
@@ -252,6 +254,28 @@ func (c *RejectCmd) Run(ctx context.Context, st *stack) error {
 		fmt.Printf("Also rejected %s, a copy made by splitting the switch.\n", k)
 	}
 	return err
+}
+
+// SyncPublicCmd syncs every item's public image copies.
+type SyncPublicCmd struct{}
+
+func (c *SyncPublicCmd) Run(ctx context.Context, st *stack) error {
+	n := 0
+	skipped, err := st.publisher().SyncAll(ctx, func(imagepublish.Item) { n++ })
+	for _, key := range skipped {
+		fmt.Printf("Skipped %s: it isn't an image key.\n", key)
+	}
+	if m, ok := errors.AsType[*imagepublish.MissingFilesError](err); ok {
+		for _, key := range m.Keys {
+			fmt.Printf("Skipped %s: it's approved but its file is missing.\n", key)
+		}
+		return fmt.Errorf("synced %d item(s), skipping %d approved image(s) with no file", n, len(m.Keys))
+	}
+	if err != nil {
+		return fmt.Errorf("stopped after %d item(s): %w", n, err)
+	}
+	fmt.Printf("Synced the public copies of %d item(s).\n", n)
+	return nil
 }
 
 // keyArg accepts an object key or any link to it, expired or not.

@@ -127,3 +127,13 @@ mise run moderation-redrive [env] --key <key>  # rerun one image
 `moderation-dlq` shows each event's time, why Lambda gave up (`RetriesExhausted` or `EventAgeExceeded`), how many attempts it made, the image key and the last error. Listing doesn't remove anything.
 
 `moderation-redrive` runs the moderation function on each event and removes it from the queue once it succeeds. It stops at the first one that fails again, and leaves that one and the rest queued, so fix the cause (the error column says what it was) before trying again. Redriving is always safe: an image that's no longer pending (deleted, replaced, or already decided) is skipped without calling Rekognition. A redrive while moderation is paused fails and leaves everything queued, so resume first.
+
+## Public image copies
+
+Each approved image of a public item or discoverable profile also has an unsigned copy under `public/` in the images bucket.
+
+```sh
+mise run moderation-sync-public [env]
+```
+
+syncs the copies of every item with an approved image: it adds the missing ones and removes the ones the item shouldn't have. It skips any approved image whose file is missing, lists it, and exits with an error once everything else is synced. It's safe to rerun. It never invalidates the CDN, so a removed copy can still be served for up to 4 hours.

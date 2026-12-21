@@ -77,3 +77,26 @@ func match(parts []string, pattern ...string) bool {
 	}
 	return true
 }
+
+var collections = map[Entity]string{
+	Keyboard:  "keyboards",
+	Build:     "builds",
+	Deskmat:   "deskmats",
+	Switch:    "switches",
+	ECPart:    "ec-parts",
+	Artisan:   "artisans",
+	KeycapKit: "keycap-sets",
+}
+
+// ItemPrefix returns the key prefix of every image of one item. For
+// KeycapKit, itemID is the set's id; for Profile, it is ignored.
+func ItemPrefix(e Entity, ownerID, itemID string) (string, error) {
+	if e == Profile {
+		return "profiles/" + ownerID + "/avatar/", nil
+	}
+	c, ok := collections[e]
+	if !ok {
+		return "", fmt.Errorf("unhandled entity %q", e)
+	}
+	return c + "/" + ownerID + "/" + itemID + "/", nil
+}

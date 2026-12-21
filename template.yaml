@@ -101,6 +101,12 @@ Parameters:
     Description: >-
       The account's images response headers policy, from
       bootstrap/image-delivery.yaml.
+  ImagesPublicResponseHeadersPolicyId:
+    Type: AWS::SSM::Parameter::Value<String>
+    Default: /mykeebs-api/image-delivery/public-response-headers-policy-id
+    Description: >-
+      The account's public images response headers policy, from
+      bootstrap/image-delivery.yaml.
   ImagesBaseUrl:
     Type: String
     Default: ''
@@ -233,7 +239,8 @@ Conditions:
   HasApiReservedConcurrency: !Not [!Equals [!Ref ApiReservedConcurrency, '']]
 
 Resources:
-  # Approved images, read only through ImagesDistribution's signed URLs.
+  # Approved images, read only through ImagesDistribution: signed URLs, except
+  # under public/.
   ImagesBucket:
     Type: AWS::S3::Bucket
     Properties:
@@ -292,6 +299,14 @@ Resources:
           ResponseHeadersPolicyId: !Ref ImagesResponseHeadersPolicyId
           TrustedKeyGroups:
             - !Ref ImagesKeyGroupId
+        CacheBehaviors:
+          - PathPattern: public/*
+            TargetOriginId: images
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD]
+            CachedMethods: [GET, HEAD]
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+            ResponseHeadersPolicyId: !Ref ImagesPublicResponseHeadersPolicyId
 
   ImagesBucketPolicy:
     Type: AWS::S3::BucketPolicy
