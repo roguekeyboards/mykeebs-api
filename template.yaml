@@ -169,14 +169,6 @@ Parameters:
       'true' turns on deletion protection and point-in-time recovery for
       every table holding user data. For prod; dev and CI stacks are torn
       down all the time, so it's off by default.
-  InvalidateImages:
-    Type: String
-    Default: 'true'
-    AllowedValues: ['true', 'false']
-    Description: >-
-      'true' clears a deleted image from the distribution's edge caches.
-      CI's PR stacks pass 'false': each invalidation path past the first
-      1,000 a month costs, and their functional runs would need thousands.
   ThrottleRateLimit:
     Type: String
     Default: ''
@@ -234,7 +226,6 @@ Conditions:
   HasUploadsBaseUrl: !Not [!Equals [!Ref UploadsBaseUrl, '']]
   HasAlarmEmail: !Not [!Equals [!Ref AlarmEmail, '']]
   HasDataProtection: !Equals [!Ref ProtectData, 'true']
-  HasImageInvalidation: !Equals [!Ref InvalidateImages, 'true']
   HasThrottle: !Not [!Equals [!Ref ThrottleRateLimit, '']]
   HasApiReservedConcurrency: !Not [!Equals [!Ref ApiReservedConcurrency, '']]
 
@@ -892,7 +883,6 @@ Resources:
               - !Sub https://${UploadsDistribution.DomainName}
           IMAGES_SIGNING_KEY_PARAM: /mykeebs-api/image-delivery/private-key
           IMAGES_SIGNING_KEY_ID_PARAM: /mykeebs-api/image-delivery/public-key-id
-          IMAGES_DISTRIBUTION_ID: !If [HasImageInvalidation, !Ref ImagesDistribution, '']
           SWITCH_TABLE_NAME: !Ref SwitchTable
           EC_PART_TABLE_NAME: !Ref ECPartTable
           DESKMAT_TABLE_NAME: !Ref DeskmatTable
@@ -936,12 +926,6 @@ Resources:
               Resource:
                 - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mykeebs-api/image-delivery/private-key
                 - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mykeebs-api/image-delivery/public-key-id
-            - !If
-              - HasImageInvalidation
-              - Effect: Allow
-                Action: cloudfront:CreateInvalidation
-                Resource: !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${ImagesDistribution}
-              - !Ref AWS::NoValue
             - Effect: Allow
               Action: sns:Publish
               Resource: !Ref AlarmTopic

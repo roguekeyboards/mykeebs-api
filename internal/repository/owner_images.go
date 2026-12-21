@@ -23,6 +23,6 @@ func OwnerImagePrefixes(ownerID string) []string {
 // item it belongs to, including objects no item points to any more.
 type OwnerImageStore interface {
 	// DeleteAll removes every object under the caller's
-	// OwnerImagePrefixes. Idempotent.
+	// OwnerImagePrefixes, and their public copies. Idempotent.
 	DeleteAll(ctx context.Context) error
 }

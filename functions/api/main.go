@@ -17,7 +17,6 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/feature/cloudfront/sign"
-	awscloudfront "github.com/aws/aws-sdk-go-v2/service/cloudfront"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/sns"
@@ -79,18 +78,17 @@ func main() {
 		log.Fatalf("loading image signing key: %v", err)
 	}
 	getSigner := cloudfront.NewGetSigner(cfg.ImagesBaseURL, keyID, key)
-	cdn := cloudfront.NewInvalidator(awscloudfront.NewFromConfig(awsCfg), cfg.ImagesDistributionID)
 
 	buckets := imagestore.Buckets{Images: cfg.ImagesBucketName, Uploads: cfg.UploadsBucketName}
-	keycapKitImageStore := imagestore.NewKeycapKitImageStore(s3Client, uploadPresigner, buckets, getSigner, cdn)
-	buildImageStore := imagestore.NewBuildImageStore(s3Client, uploadPresigner, buckets, getSigner, cdn)
-	keyboardImageStore := imagestore.NewKeyboardImageStore(s3Client, uploadPresigner, buckets, getSigner, cdn)
-	switchImageStore := imagestore.NewSwitchImageStore(s3Client, uploadPresigner, buckets, getSigner, cdn)
-	ecPartImageStore := imagestore.NewECPartImageStore(s3Client, uploadPresigner, buckets, getSigner, cdn)
-	deskmatImageStore := imagestore.NewDeskmatImageStore(s3Client, uploadPresigner, buckets, getSigner, cdn)
-	artisanImageStore := imagestore.NewArtisanImageStore(s3Client, uploadPresigner, buckets, getSigner, cdn)
-	profileImageStore := imagestore.NewProfileImageStore(s3Client, uploadPresigner, buckets, getSigner, cdn)
-	ownerImageStore := imagestore.NewOwnerImageStore(s3Client, buckets, cdn)
+	keycapKitImageStore := imagestore.NewKeycapKitImageStore(s3Client, uploadPresigner, buckets, getSigner)
+	buildImageStore := imagestore.NewBuildImageStore(s3Client, uploadPresigner, buckets, getSigner)
+	keyboardImageStore := imagestore.NewKeyboardImageStore(s3Client, uploadPresigner, buckets, getSigner)
+	switchImageStore := imagestore.NewSwitchImageStore(s3Client, uploadPresigner, buckets, getSigner)
+	ecPartImageStore := imagestore.NewECPartImageStore(s3Client, uploadPresigner, buckets, getSigner)
+	deskmatImageStore := imagestore.NewDeskmatImageStore(s3Client, uploadPresigner, buckets, getSigner)
+	artisanImageStore := imagestore.NewArtisanImageStore(s3Client, uploadPresigner, buckets, getSigner)
+	profileImageStore := imagestore.NewProfileImageStore(s3Client, uploadPresigner, buckets, getSigner)
+	ownerImageStore := imagestore.NewOwnerImageStore(s3Client, buckets)
 
 	publisher := &imagepublish.Publisher{
 		Keyboards:  keyboardRepo,

@@ -18,7 +18,6 @@ type SwitchImageStoreSuite struct {
 	mockClient  *mocks.MockS3API
 	mockPresign *mocks.MockS3PresignAPI
 	mockSigner  *mocks.MockGetSigner
-	mockCDN     *mocks.MockInvalidator
 	store       *SwitchImageStore
 }
 
@@ -30,13 +29,11 @@ func (s *SwitchImageStoreSuite) SetupTest() {
 	s.mockClient = mocks.NewMockS3API(s.T())
 	s.mockPresign = mocks.NewMockS3PresignAPI(s.T())
 	s.mockSigner = mocks.NewMockGetSigner(s.T())
-	s.mockCDN = mocks.NewMockInvalidator(s.T())
 	s.store = &SwitchImageStore{
 		client:  s.mockClient,
 		presign: s.mockPresign,
 		buckets: Buckets{Images: "images-bucket", Uploads: "uploads-bucket"},
 		get:     s.mockSigner,
-		cdn:     s.mockCDN,
 	}
 }
 
@@ -89,22 +86,16 @@ func (s *SwitchImageStoreSuite) TestDelete_Succeeds() {
 			return *in.Bucket == "uploads-bucket" && *in.Key == "switches/alice/sw1/image/up1"
 		})).
 		Return(&s3.DeleteObjectOutput{}, nil).Call
-	s.mockClient.EXPECT().
+	deletedImage := s.mockClient.EXPECT().
 		DeleteObject(mock.Anything, mock.MatchedBy(func(in *s3.DeleteObjectInput) bool {
 			return *in.Bucket == "images-bucket" && *in.Key == "switches/alice/sw1/image/up1"
 		})).
 		Return(&s3.DeleteObjectOutput{}, nil).NotBefore(deletedUpload)
-
-	s.mockCDN.EXPECT().Invalidate(mock.Anything, []string{"/switches/alice/sw1/image/up1"}).Return(nil)
-
-	err := s.store.Delete(s.T().Context(), "switches/alice/sw1/image/up1")
-
-	s.Require().NoError(err)
-}
-
-func (s *SwitchImageStoreSuite) TestDelete_InvalidationFails_StillSucceeds() {
-	s.mockClient.EXPECT().DeleteObject(mock.Anything, mock.Anything).Return(&s3.DeleteObjectOutput{}, nil)
-	s.mockCDN.EXPECT().Invalidate(mock.Anything, mock.Anything).Return(errors.New("cloudfront: throttled"))
+	s.mockClient.EXPECT().
+		DeleteObject(mock.Anything, mock.MatchedBy(func(in *s3.DeleteObjectInput) bool {
+			return *in.Bucket == "images-bucket" && *in.Key == "public/switches/alice/sw1/image/up1"
+		})).
+		Return(&s3.DeleteObjectOutput{}, nil).NotBefore(deletedImage)
 
 	err := s.store.Delete(s.T().Context(), "switches/alice/sw1/image/up1")
 

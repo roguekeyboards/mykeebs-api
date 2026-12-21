@@ -18,19 +18,17 @@ type SwitchImageStore struct {
 	presign s3PresignAPI
 	buckets Buckets
 	get     getSigner
-	cdn     invalidator
 }
 
 var _ repository.SwitchImageStore = (*SwitchImageStore)(nil)
 
 // NewSwitchImageStore returns a SwitchImageStore backed by client.
-func NewSwitchImageStore(client *s3.Client, presign *UploadPresigner, buckets Buckets, get *cloudfront.GetSigner, cdn *cloudfront.Invalidator) *SwitchImageStore {
+func NewSwitchImageStore(client *s3.Client, presign *UploadPresigner, buckets Buckets, get *cloudfront.GetSigner) *SwitchImageStore {
 	return &SwitchImageStore{
 		client:  client,
 		presign: presign,
 		buckets: buckets,
 		get:     get,
-		cdn:     cdn,
 	}
 }
 
@@ -57,7 +55,7 @@ func (s *SwitchImageStore) PresignPut(ctx context.Context, key repository.Switch
 
 // Delete implements repository.SwitchImageStore.
 func (s *SwitchImageStore) Delete(ctx context.Context, key repository.SwitchImageKey) error {
-	return deleteImage(ctx, s.client, s.cdn, s.buckets, string(key))
+	return deleteImage(ctx, s.client, s.buckets, string(key))
 }
 
 // Copy implements repository.SwitchImageStore.

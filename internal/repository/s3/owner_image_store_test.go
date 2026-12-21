@@ -20,7 +20,6 @@ type OwnerImageStoreSuite struct {
 	suite.Suite
 
 	mockClient *mocks.MockS3API
-	mockCDN    *mocks.MockInvalidator
 	store      *OwnerImageStore
 	ctx        context.Context
 }
@@ -31,20 +30,24 @@ func TestOwnerImageStoreSuite(t *testing.T) {
 
 func (s *OwnerImageStoreSuite) SetupTest() {
 	s.mockClient = mocks.NewMockS3API(s.T())
-	s.mockCDN = mocks.NewMockInvalidator(s.T())
-	s.store = &OwnerImageStore{client: s.mockClient, buckets: Buckets{Images: "images-bucket", Uploads: "uploads-bucket"}, cdn: s.mockCDN}
+	s.store = &OwnerImageStore{client: s.mockClient, buckets: Buckets{Images: "images-bucket", Uploads: "uploads-bucket"}}
 	s.ctx = apictx.WithUserID(s.T().Context(), "alice")
 }
 
-func (s *OwnerImageStoreSuite) TestDeletesEveryObjectUnderEachPrefixInBothBuckets() {
+func (s *OwnerImageStoreSuite) TestDeletesEveryObjectUnderEachPrefixInBothBucketsAndItsPublicCopies() {
 	var listed []string
 	s.mockClient.EXPECT().ListObjectsV2(mock.Anything, mock.Anything, mock.Anything).
 		RunAndReturn(func(_ context.Context, in *s3.ListObjectsV2Input, _ ...func(*s3.Options)) (*s3.ListObjectsV2Output, error) {
 			listed = append(listed, *in.Bucket+"/"+*in.Prefix)
-			if *in.Prefix == "keyboards/alice/" {
+			switch *in.Prefix {
+			case "keyboards/alice/":
 				return &s3.ListObjectsV2Output{Contents: []types.Object{
 					{Key: aws.String("keyboards/alice/k1/images/i1")},
 					{Key: aws.String("keyboards/alice/k1/images/i2")},
+				}}, nil
+			case "public/keyboards/alice/":
+				return &s3.ListObjectsV2Output{Contents: []types.Object{
+					{Key: aws.String("public/keyboards/alice/k1/images/i1")},
 				}}, nil
 			}
 			return &s3.ListObjectsV2Output{}, nil
@@ -57,57 +60,23 @@ func (s *OwnerImageStoreSuite) TestDeletesEveryObjectUnderEachPrefixInBothBucket
 			})).
 			Return(&s3.DeleteObjectsOutput{}, nil).Once()
 	}
-	s.mockCDN.EXPECT().Invalidate(mock.Anything, []string{"/keyboards/alice/*"}).Return(nil)
+	s.mockClient.EXPECT().
+		DeleteObjects(mock.Anything, mock.MatchedBy(func(in *s3.DeleteObjectsInput) bool {
+			return *in.Bucket == "images-bucket" && len(in.Delete.Objects) == 1 &&
+				*in.Delete.Objects[0].Key == "public/keyboards/alice/k1/images/i1"
+		})).
+		Return(&s3.DeleteObjectsOutput{}, nil).Once()
 
 	s.Require().NoError(s.store.DeleteAll(s.ctx))
 	var want []string
-	for _, bucket := range []string{"uploads-bucket", "images-bucket"} {
-		for _, prefix := range repository.OwnerImagePrefixes("alice") {
-			want = append(want, bucket+"/"+prefix)
-		}
+	for _, prefix := range repository.OwnerImagePrefixes("alice") {
+		want = append(want, "uploads-bucket/"+prefix, "images-bucket/"+prefix, "images-bucket/public/"+prefix)
 	}
 	s.Equal(want, listed)
 }
 
-func (s *OwnerImageStoreSuite) TestInvalidatesOnlyImagesBucketPrefixesThatHadObjects() {
-	s.mockClient.EXPECT().ListObjectsV2(mock.Anything, mock.Anything, mock.Anything).
-		RunAndReturn(func(_ context.Context, in *s3.ListObjectsV2Input, _ ...func(*s3.Options)) (*s3.ListObjectsV2Output, error) {
-			switch *in.Bucket + "/" + *in.Prefix {
-			case "images-bucket/builds/alice/", "images-bucket/profiles/alice/", "uploads-bucket/keyboards/alice/":
-				return &s3.ListObjectsV2Output{Contents: []types.Object{{Key: aws.String(*in.Prefix + "x")}}}, nil
-			}
-			return &s3.ListObjectsV2Output{}, nil
-		})
-	s.mockClient.EXPECT().DeleteObjects(mock.Anything, mock.Anything).Return(&s3.DeleteObjectsOutput{}, nil).Times(3)
-	s.mockCDN.EXPECT().Invalidate(mock.Anything, []string{"/builds/alice/*", "/profiles/alice/*"}).Return(nil)
-
-	s.Require().NoError(s.store.DeleteAll(s.ctx))
-}
-
-func (s *OwnerImageStoreSuite) TestOnlyUploadsDeleted_InvalidatesNothing() {
-	s.mockClient.EXPECT().ListObjectsV2(mock.Anything, mock.Anything, mock.Anything).
-		RunAndReturn(func(_ context.Context, in *s3.ListObjectsV2Input, _ ...func(*s3.Options)) (*s3.ListObjectsV2Output, error) {
-			if *in.Bucket == "uploads-bucket" && *in.Prefix == "builds/alice/" {
-				return &s3.ListObjectsV2Output{Contents: []types.Object{{Key: aws.String("builds/alice/b1/images/i1")}}}, nil
-			}
-			return &s3.ListObjectsV2Output{}, nil
-		})
-	s.mockClient.EXPECT().DeleteObjects(mock.Anything, mock.Anything).Return(&s3.DeleteObjectsOutput{}, nil).Once()
-
-	s.Require().NoError(s.store.DeleteAll(s.ctx))
-}
-
-func (s *OwnerImageStoreSuite) TestNothingDeleted_InvalidatesNothing() {
+func (s *OwnerImageStoreSuite) TestNothingUnderAnyPrefix_DeletesNothing() {
 	s.mockClient.EXPECT().ListObjectsV2(mock.Anything, mock.Anything, mock.Anything).Return(&s3.ListObjectsV2Output{}, nil)
-
-	s.Require().NoError(s.store.DeleteAll(s.ctx))
-}
-
-func (s *OwnerImageStoreSuite) TestInvalidationFails_StillSucceeds() {
-	s.mockClient.EXPECT().ListObjectsV2(mock.Anything, mock.Anything, mock.Anything).
-		Return(&s3.ListObjectsV2Output{Contents: []types.Object{{Key: aws.String("builds/alice/b1/images/i1")}}}, nil)
-	s.mockClient.EXPECT().DeleteObjects(mock.Anything, mock.Anything).Return(&s3.DeleteObjectsOutput{}, nil)
-	s.mockCDN.EXPECT().Invalidate(mock.Anything, mock.Anything).Return(errors.New("cloudfront: throttled"))
 
 	s.Require().NoError(s.store.DeleteAll(s.ctx))
 }

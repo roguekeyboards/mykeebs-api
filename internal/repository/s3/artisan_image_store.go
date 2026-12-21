@@ -17,19 +17,17 @@ type ArtisanImageStore struct {
 	presign s3PresignAPI
 	buckets Buckets
 	get     getSigner
-	cdn     invalidator
 }
 
 var _ repository.ArtisanImageStore = (*ArtisanImageStore)(nil)
 
 // NewArtisanImageStore returns an ArtisanImageStore backed by client.
-func NewArtisanImageStore(client *s3.Client, presign *UploadPresigner, buckets Buckets, get *cloudfront.GetSigner, cdn *cloudfront.Invalidator) *ArtisanImageStore {
+func NewArtisanImageStore(client *s3.Client, presign *UploadPresigner, buckets Buckets, get *cloudfront.GetSigner) *ArtisanImageStore {
 	return &ArtisanImageStore{
 		client:  client,
 		presign: presign,
 		buckets: buckets,
 		get:     get,
-		cdn:     cdn,
 	}
 }
 
@@ -56,5 +54,5 @@ func (s *ArtisanImageStore) PresignPut(ctx context.Context, key repository.Artis
 
 // Delete implements repository.ArtisanImageStore.
 func (s *ArtisanImageStore) Delete(ctx context.Context, key repository.ArtisanImageKey) error {
-	return deleteImage(ctx, s.client, s.cdn, s.buckets, string(key))
+	return deleteImage(ctx, s.client, s.buckets, string(key))
 }

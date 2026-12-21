@@ -43,7 +43,7 @@ Transports (each maps to shared logic rather than holding its own):
 Data access:
 - `repository/` — per entity, the data-model struct and the interface of operations on it. No AWS SDK types.
 - `repository/dynamo/`, `repository/s3/` — the concrete implementations.
-- `repository/cloudfront/` — signs image GET URLs and invalidates deleted images on the images distribution.
+- `repository/cloudfront/` — signs image GET URLs and invalidates taken-down images on the images distribution.
 - `repoapi/` — maps `repository`'s DB-shaped types to `handlers/api`'s generated spec-shaped types, once per entity instead of inline in each handler.
 - `repomcp/` — the same mapping role for `mcp/schema`'s tool types.
 

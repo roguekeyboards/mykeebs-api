@@ -148,12 +148,6 @@ func ImagesDistributionID() string {
 	return os.Getenv("MYKEEBS_IMAGES_DISTRIBUTION_ID")
 }
 
-// ImagesInvalidation reports whether the stack invalidates deleted images:
-// off in CI's PR stacks, on for floci.
-func ImagesInvalidation() bool {
-	return os.Getenv("MYKEEBS_IMAGES_INVALIDATION") == "true"
-}
-
 // RepoRoot returns the mykeebs-api repository's root directory.
 func RepoRoot() string {
 	_, file, _, _ := runtime.Caller(0)

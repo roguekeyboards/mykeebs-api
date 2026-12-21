@@ -17,19 +17,17 @@ type BuildImageStore struct {
 	presign s3PresignAPI
 	buckets Buckets
 	get     getSigner
-	cdn     invalidator
 }
 
 var _ repository.BuildImageStore = (*BuildImageStore)(nil)
 
 // NewBuildImageStore returns a BuildImageStore backed by client.
-func NewBuildImageStore(client *s3.Client, presign *UploadPresigner, buckets Buckets, get *cloudfront.GetSigner, cdn *cloudfront.Invalidator) *BuildImageStore {
+func NewBuildImageStore(client *s3.Client, presign *UploadPresigner, buckets Buckets, get *cloudfront.GetSigner) *BuildImageStore {
 	return &BuildImageStore{
 		client:  client,
 		presign: presign,
 		buckets: buckets,
 		get:     get,
-		cdn:     cdn,
 	}
 }
 
@@ -56,5 +54,5 @@ func (s *BuildImageStore) PresignPut(ctx context.Context, key repository.BuildIm
 
 // Delete implements repository.BuildImageStore.
 func (s *BuildImageStore) Delete(ctx context.Context, key repository.BuildImageKey) error {
-	return deleteImage(ctx, s.client, s.cdn, s.buckets, string(key))
+	return deleteImage(ctx, s.client, s.buckets, string(key))
 }

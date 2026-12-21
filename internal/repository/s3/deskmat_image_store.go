@@ -17,19 +17,17 @@ type DeskmatImageStore struct {
 	presign s3PresignAPI
 	buckets Buckets
 	get     getSigner
-	cdn     invalidator
 }
 
 var _ repository.DeskmatImageStore = (*DeskmatImageStore)(nil)
 
 // NewDeskmatImageStore returns a DeskmatImageStore backed by client.
-func NewDeskmatImageStore(client *s3.Client, presign *UploadPresigner, buckets Buckets, get *cloudfront.GetSigner, cdn *cloudfront.Invalidator) *DeskmatImageStore {
+func NewDeskmatImageStore(client *s3.Client, presign *UploadPresigner, buckets Buckets, get *cloudfront.GetSigner) *DeskmatImageStore {
 	return &DeskmatImageStore{
 		client:  client,
 		presign: presign,
 		buckets: buckets,
 		get:     get,
-		cdn:     cdn,
 	}
 }
 
@@ -56,5 +54,5 @@ func (s *DeskmatImageStore) PresignPut(ctx context.Context, key repository.Deskm
 
 // Delete implements repository.DeskmatImageStore.
 func (s *DeskmatImageStore) Delete(ctx context.Context, key repository.DeskmatImageKey) error {
-	return deleteImage(ctx, s.client, s.cdn, s.buckets, string(key))
+	return deleteImage(ctx, s.client, s.buckets, string(key))
 }

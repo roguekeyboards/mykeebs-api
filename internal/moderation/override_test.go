@@ -51,7 +51,13 @@ func (s *OverridesSuite) synced() {
 }
 
 func (s *OverridesSuite) invalidated() {
-	s.cdn.EXPECT().Invalidate(mock.Anything, []string{"/" + testKey}).Return(nil)
+	s.cdn.EXPECT().Invalidate(mock.Anything, []string{"/" + testKey, "/public/" + testKey}).Return(nil)
+}
+
+func (s *OverridesSuite) unpublished(key string) *mock.Call {
+	return s.s3.EXPECT().DeleteObject(mock.Anything, mock.MatchedBy(func(in *s3.DeleteObjectInput) bool {
+		return aws.ToString(in.Bucket) == testBucket && aws.ToString(in.Key) == "public/"+key
+	})).Return(&s3.DeleteObjectOutput{}, nil).Call
 }
 
 func (s *OverridesSuite) recorded(action, reason string) {
@@ -281,15 +287,16 @@ func (s *OverridesSuite) TestApprove_RecordFails() {
 	s.Require().ErrorContains(err, "recording the review")
 }
 
-func (s *OverridesSuite) TestReject_Approved_MovedThenRecordedThenInvalidated() {
+func (s *OverridesSuite) TestReject_Approved_MovedThenUnpublishedThenRecordedThenInvalidated() {
 	reason := "manual"
 	s.setStatus(repository.ImageStatusApproved, repository.ImageStatusRejected, &reason, true)
 	s.head(testBucket, &s3.HeadObjectOutput{}, nil)
 	moved := s.movedToUploads(testKey)
+	unpublished := s.unpublished(testKey).NotBefore(moved)
 	s.logs.EXPECT().CreateLogStream(mock.Anything, mock.Anything).Return(&cloudwatchlogs.CreateLogStreamOutput{}, nil)
 	recorded := s.logs.EXPECT().PutLogEvents(mock.Anything, mock.Anything).
-		Return(&cloudwatchlogs.PutLogEventsOutput{}, nil).NotBefore(moved)
-	s.cdn.EXPECT().Invalidate(mock.Anything, []string{"/" + testKey}).Return(nil).NotBefore(recorded)
+		Return(&cloudwatchlogs.PutLogEventsOutput{}, nil).NotBefore(unpublished)
+	s.cdn.EXPECT().Invalidate(mock.Anything, []string{"/" + testKey, "/public/" + testKey}).Return(nil).NotBefore(recorded)
 
 	already, gone, err := s.overrides.Reject(s.T().Context(), testKey, reason)
 	s.Require().NoError(err)
@@ -303,6 +310,7 @@ func (s *OverridesSuite) TestReject_AlreadyRejected() {
 	s.stored(testKey, repository.ImageStatusRejected)
 	s.head(testBucket, nil, &s3types.NotFound{})
 	s.head(testUploads, &s3.HeadObjectOutput{}, nil)
+	s.unpublished(testKey)
 	s.invalidated()
 
 	already, gone, err := s.overrides.Reject(s.T().Context(), testKey, reason)
@@ -317,6 +325,7 @@ func (s *OverridesSuite) TestReject_InterruptedTakedown() {
 	s.stored(testKey, repository.ImageStatusRejected)
 	s.head(testBucket, &s3.HeadObjectOutput{}, nil)
 	s.movedToUploads(testKey)
+	s.unpublished(testKey)
 	s.recorded(ActionRejected, "manual")
 	s.invalidated()
 
@@ -349,6 +358,7 @@ func (s *OverridesSuite) TestReject_FileGone() {
 	s.setStatus(repository.ImageStatusApproved, repository.ImageStatusRejected, &reason, true)
 	s.head(testBucket, nil, &s3types.NotFound{})
 	s.head(testUploads, nil, &s3types.NotFound{})
+	s.unpublished(testKey)
 	s.recorded(ActionRejected, "manual")
 	s.invalidated()
 
@@ -362,11 +372,25 @@ func (s *OverridesSuite) TestReject_InvalidationFails_RecordsThenErrors() {
 	s.setStatus(repository.ImageStatusApproved, repository.ImageStatusRejected, &reason, true)
 	s.head(testBucket, &s3.HeadObjectOutput{}, nil)
 	s.movedToUploads(testKey)
+	s.unpublished(testKey)
 	s.recorded(ActionRejected, "manual")
 	s.cdn.EXPECT().Invalidate(mock.Anything, mock.Anything).Return(errors.New("cloudfront: throttled"))
 
 	_, _, err := s.overrides.Reject(s.T().Context(), testKey, reason)
 	s.Require().ErrorContains(err, "cloudfront: throttled")
+}
+
+func (s *OverridesSuite) TestReject_UnpublishFails_NotRecorded() {
+	reason := "manual"
+	s.setStatus(repository.ImageStatusApproved, repository.ImageStatusRejected, &reason, true)
+	s.head(testBucket, &s3.HeadObjectOutput{}, nil)
+	s.movedToUploads(testKey)
+	s.s3.EXPECT().DeleteObject(mock.Anything, mock.MatchedBy(func(in *s3.DeleteObjectInput) bool {
+		return aws.ToString(in.Key) == "public/"+testKey
+	})).Return(nil, errors.New("s3 down"))
+
+	_, _, err := s.overrides.Reject(s.T().Context(), testKey, reason)
+	s.Require().ErrorContains(err, "s3 down")
 }
 
 func (s *OverridesSuite) TestReject_BlankReason() {
@@ -411,13 +435,14 @@ func (s *OverridesSuite) copyTakenDown(reason string) {
 		Return(true, nil)
 	s.headKey(testBucket, copyKey, &s3.HeadObjectOutput{}, nil)
 	s.movedToUploads(copyKey)
+	s.unpublished(copyKey)
 	s.logs.EXPECT().CreateLogStream(mock.Anything, mock.Anything).Return(&cloudwatchlogs.CreateLogStreamOutput{}, nil)
 	s.logs.EXPECT().PutLogEvents(mock.Anything, mock.MatchedBy(func(in *cloudwatchlogs.PutLogEventsInput) bool {
 		var r Review
 		s.Require().NoError(json.Unmarshal([]byte(aws.ToString(in.LogEvents[0].Message)), &r))
 		return r.Key == copyKey && r.Action == ActionRejected && r.Reason == reason
 	})).Return(&cloudwatchlogs.PutLogEventsOutput{}, nil)
-	s.cdn.EXPECT().Invalidate(mock.Anything, []string{"/" + copyKey}).Return(nil)
+	s.cdn.EXPECT().Invalidate(mock.Anything, []string{"/" + copyKey, "/public/" + copyKey}).Return(nil)
 }
 
 func (s *OverridesSuite) TestRejectCopies_TakesDownApprovedCopies() {

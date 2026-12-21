@@ -17,19 +17,17 @@ type ProfileImageStore struct {
 	presign s3PresignAPI
 	buckets Buckets
 	get     getSigner
-	cdn     invalidator
 }
 
 var _ repository.ProfileImageStore = (*ProfileImageStore)(nil)
 
 // NewProfileImageStore returns a ProfileImageStore backed by client.
-func NewProfileImageStore(client *s3.Client, presign *UploadPresigner, buckets Buckets, get *cloudfront.GetSigner, cdn *cloudfront.Invalidator) *ProfileImageStore {
+func NewProfileImageStore(client *s3.Client, presign *UploadPresigner, buckets Buckets, get *cloudfront.GetSigner) *ProfileImageStore {
 	return &ProfileImageStore{
 		client:  client,
 		presign: presign,
 		buckets: buckets,
 		get:     get,
-		cdn:     cdn,
 	}
 }
 
@@ -56,5 +54,5 @@ func (s *ProfileImageStore) PresignPut(ctx context.Context, key repository.Profi
 
 // Delete implements repository.ProfileImageStore.
 func (s *ProfileImageStore) Delete(ctx context.Context, key repository.ProfileImageKey) error {
-	return deleteImage(ctx, s.client, s.cdn, s.buckets, string(key))
+	return deleteImage(ctx, s.client, s.buckets, string(key))
 }
