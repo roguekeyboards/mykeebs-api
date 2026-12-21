@@ -17,19 +17,17 @@ type KeyboardImageStore struct {
 	presign s3PresignAPI
 	buckets Buckets
 	get     getSigner
-	cdn     invalidator
 }
 
 var _ repository.KeyboardImageStore = (*KeyboardImageStore)(nil)
 
 // NewKeyboardImageStore returns a KeyboardImageStore backed by client.
-func NewKeyboardImageStore(client *s3.Client, presign *UploadPresigner, buckets Buckets, get *cloudfront.GetSigner, cdn *cloudfront.Invalidator) *KeyboardImageStore {
+func NewKeyboardImageStore(client *s3.Client, presign *UploadPresigner, buckets Buckets, get *cloudfront.GetSigner) *KeyboardImageStore {
 	return &KeyboardImageStore{
 		client:  client,
 		presign: presign,
 		buckets: buckets,
 		get:     get,
-		cdn:     cdn,
 	}
 }
 
@@ -56,5 +54,5 @@ func (s *KeyboardImageStore) PresignPut(ctx context.Context, key repository.Keyb
 
 // Delete implements repository.KeyboardImageStore.
 func (s *KeyboardImageStore) Delete(ctx context.Context, key repository.KeyboardImageKey) error {
-	return deleteImage(ctx, s.client, s.cdn, s.buckets, string(key))
+	return deleteImage(ctx, s.client, s.buckets, string(key))
 }

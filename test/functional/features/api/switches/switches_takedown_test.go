@@ -63,6 +63,11 @@ var _ = Describe("Taking down a switch image", func() {
 			Expect(err).NotTo(HaveOccurred())
 			key = img.Path
 
+			Eventually(publicCopyExists(ctx, key)).WithTimeout(30 * time.Second).WithPolling(time.Second).Should(BeTrue())
+			DeferCleanup(func(ctx SpecContext) {
+				Expect(images.Delete(ctx, "public/"+key)).To(Succeed())
+			})
+
 			imageURL = awaitImageURL(ctx, client, ownerID, switchID, ownerToken)
 			getResp, err := api.DoBlob(ctx, http.MethodGet, imageURL, "", nil)
 			Expect(err).NotTo(HaveOccurred())
@@ -80,6 +85,11 @@ var _ = Describe("Taking down a switch image", func() {
 
 			It("clears the image's cached copies", func(ctx SpecContext) {
 				Expect(cdn.Invalidated(ctx, "/"+key)).To(BeTrue())
+				Expect(cdn.Invalidated(ctx, "/public/"+key)).To(BeTrue())
+			})
+
+			It("deletes the image's public copy", func(ctx SpecContext) {
+				Expect(images.Exists(ctx, "public/"+key)).To(BeFalse())
 			})
 
 			It("moves the file to the uploads bucket", func(ctx SpecContext) {

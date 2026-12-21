@@ -129,5 +129,18 @@ var _ = Describe("A switch image's public copy", func() {
 				Expect(images.Exists(ctx, "public/"+key)).To(BeFalse())
 			})
 		})
+
+		When("the owner deletes the image", func() {
+			BeforeEach(func(ctx SpecContext) {
+				resp, err := client.DeleteImage(ctx, ownerID, switchID, ownerToken)
+				Expect(err).NotTo(HaveOccurred())
+				defer func() { _ = resp.Body.Close() }()
+				Expect(resp.StatusCode).To(Equal(http.StatusNoContent))
+			})
+
+			It("deletes the public copy", func(ctx SpecContext) {
+				Expect(images.Exists(ctx, "public/"+key)).To(BeFalse())
+			})
+		})
 	})
 })

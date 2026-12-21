@@ -54,7 +54,7 @@ When someone reports an image on the site:
 1. Right-click the image and copy its address.
 2. `mise run moderation-reject [env] '<the copied link>' [reason]`. Quote the link: it contains `&`.
 
-The image is rejected at once and its file moves to the uploads bucket. The owner sees the placeholder with the reason you gave (`manual` if you gave none), and nobody else sees the image. Links the site already handed out stop working within seconds, except in a browser that has already loaded the image. If the command fails after rejecting, run it again: a rerun finishes the takedown.
+The image is rejected at once, its file moves to the uploads bucket and its public copy is deleted. The owner sees the placeholder with the reason you gave (`manual` if you gave none), and nobody else sees the image. Links the site already handed out stop working within seconds, except in a browser that has already loaded the image. If the command fails after rejecting, run it again: a rerun finishes the takedown.
 
 Splitting a switch copies its approved image to the new switch. A takedown of a switch image also takes down every approved copy of it among the owner's switches, matched by file content, and prints each one: `Also rejected <key>, a copy made by splitting the switch.`
 
@@ -132,7 +132,7 @@ mise run moderation-redrive [env] --key <key>  # rerun one image
 
 Each approved image of a public item or discoverable profile also has an unsigned copy under `public/` in the images bucket.
 
-They're synced on every item and profile update, approval and switch split. If `moderation-approve` reports a failed sync, the approval stands; rerun it or `moderation-sync-public`.
+They're synced on every item and profile update, approval and switch split. Deleting an image, item or account deletes them, and so does a takedown. Only takedowns invalidate the CDN. If `moderation-approve` reports a failed sync, the approval stands; rerun it or `moderation-sync-public`.
 
 ```sh
 mise run moderation-sync-public [env]

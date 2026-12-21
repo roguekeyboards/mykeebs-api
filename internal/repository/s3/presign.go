@@ -22,7 +22,3 @@ type s3PresignAPI interface {
 type getSigner interface {
 	Sign(key string) (string, error)
 }
-
-type invalidator interface {
-	Invalidate(ctx context.Context, paths ...string) error
-}

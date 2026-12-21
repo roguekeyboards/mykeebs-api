@@ -17,19 +17,17 @@ type ECPartImageStore struct {
 	presign s3PresignAPI
 	buckets Buckets
 	get     getSigner
-	cdn     invalidator
 }
 
 var _ repository.ECPartImageStore = (*ECPartImageStore)(nil)
 
 // NewECPartImageStore returns a ECPartImageStore backed by client.
-func NewECPartImageStore(client *s3.Client, presign *UploadPresigner, buckets Buckets, get *cloudfront.GetSigner, cdn *cloudfront.Invalidator) *ECPartImageStore {
+func NewECPartImageStore(client *s3.Client, presign *UploadPresigner, buckets Buckets, get *cloudfront.GetSigner) *ECPartImageStore {
 	return &ECPartImageStore{
 		client:  client,
 		presign: presign,
 		buckets: buckets,
 		get:     get,
-		cdn:     cdn,
 	}
 }
 
@@ -56,5 +54,5 @@ func (s *ECPartImageStore) PresignPut(ctx context.Context, key repository.ECPart
 
 // Delete implements repository.ECPartImageStore.
 func (s *ECPartImageStore) Delete(ctx context.Context, key repository.ECPartImageKey) error {
-	return deleteImage(ctx, s.client, s.cdn, s.buckets, string(key))
+	return deleteImage(ctx, s.client, s.buckets, string(key))
 }

@@ -154,8 +154,9 @@ func expiryDate(header string) (time.Time, bool) {
 
 var expiryDatePattern = regexp.MustCompile(`expiry-date="([^"]+)"`)
 
-// Reject takes down an approved image: it marks it rejected with reason and
-// moves its file to the uploads bucket, whose lifecycle rule expires it.
+// Reject takes down an approved image: it marks it rejected with reason,
+// moves its file to the uploads bucket, whose lifecycle rule expires it, and
+// deletes its public copy.
 // gone reports a file already deleted.
 //
 // The status is written before the file moves, so a pending image's file is
@@ -181,13 +182,17 @@ func (o *Overrides) Reject(ctx context.Context, key, reason string) (already, go
 	if err != nil {
 		return false, false, err
 	}
+	publicKey := repository.PublicImagePrefix + key
+	if err := deleteObject(ctx, o.s3, o.buckets.Images, publicKey); err != nil {
+		return false, false, err
+	}
 	already = already && !moved
 	if !already {
 		if err := o.reviews.Record(ctx, key, ActionRejected, reason); err != nil {
 			return false, false, err
 		}
 	}
-	if err := o.cdn.Invalidate(ctx, "/"+key); err != nil {
+	if err := o.cdn.Invalidate(ctx, "/"+key, "/"+publicKey); err != nil {
 		return false, false, err
 	}
 	return already, gone, nil

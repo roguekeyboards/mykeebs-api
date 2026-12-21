@@ -97,9 +97,6 @@ packages:
       getSigner:
         config:
           structname: 'MockGetSigner'
-      invalidator:
-        config:
-          structname: 'MockInvalidator'
   github.com/roguekeyboards/mykeebs-api/internal/repository/cloudfront:
     config:
       dir: '{{.InterfaceDir}}/mocks'

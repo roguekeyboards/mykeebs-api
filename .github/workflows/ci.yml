@@ -138,7 +138,6 @@ jobs:
               "IdpConsentPublicToken=public-token-test-local-mykeebs-api" \
               "CorsAllowOrigins=http://localhost:5173" \
               "DailyUploadLimit=1000000" \
-              "InvalidateImages=false" \
             --tags "mykeebs-api:pr=pr-${{ github.event.pull_request.number }}" \
             --no-confirm-changeset \
             --no-fail-on-empty-changeset

@@ -18,7 +18,6 @@ type BuildImageStoreSuite struct {
 	mockClient  *mocks.MockS3API
 	mockPresign *mocks.MockS3PresignAPI
 	mockSigner  *mocks.MockGetSigner
-	mockCDN     *mocks.MockInvalidator
 	store       *BuildImageStore
 }
 
@@ -30,13 +29,11 @@ func (s *BuildImageStoreSuite) SetupTest() {
 	s.mockClient = mocks.NewMockS3API(s.T())
 	s.mockPresign = mocks.NewMockS3PresignAPI(s.T())
 	s.mockSigner = mocks.NewMockGetSigner(s.T())
-	s.mockCDN = mocks.NewMockInvalidator(s.T())
 	s.store = &BuildImageStore{
 		client:  s.mockClient,
 		presign: s.mockPresign,
 		buckets: Buckets{Images: "images-bucket", Uploads: "uploads-bucket"},
 		get:     s.mockSigner,
-		cdn:     s.mockCDN,
 	}
 }
 
@@ -89,22 +86,16 @@ func (s *BuildImageStoreSuite) TestDelete_Succeeds() {
 			return *in.Bucket == "uploads-bucket" && *in.Key == "builds/alice/b1/images/img1"
 		})).
 		Return(&s3.DeleteObjectOutput{}, nil).Call
-	s.mockClient.EXPECT().
+	deletedImage := s.mockClient.EXPECT().
 		DeleteObject(mock.Anything, mock.MatchedBy(func(in *s3.DeleteObjectInput) bool {
 			return *in.Bucket == "images-bucket" && *in.Key == "builds/alice/b1/images/img1"
 		})).
 		Return(&s3.DeleteObjectOutput{}, nil).NotBefore(deletedUpload)
-
-	s.mockCDN.EXPECT().Invalidate(mock.Anything, []string{"/builds/alice/b1/images/img1"}).Return(nil)
-
-	err := s.store.Delete(s.T().Context(), "builds/alice/b1/images/img1")
-
-	s.Require().NoError(err)
-}
-
-func (s *BuildImageStoreSuite) TestDelete_InvalidationFails_StillSucceeds() {
-	s.mockClient.EXPECT().DeleteObject(mock.Anything, mock.Anything).Return(&s3.DeleteObjectOutput{}, nil)
-	s.mockCDN.EXPECT().Invalidate(mock.Anything, mock.Anything).Return(errors.New("cloudfront: throttled"))
+	s.mockClient.EXPECT().
+		DeleteObject(mock.Anything, mock.MatchedBy(func(in *s3.DeleteObjectInput) bool {
+			return *in.Bucket == "images-bucket" && *in.Key == "public/builds/alice/b1/images/img1"
+		})).
+		Return(&s3.DeleteObjectOutput{}, nil).NotBefore(deletedImage)
 
 	err := s.store.Delete(s.T().Context(), "builds/alice/b1/images/img1")
 

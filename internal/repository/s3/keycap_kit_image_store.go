@@ -17,19 +17,17 @@ type KeycapKitImageStore struct {
 	presign s3PresignAPI
 	buckets Buckets
 	get     getSigner
-	cdn     invalidator
 }
 
 var _ repository.KeycapKitImageStore = (*KeycapKitImageStore)(nil)
 
 // NewKeycapKitImageStore returns a KeycapKitImageStore backed by client.
-func NewKeycapKitImageStore(client *s3.Client, presign *UploadPresigner, buckets Buckets, get *cloudfront.GetSigner, cdn *cloudfront.Invalidator) *KeycapKitImageStore {
+func NewKeycapKitImageStore(client *s3.Client, presign *UploadPresigner, buckets Buckets, get *cloudfront.GetSigner) *KeycapKitImageStore {
 	return &KeycapKitImageStore{
 		client:  client,
 		presign: presign,
 		buckets: buckets,
 		get:     get,
-		cdn:     cdn,
 	}
 }
 
@@ -56,5 +54,5 @@ func (s *KeycapKitImageStore) PresignPut(ctx context.Context, key repository.Key
 
 // Delete implements repository.KeycapKitImageStore.
 func (s *KeycapKitImageStore) Delete(ctx context.Context, key repository.KeycapKitImageKey) error {
-	return deleteImage(ctx, s.client, s.cdn, s.buckets, string(key))
+	return deleteImage(ctx, s.client, s.buckets, string(key))
 }

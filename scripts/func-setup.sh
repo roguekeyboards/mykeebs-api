@@ -187,7 +187,6 @@ export MYKEEBS_UPLOADS_BUCKET_NAME=$(out UploadsBucketName)
 export MYKEEBS_IMAGES_DOMAIN=$(out ImagesDomain)
 export MYKEEBS_UPLOADS_DOMAIN=$(out UploadsDomain)
 export MYKEEBS_IMAGES_DISTRIBUTION_ID=$(out ImagesDistributionId)
-export MYKEEBS_IMAGES_INVALIDATION=true
 export MYKEEBS_ALARM_TOPIC_ARN=$(out AlarmTopicArn)
 export MYKEEBS_STACK_NAME=$STACK
 export MYKEEBS_AWS_ENDPOINT_URL=$ENDPOINT

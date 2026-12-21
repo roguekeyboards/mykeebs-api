@@ -11,7 +11,6 @@ type Config struct {
 	UploadsBaseURL           string `env:"UPLOADS_BASE_URL" required:"" help:"Base of image upload URLs, e.g. https://uploads.mykeebs.info."`
 	ImagesSigningKeyParam    string `env:"IMAGES_SIGNING_KEY_PARAM" required:"" help:"SSM parameter holding the image URL signing private key."`
 	ImagesSigningKeyIDParam  string `env:"IMAGES_SIGNING_KEY_ID_PARAM" required:"" help:"SSM parameter holding the signing key's CloudFront public key ID."`
-	ImagesDistributionID     string `env:"IMAGES_DISTRIBUTION_ID" help:"Images CloudFront distribution to invalidate on image delete. Empty invalidates nothing."`
 	SwitchTableName          string `env:"SWITCH_TABLE_NAME" required:""`
 	ECPartTableName          string `env:"EC_PART_TABLE_NAME" required:""`
 	DeskmatTableName         string `env:"DESKMAT_TABLE_NAME" required:""`
