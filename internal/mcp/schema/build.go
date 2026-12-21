@@ -188,7 +188,7 @@ type ListBuildImagesOutput struct {
 // BuildImage is one image on file for a build.
 type BuildImage struct {
 	ImageID         string  `json:"image_id" jsonschema:"the image's id"`
-	URL             *string `json:"url,omitempty" jsonschema:"a signed URL to download the image from, valid for 12 to 24 hours; don't store it. Absent unless the image is approved"`
+	URL             *string `json:"url,omitempty" jsonschema:"a URL to download the image from: permanent for a public item, otherwise signed and valid for 12 to 24 hours, so don't store it. Absent unless the image is approved"`
 	Status          *string `json:"status,omitempty" jsonschema:"the image's moderation status: pending, approved or rejected; only present for the build's owner"`
 	RejectionReason *string `json:"rejection_reason,omitempty" jsonschema:"why the image was rejected: a moderation label, not_webp, too_large (longest side over 2560px) or unprocessable; only present for the build's owner"`
 }

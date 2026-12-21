@@ -10,12 +10,13 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
-type imageSigner[K any] interface {
-	SignGet(ctx context.Context, key K) (string, error)
+type imageURLs[K any] interface {
+	GetURL(ctx context.Context, key K, public bool) (string, error)
 }
 
+// imageToAPI gives an image of a public item its public copy's URL.
 func imageToAPI[K any](
-	ctx context.Context, signer imageSigner[K], path *K, status repository.ImageStatus, reason *string, isOwner bool,
+	ctx context.Context, urls imageURLs[K], path *K, status repository.ImageStatus, reason *string, isOwner, public bool,
 ) (*api.Image, error) {
 	if path == nil || !status.VisibleTo(isOwner) {
 		return nil, nil //nolint:nilnil // no visible image is a valid, expected result
@@ -24,7 +25,7 @@ func imageToAPI[K any](
 	var out api.Image
 	out.Status, out.RejectionReason = imageStatusToAPI(status, reason, isOwner)
 	if status.Downloadable() {
-		url, err := signer.SignGet(ctx, *path)
+		url, err := urls.GetURL(ctx, *path, public)
 		if err != nil {
 			return nil, err
 		}
@@ -35,10 +36,10 @@ func imageToAPI[K any](
 }
 
 type galleryImage struct {
-	id      string
-	status  repository.ImageStatus
-	reason  *string
-	signGet func(context.Context) (string, error)
+	id     string
+	status repository.ImageStatus
+	reason *string
+	url    func(context.Context) (string, error)
 }
 
 // galleryImagesToAPI expects images ordered by Seq.
@@ -64,9 +65,9 @@ func galleryImagesToAPI[T any](ctx context.Context, images []T, isOwner bool, re
 			if !img.status.Downloadable() {
 				return
 			}
-			url, err := img.signGet(ctx)
+			url, err := img.url(ctx)
 			if err != nil {
-				errs[i] = fmt.Errorf("signing image %q: %w", img.id, err)
+				errs[i] = fmt.Errorf("getting the URL of image %q: %w", img.id, err)
 				return
 			}
 			out[i].Url = &url

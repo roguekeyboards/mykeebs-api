@@ -23,7 +23,7 @@ func (s Switch) ToAPI(ctx context.Context, sw repository.Switch, isOwner bool, o
 		return api.Switch{}, err
 	}
 
-	image, err := imageToAPI(ctx, s.Images, sw.ImagePath, sw.ImageStatus, sw.ImageRejectionReason, isOwner)
+	image, err := imageToAPI(ctx, s.Images, sw.ImagePath, sw.ImageStatus, sw.ImageRejectionReason, isOwner, sw.Visibility == repository.VisibilityPublic)
 	if err != nil {
 		return api.Switch{}, fmt.Errorf("signing switch image: %w", err)
 	}

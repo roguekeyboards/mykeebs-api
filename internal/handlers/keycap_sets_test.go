@@ -302,7 +302,7 @@ func (s *ListKeycapSetsSuite) TestListKeycapSets_PrimaryKitWithImage_ReturnsPrim
 		}}, "", nil)
 	s.prefs = repository.ProfilePreferences{}
 
-	s.mockImages.EXPECT().SignGet(mock.Anything, imagePath).Return("https://example.com/signed-get", nil)
+	s.mockImages.EXPECT().GetURL(mock.Anything, imagePath, false).Return("https://example.com/signed-get", nil)
 	rec := httptest.NewRecorder()
 	s.handler(rec, s.newRequest(s.T().Context(), "limit=20"))
 
@@ -442,7 +442,7 @@ func (s *GetKeycapSetSuite) TestGetKeycapSet_KitWithImagePath_IncludesSignedURL(
 			Kits:       map[string]repository.KeycapKit{"kit1": {KitID: "kit1", Name: "Base", ImagePath: &imagePath}},
 		}, nil)
 	s.mockImages.EXPECT().
-		SignGet(mock.Anything, imagePath).
+		GetURL(mock.Anything, imagePath, false).
 		Return("https://example.com/signed-get", nil)
 	rec := httptest.NewRecorder()
 	s.handler(rec, s.newRequest(ctx))

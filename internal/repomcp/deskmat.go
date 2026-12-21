@@ -66,7 +66,7 @@ func (d Deskmat) ImagesToMCP(ctx context.Context, dm repository.Deskmat, isOwner
 		if !img.Status.VisibleTo(isOwner) {
 			continue
 		}
-		url, err := imageURL(ctx, d.Images, &img.Path, img.Status)
+		url, err := imageURL(ctx, d.Images, &img.Path, img.Status, dm.Visibility == repository.VisibilityPublic)
 		if err != nil {
 			return nil, err
 		}

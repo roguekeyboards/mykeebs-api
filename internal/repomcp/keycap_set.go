@@ -22,7 +22,7 @@ func (ks KeycapSet) ToMCP(ctx context.Context, set repository.KeycapSet, isOwner
 		kits = make([]schema.KeycapKit, len(sorted))
 		for i, kit := range sorted {
 			var err error
-			kits[i], err = ks.KitToMCP(ctx, kit, isOwner, ownerPrefs)
+			kits[i], err = ks.KitToMCP(ctx, kit, isOwner, ownerPrefs, set.Visibility == repository.VisibilityPublic)
 			if err != nil {
 				return schema.KeycapSet{}, err
 			}
@@ -89,9 +89,10 @@ func (ks KeycapSet) FromMCP(in schema.KeycapSetInput) repository.KeycapSet {
 	}
 }
 
-// KitToMCP maps a repository.KeycapKit to its MCP tool shape.
-func (ks KeycapSet) KitToMCP(ctx context.Context, k repository.KeycapKit, isOwner bool, ownerPrefs repository.ProfilePreferences) (schema.KeycapKit, error) {
-	imgURL, err := imageURL(ctx, ks.Images, k.ImagePath, k.ImageStatus)
+// KitToMCP maps a repository.KeycapKit to its MCP tool shape. public
+// reports whether its set is public.
+func (ks KeycapSet) KitToMCP(ctx context.Context, k repository.KeycapKit, isOwner bool, ownerPrefs repository.ProfilePreferences, public bool) (schema.KeycapKit, error) {
+	imgURL, err := imageURL(ctx, ks.Images, k.ImagePath, k.ImageStatus, public)
 	if err != nil {
 		return schema.KeycapKit{}, err
 	}

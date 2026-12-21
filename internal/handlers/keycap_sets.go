@@ -351,7 +351,7 @@ func CreateKeycapKit(keycapSetRepo repository.KeycapSetRepository, kr repoapi.Ke
 			return
 		}
 
-		out, err := kr.KitToAPI(r.Context(), *created, true, ownerPrefs)
+		out, err := kr.KitToAPI(r.Context(), *created, true, ownerPrefs, false)
 		if err != nil {
 			log.FromContext(r.Context()).Error("mapping keycap kit to API", log.Error, err, log.KeycapSetID, setID, log.KeycapKitID, created.KitID)
 			problem.Internal(w, "failed to add kit")
@@ -406,7 +406,7 @@ func UpdateKeycapKit(keycapSetRepo repository.KeycapSetRepository, kr repoapi.Ke
 			return
 		}
 
-		out, err := kr.KitToAPI(r.Context(), *updated, true, ownerPrefs)
+		out, err := kr.KitToAPI(r.Context(), *updated, true, ownerPrefs, false)
 		if err != nil {
 			log.FromContext(r.Context()).Error("mapping keycap kit to API", log.Error, err, log.KeycapSetID, setID, log.KeycapKitID, updated.KitID)
 			problem.Internal(w, "failed to update kit")

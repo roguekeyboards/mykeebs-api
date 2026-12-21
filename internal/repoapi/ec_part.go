@@ -21,7 +21,7 @@ func (e ECPart) ToAPI(ctx context.Context, p repository.ECPart, isOwner bool, ow
 		return api.ECPart{}, err
 	}
 
-	image, err := imageToAPI(ctx, e.Images, p.ImagePath, p.ImageStatus, p.ImageRejectionReason, isOwner)
+	image, err := imageToAPI(ctx, e.Images, p.ImagePath, p.ImageStatus, p.ImageRejectionReason, isOwner, p.Visibility == repository.VisibilityPublic)
 	if err != nil {
 		return api.ECPart{}, fmt.Errorf("signing EC part image: %w", err)
 	}

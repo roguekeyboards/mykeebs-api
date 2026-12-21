@@ -88,7 +88,7 @@ func (s *DeskmatMCPSuite) TestToMCPSummary_PriceFollowsShowPriceToMe() {
 
 func (s *DeskmatMCPSuite) TestImagesToMCP_NonOwnerSeesApprovedOnlyInOrder() {
 	images := mocks.NewMockDeskmatImageStore(s.T())
-	images.EXPECT().SignGet(mock.Anything, repository.DeskmatImageKey("deskmats/alice/dm-1/images/front")).Return("https://img/front", nil)
+	images.EXPECT().GetURL(mock.Anything, repository.DeskmatImageKey("deskmats/alice/dm-1/images/front"), true).Return("https://img/front", nil)
 
 	other, err := Deskmat{Images: images}.ImagesToMCP(s.T().Context(), deskmatFixture(), false)
 	s.Require().NoError(err)

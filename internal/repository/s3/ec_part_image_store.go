@@ -31,9 +31,9 @@ func NewECPartImageStore(client *s3.Client, presign *UploadPresigner, buckets Bu
 	}
 }
 
-// SignGet implements repository.ECPartImageStore.
-func (s *ECPartImageStore) SignGet(_ context.Context, key repository.ECPartImageKey) (url string, err error) {
-	return s.get.Sign(string(key))
+// GetURL implements repository.ECPartImageStore.
+func (s *ECPartImageStore) GetURL(_ context.Context, key repository.ECPartImageKey, public bool) (url string, err error) {
+	return s.get.URL(string(key), public)
 }
 
 // PresignPut implements repository.ECPartImageStore.

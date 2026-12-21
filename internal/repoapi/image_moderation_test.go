@@ -41,7 +41,7 @@ func (s *ImageModerationSuite) keyboardImages() map[string]repository.KeyboardIm
 func (s *ImageModerationSuite) keyboardMapper(signed ...repository.KeyboardImageKey) Keyboard {
 	images := mocks.NewMockKeyboardImageStore(s.T())
 	for _, key := range signed {
-		images.EXPECT().SignGet(mock.Anything, key).Return("https://example.com/"+string(key), nil)
+		images.EXPECT().GetURL(mock.Anything, key, false).Return("https://example.com/"+string(key), nil)
 	}
 	return Keyboard{Images: images}
 }
@@ -90,7 +90,7 @@ func (s *ImageModerationSuite) TestKeyboard_NonOwner_NothingApproved_NoImages() 
 func (s *ImageModerationSuite) buildMapper(signed ...repository.BuildImageKey) Build {
 	images := mocks.NewMockBuildImageStore(s.T())
 	for _, key := range signed {
-		images.EXPECT().SignGet(mock.Anything, key).Return("https://example.com/"+string(key), nil)
+		images.EXPECT().GetURL(mock.Anything, key, false).Return("https://example.com/"+string(key), nil)
 	}
 	return Build{Images: images}
 }
@@ -104,7 +104,7 @@ func (s *ImageModerationSuite) buildImages() []repository.BuildImage {
 }
 
 func (s *ImageModerationSuite) TestBuild_Owner_SeesEveryImageWithStatus() {
-	out, err := galleryImagesToAPI(s.T().Context(), s.buildImages(), true, s.buildMapper(approvedKey).galleryImage)
+	out, err := galleryImagesToAPI(s.T().Context(), s.buildImages(), true, s.buildMapper(approvedKey).galleryImage(false))
 	s.Require().NoError(err)
 
 	s.Equal([]api.GalleryImage{
@@ -115,7 +115,7 @@ func (s *ImageModerationSuite) TestBuild_Owner_SeesEveryImageWithStatus() {
 }
 
 func (s *ImageModerationSuite) TestBuild_NonOwner_SeesApprovedOnly() {
-	out, err := galleryImagesToAPI(s.T().Context(), s.buildImages(), false, s.buildMapper(approvedKey).galleryImage)
+	out, err := galleryImagesToAPI(s.T().Context(), s.buildImages(), false, s.buildMapper(approvedKey).galleryImage(false))
 	s.Require().NoError(err)
 
 	s.Equal([]api.GalleryImage{{ImageId: "approved", Url: strPtr("https://example.com/" + approvedKey)}}, *out)
@@ -132,7 +132,7 @@ func (s *ImageModerationSuite) buildWithKeyboard(signed ...repository.KeyboardIm
 	repo.EXPECT().Get(mock.Anything, "alice", "kb1").Return(&kb, nil)
 	images := mocks.NewMockKeyboardImageStore(s.T())
 	for _, key := range signed {
-		images.EXPECT().SignGet(mock.Anything, key).Return("https://example.com/"+string(key), nil)
+		images.EXPECT().GetURL(mock.Anything, key, false).Return("https://example.com/"+string(key), nil)
 	}
 
 	return Build{KeyboardRepo: repo, KeyboardImages: images}
@@ -147,7 +147,7 @@ func (s *ImageModerationSuite) TestBuildKeyboardRef_SkipsPendingToFirstApprovedI
 func (s *ImageModerationSuite) switchMapper(signed ...repository.SwitchImageKey) Switch {
 	images := mocks.NewMockSwitchImageStore(s.T())
 	for _, key := range signed {
-		images.EXPECT().SignGet(mock.Anything, key).Return("https://example.com/"+string(key), nil)
+		images.EXPECT().GetURL(mock.Anything, key, false).Return("https://example.com/"+string(key), nil)
 	}
 	return Switch{Images: images}
 }
@@ -188,14 +188,14 @@ func (s *ImageModerationSuite) kitWith(key string, status repository.ImageStatus
 
 func (s *ImageModerationSuite) TestKit_Owner_Rejected_ReasonNoURL() {
 	ks := KeycapSet{Images: mocks.NewMockKeycapKitImageStore(s.T())}
-	out, err := ks.KitToAPI(s.T().Context(), s.kitWith(rejectedKey, repository.ImageStatusRejected, strPtr("Hate Symbols")), true, repository.ProfilePreferences{})
+	out, err := ks.KitToAPI(s.T().Context(), s.kitWith(rejectedKey, repository.ImageStatusRejected, strPtr("Hate Symbols")), true, repository.ProfilePreferences{}, false)
 	s.Require().NoError(err)
 	s.Equal(&api.Image{Status: statusPtr(api.ImageStatusRejected), RejectionReason: strPtr("Hate Symbols")}, out.Image)
 }
 
 func (s *ImageModerationSuite) TestKit_NonOwner_Rejected_NoImage() {
 	ks := KeycapSet{Images: mocks.NewMockKeycapKitImageStore(s.T())}
-	out, err := ks.KitToAPI(s.T().Context(), s.kitWith(rejectedKey, repository.ImageStatusRejected, strPtr("Hate Symbols")), false, repository.ProfilePreferences{})
+	out, err := ks.KitToAPI(s.T().Context(), s.kitWith(rejectedKey, repository.ImageStatusRejected, strPtr("Hate Symbols")), false, repository.ProfilePreferences{}, false)
 	s.Require().NoError(err)
 	s.Nil(out.Image)
 }

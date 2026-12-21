@@ -31,9 +31,9 @@ func NewArtisanImageStore(client *s3.Client, presign *UploadPresigner, buckets B
 	}
 }
 
-// SignGet implements repository.ArtisanImageStore.
-func (s *ArtisanImageStore) SignGet(_ context.Context, key repository.ArtisanImageKey) (url string, err error) {
-	return s.get.Sign(string(key))
+// GetURL implements repository.ArtisanImageStore.
+func (s *ArtisanImageStore) GetURL(_ context.Context, key repository.ArtisanImageKey, public bool) (url string, err error) {
+	return s.get.URL(string(key), public)
 }
 
 // PresignPut implements repository.ArtisanImageStore.

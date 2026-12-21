@@ -31,9 +31,9 @@ func NewDeskmatImageStore(client *s3.Client, presign *UploadPresigner, buckets B
 	}
 }
 
-// SignGet implements repository.DeskmatImageStore.
-func (s *DeskmatImageStore) SignGet(_ context.Context, key repository.DeskmatImageKey) (url string, err error) {
-	return s.get.Sign(string(key))
+// GetURL implements repository.DeskmatImageStore.
+func (s *DeskmatImageStore) GetURL(_ context.Context, key repository.DeskmatImageKey, public bool) (url string, err error) {
+	return s.get.URL(string(key), public)
 }
 
 // PresignPut implements repository.DeskmatImageStore.

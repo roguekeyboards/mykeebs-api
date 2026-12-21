@@ -113,7 +113,7 @@ type Profile struct {
 	Bio             *string             `json:"bio,omitempty" jsonschema:"free-form bio, if given"`
 	Links           []ProfileLink       `json:"links,omitempty" jsonschema:"the profile's links (name/url pairs)"`
 	HasAvatar       bool                `json:"has_avatar" jsonschema:"whether this profile has an avatar you can see"`
-	AvatarURL       *string             `json:"avatar_url,omitempty" jsonschema:"a signed URL to download the avatar from, valid for 12 to 24 hours; don't store it. Absent unless the avatar is approved"`
+	AvatarURL       *string             `json:"avatar_url,omitempty" jsonschema:"a URL to download the avatar from: permanent for a discoverable profile, otherwise signed and valid for 12 to 24 hours, so don't store it. Absent unless the avatar is approved"`
 	Preferences     *ProfilePreferences `json:"preferences,omitempty" jsonschema:"display/visibility preferences; only present for the profile's owner"`
 
 	AvatarStatus          *string `json:"avatar_status,omitempty" jsonschema:"the avatar's moderation status: pending, approved or rejected; only present for the profile's owner"`

@@ -155,7 +155,7 @@ func (s *ECPartSuite) TestToAPI_RejectedImage_OwnerSeesReasonWithoutURL() {
 func (s *ECPartSuite) TestToAPI_SignFails_ReturnsError() {
 	key := repository.ECPartImageKey("ec-parts/alice/p1/image/u1")
 	images := mocks.NewMockECPartImageStore(s.T())
-	images.EXPECT().SignGet(mock.Anything, key).Return("", errors.New("no key"))
+	images.EXPECT().GetURL(mock.Anything, key, false).Return("", errors.New("no key"))
 
 	_, err := ECPart{Images: images}.ToAPI(s.T().Context(), repository.ECPart{ImagePath: &key, ImageStatus: repository.ImageStatusApproved}, false, repository.ProfilePreferences{})
 

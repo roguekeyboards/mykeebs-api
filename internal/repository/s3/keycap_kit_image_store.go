@@ -31,9 +31,9 @@ func NewKeycapKitImageStore(client *s3.Client, presign *UploadPresigner, buckets
 	}
 }
 
-// SignGet implements repository.KeycapKitImageStore.
-func (s *KeycapKitImageStore) SignGet(_ context.Context, key repository.KeycapKitImageKey) (url string, err error) {
-	return s.get.Sign(string(key))
+// GetURL implements repository.KeycapKitImageStore.
+func (s *KeycapKitImageStore) GetURL(_ context.Context, key repository.KeycapKitImageKey, public bool) (url string, err error) {
+	return s.get.URL(string(key), public)
 }
 
 // PresignPut implements repository.KeycapKitImageStore.

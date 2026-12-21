@@ -17,7 +17,7 @@ type Switch struct {
 // ToMCP leaves out a material, force or spring group with no field set. It shows purchase
 // prices to the owner always, and to anyone else only if ownerPrefs.ShowPriceToOthers.
 func (s Switch) ToMCP(ctx context.Context, sw repository.Switch, isOwner bool, ownerPrefs repository.ProfilePreferences, usage availability.Usage) (schema.Switch, error) {
-	imgURL, err := imageURL(ctx, s.Images, sw.ImagePath, sw.ImageStatus)
+	imgURL, err := imageURL(ctx, s.Images, sw.ImagePath, sw.ImageStatus, sw.Visibility == repository.VisibilityPublic)
 	if err != nil {
 		return schema.Switch{}, err
 	}

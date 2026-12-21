@@ -20,5 +20,5 @@ type s3PresignAPI interface {
 }
 
 type getSigner interface {
-	Sign(key string) (string, error)
+	URL(key string, public bool) (string, error)
 }

@@ -173,8 +173,9 @@ func NewECPartImageKey(ctx context.Context, partID, uploadID string) (ECPartImag
 
 // ECPartImageStore holds EC part image objects.
 type ECPartImageStore interface {
-	// SignGet returns a signed GET URL for key on the images distribution.
-	SignGet(ctx context.Context, key ECPartImageKey) (url string, err error)
+	// GetURL returns a GET URL for key on the images distribution: the
+	// unsigned URL of its public copy if public, a signed URL otherwise.
+	GetURL(ctx context.Context, key ECPartImageKey, public bool) (url string, err error)
 	// PresignPut returns a short-lived, single-use presigned PUT URL for
 	// key, locked to contentType and size.
 	PresignPut(ctx context.Context, key ECPartImageKey, contentType string, size int64) (url string, err error)

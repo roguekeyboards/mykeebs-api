@@ -173,13 +173,24 @@ func (s *SwitchToMCPSuite) TestNoImagePath_HasImageFalse() {
 func (s *SwitchToMCPSuite) TestApprovedImage_Signed() {
 	key := repository.SwitchImageKey("switches/u/sw-1/image/up1")
 	images := mocks.NewMockSwitchImageStore(s.T())
-	images.EXPECT().SignGet(mock.Anything, key).Return("https://img/sw-1", nil)
+	images.EXPECT().GetURL(mock.Anything, key, false).Return("https://img/sw-1", nil)
 
 	out, err := Switch{Images: images}.ToMCP(s.T().Context(), repository.Switch{ImagePath: &key}, false, repository.ProfilePreferences{}, availability.Usage{})
 	s.Require().NoError(err)
 
 	s.True(out.HasImage)
 	s.Equal(new("https://img/sw-1"), out.ImageURL)
+}
+
+func (s *SwitchToMCPSuite) TestPublicSwitch_ImageGetsPublicURL() {
+	key := repository.SwitchImageKey("switches/u/sw-1/image/up1")
+	images := mocks.NewMockSwitchImageStore(s.T())
+	images.EXPECT().GetURL(mock.Anything, key, true).Return("https://img/public/sw-1", nil)
+
+	out, err := Switch{Images: images}.ToMCP(s.T().Context(), repository.Switch{ImagePath: &key, Visibility: repository.VisibilityPublic}, false, repository.ProfilePreferences{}, availability.Usage{})
+	s.Require().NoError(err)
+
+	s.Equal(new("https://img/public/sw-1"), out.ImageURL)
 }
 
 func (s *SwitchToMCPSuite) TestPendingImage_NotSigned() {
@@ -195,7 +206,7 @@ func (s *SwitchToMCPSuite) TestPendingImage_NotSigned() {
 func (s *SwitchToMCPSuite) TestSignError_Returned() {
 	key := repository.SwitchImageKey("switches/u/sw-1/image/up1")
 	images := mocks.NewMockSwitchImageStore(s.T())
-	images.EXPECT().SignGet(mock.Anything, key).Return("", errors.New("boom"))
+	images.EXPECT().GetURL(mock.Anything, key, false).Return("", errors.New("boom"))
 
 	_, err := Switch{Images: images}.ToMCP(s.T().Context(), repository.Switch{ImagePath: &key}, true, repository.ProfilePreferences{}, availability.Usage{})
 

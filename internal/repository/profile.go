@@ -153,8 +153,9 @@ func NewProfileImageKey(ctx context.Context, uploadID string) (ProfileImageKey, 
 
 // ProfileImageStore holds profile image objects.
 type ProfileImageStore interface {
-	// SignGet returns a signed GET URL for key on the images distribution.
-	SignGet(ctx context.Context, key ProfileImageKey) (url string, err error)
+	// GetURL returns a GET URL for key on the images distribution: the
+	// unsigned URL of its public copy if public, a signed URL otherwise.
+	GetURL(ctx context.Context, key ProfileImageKey, public bool) (url string, err error)
 
 	// PresignPut returns a short-lived, single-use presigned PUT URL for
 	// key, locked to contentType and size.

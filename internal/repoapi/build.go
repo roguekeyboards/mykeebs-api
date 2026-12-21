@@ -38,7 +38,7 @@ func (b Build) ToAPI(ctx context.Context, build repository.Build, isOwner bool, 
 		return api.Build{}, err
 	}
 
-	imgs, err := galleryImagesToAPI(ctx, repository.SortedBuildImages(build.Images), isOwner, b.galleryImage)
+	imgs, err := galleryImagesToAPI(ctx, repository.SortedBuildImages(build.Images), isOwner, b.galleryImage(build.Visibility == repository.VisibilityPublic))
 	if err != nil {
 		return api.Build{}, fmt.Errorf("build images: %w", err)
 	}
@@ -279,7 +279,7 @@ func (b Build) keyboardRefToAPI(
 	imgs := repository.SortedKeyboardImages(kb.Images)
 	served := func(img repository.KeyboardImage) bool { return img.Status.Downloadable() }
 	if i := slices.IndexFunc(imgs, served); i >= 0 {
-		url, err := b.KeyboardImages.SignGet(ctx, imgs[i].Path)
+		url, err := b.KeyboardImages.GetURL(ctx, imgs[i].Path, kb.Visibility == repository.VisibilityPublic)
 		if err != nil {
 			return api.BuildKeyboardRef{}, nil, fmt.Errorf("signing keyboard image for keyboard %q: %w", keyboardID, err)
 		}
@@ -355,7 +355,7 @@ func (b Build) switchEntriesResolvedToAPI(
 			}
 
 			if sw.ImagePath != nil && sw.ImageStatus.Downloadable() {
-				url, err := b.SwitchImages.SignGet(ctx, *sw.ImagePath)
+				url, err := b.SwitchImages.GetURL(ctx, *sw.ImagePath, sw.Visibility == repository.VisibilityPublic)
 				if err != nil {
 					errs[i] = fmt.Errorf("signing switch image for switch %q: %w", e.Switch, err)
 					return
@@ -446,7 +446,7 @@ func (b Build) keycapSetRefToAPI(
 		costs[i] = kit.Purchase.Price
 
 		if kit.ImagePath != nil && kit.ImageStatus.Downloadable() {
-			url, err := b.KitImages.SignGet(ctx, *kit.ImagePath)
+			url, err := b.KitImages.GetURL(ctx, *kit.ImagePath, ks.Visibility == repository.VisibilityPublic)
 			if err != nil {
 				return api.BuildKeycapSetRef{}, nil, fmt.Errorf("signing kit image for kit %q: %w", kitID, err)
 			}
@@ -457,14 +457,16 @@ func (b Build) keycapSetRefToAPI(
 	return ref, costs, nil
 }
 
-func (b Build) galleryImage(img repository.BuildImage) galleryImage {
-	return galleryImage{
-		id:     img.ImageID,
-		status: img.Status,
-		reason: img.RejectionReason,
-		signGet: func(ctx context.Context) (string, error) {
-			return b.Images.SignGet(ctx, img.Path)
-		},
+func (b Build) galleryImage(public bool) func(repository.BuildImage) galleryImage {
+	return func(img repository.BuildImage) galleryImage {
+		return galleryImage{
+			id:     img.ImageID,
+			status: img.Status,
+			reason: img.RejectionReason,
+			url: func(ctx context.Context) (string, error) {
+				return b.Images.GetURL(ctx, img.Path, public)
+			},
+		}
 	}
 }
 
@@ -502,7 +504,7 @@ func (b Build) ecPartEntriesResolvedToAPI(
 			}
 
 			if p.ImagePath != nil && p.ImageStatus.Downloadable() {
-				url, err := b.ECPartImages.SignGet(ctx, *p.ImagePath)
+				url, err := b.ECPartImages.GetURL(ctx, *p.ImagePath, p.Visibility == repository.VisibilityPublic)
 				if err != nil {
 					errs[i] = fmt.Errorf("signing EC part image for EC part %q: %w", e.ECPart, err)
 					return
@@ -550,7 +552,7 @@ func (b Build) artisanRefsToAPI(
 			out[i] = api.BuildArtisanRef{Id: a.ID, Maker: a.Maker, Name: a.Name, Colorway: a.Colorway}
 
 			if a.ImagePath != nil && a.ImageStatus.Downloadable() {
-				url, err := b.ArtisanImages.SignGet(ctx, *a.ImagePath)
+				url, err := b.ArtisanImages.GetURL(ctx, *a.ImagePath, a.Visibility == repository.VisibilityPublic)
 				if err != nil {
 					errs[i] = fmt.Errorf("signing artisan image for artisan %q: %w", id, err)
 					return

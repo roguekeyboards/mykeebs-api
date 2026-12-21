@@ -52,7 +52,7 @@ func (s *ProfileMapperSuite) TestProfileToMCP_FullProfile() {
 func (s *ProfileMapperSuite) TestProfileToMCP_AvatarSigned() {
 	key := repository.ProfileImageKey("profiles/user-alice/avatar/up1")
 	images := mocks.NewMockProfileImageStore(s.T())
-	images.EXPECT().SignGet(mock.Anything, key).Return("https://img/avatar", nil)
+	images.EXPECT().GetURL(mock.Anything, key, false).Return("https://img/avatar", nil)
 
 	out, err := Profile{Images: images}.ToMCP(s.T().Context(), repository.Profile{Username: "alice", AvatarPath: &key}, true)
 	s.Require().NoError(err)
