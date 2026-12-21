@@ -12,6 +12,8 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/authz"
 	"github.com/roguekeyboards/mykeebs-api/internal/cascadedelete"
 	"github.com/roguekeyboards/mykeebs-api/internal/handlers/api"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
 	"github.com/roguekeyboards/mykeebs-api/internal/log"
 	"github.com/roguekeyboards/mykeebs-api/internal/lookup"
 	"github.com/roguekeyboards/mykeebs-api/internal/ownerprefs"
@@ -201,7 +203,7 @@ func CreateKeyboard(keyboardRepo repository.KeyboardRepository, kr repoapi.Keybo
 }
 
 // UpdateKeyboard returns a handler for PUT /v1/users/{userId}/keyboards/{keyboardId}.
-func UpdateKeyboard(keyboardRepo repository.KeyboardRepository, kr repoapi.Keyboard) http.HandlerFunc {
+func UpdateKeyboard(keyboardRepo repository.KeyboardRepository, publisher imagepublish.Syncer, kr repoapi.Keyboard) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
 		id := r.PathValue("keyboardId")
@@ -229,6 +231,8 @@ func UpdateKeyboard(keyboardRepo repository.KeyboardRepository, kr repoapi.Keybo
 		if handleMutationError(w, r, err, log.KeyboardID, id) {
 			return
 		}
+
+		imagepublish.SyncOrLog(r.Context(), publisher, imagepublish.Item{Entity: imagekey.Keyboard, OwnerID: ownerID, ID: id})
 
 		out, err := kr.ToAPI(r.Context(), *updated, true, ownerPrefs)
 		if err != nil {

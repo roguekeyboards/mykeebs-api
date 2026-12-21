@@ -11,6 +11,8 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/authz"
 	"github.com/roguekeyboards/mykeebs-api/internal/deskmatdelete"
 	"github.com/roguekeyboards/mykeebs-api/internal/deskmatrefs"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
 	"github.com/roguekeyboards/mykeebs-api/internal/log"
 	"github.com/roguekeyboards/mykeebs-api/internal/lookup"
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
@@ -176,6 +178,7 @@ func handleCreateDeskmat(
 func handleUpdateDeskmat(
 	repo repository.DeskmatRepository,
 	keycapSetRepo repository.KeycapSetRepository,
+	publisher imagepublish.Syncer,
 	prefs repository.PreferencesReader,
 ) mcp.ToolHandlerFor[schema.UpdateDeskmatInput, schema.UpdateDeskmatOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.UpdateDeskmatInput) (*mcp.CallToolResult, schema.UpdateDeskmatOutput, error) {
@@ -196,6 +199,8 @@ func handleUpdateDeskmat(
 		if mutErr := handleMutationError(ctx, err, log.DeskmatID, dm.ID); mutErr != nil {
 			return nil, schema.UpdateDeskmatOutput{}, mutErr
 		}
+
+		syncPublicImages(ctx, publisher, imagekey.Deskmat, dm.ID)
 
 		out, err := repomcp.Deskmat{KeycapSetRepo: keycapSetRepo}.ToMCP(ctx, *updated, true, ownerPrefs)
 		if err != nil {

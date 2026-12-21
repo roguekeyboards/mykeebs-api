@@ -8,6 +8,9 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
+	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
+	ipmocks "github.com/roguekeyboards/mykeebs-api/internal/imagepublish/mocks"
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository/mocks"
@@ -167,6 +170,7 @@ type HandleUpdateECPartSuite struct {
 
 	mockRepo  *mocks.MockECPartRepository
 	mockPrefs *mocks.MockPreferencesReader
+	syncer    *ipmocks.MockSyncer
 }
 
 func TestHandleUpdateECPartSuite(t *testing.T) {
@@ -174,17 +178,24 @@ func TestHandleUpdateECPartSuite(t *testing.T) {
 }
 
 func (s *HandleUpdateECPartSuite) SetupTest() {
+	s.syncer = ipmocks.NewMockSyncer(s.T())
 	s.mockRepo = mocks.NewMockECPartRepository(s.T())
 	s.mockPrefs = mocks.NewMockPreferencesReader(s.T())
 }
 
+func (s *HandleUpdateECPartSuite) expectSync() {
+	s.syncer.EXPECT().Sync(mock.Anything, imagepublish.Item{Entity: imagekey.ECPart, OwnerID: callerID, ID: "p1"}).Return(nil)
+}
+
 func (s *HandleUpdateECPartSuite) TestSucceeds() {
+	s.expectSync()
+
 	s.mockPrefs.EXPECT().GetPreferences(mock.Anything, callerID).Return(repository.ProfilePreferences{}, nil)
 	s.mockRepo.EXPECT().
 		Update(mock.Anything, mock.MatchedBy(func(p repository.ECPart) bool { return p.ID == "p1" })).
 		RunAndReturn(func(_ context.Context, p repository.ECPart) (*repository.ECPart, error) { return &p, nil })
 
-	_, out, err := handleUpdateECPart(s.mockRepo, mocks.NewMockECPartImageStore(s.T()), s.mockPrefs)(callerContext(s.T()), nil, schema.UpdateECPartInput{ECPartID: "p1", ECPartInput: validECPartInput()})
+	_, out, err := handleUpdateECPart(s.mockRepo, mocks.NewMockECPartImageStore(s.T()), s.syncer, s.mockPrefs)(callerContext(s.T()), nil, schema.UpdateECPartInput{ECPartID: "p1", ECPartInput: validECPartInput()})
 
 	s.Require().NoError(err)
 	s.Equal("p1", out.ECPart.ID)
@@ -194,7 +205,7 @@ func (s *HandleUpdateECPartSuite) TestNotFound_ReturnsMutationNotFound() {
 	s.mockPrefs.EXPECT().GetPreferences(mock.Anything, callerID).Return(repository.ProfilePreferences{}, nil)
 	s.mockRepo.EXPECT().Update(mock.Anything, mock.Anything).Return(nil, repository.ErrNotFound)
 
-	_, _, err := handleUpdateECPart(s.mockRepo, mocks.NewMockECPartImageStore(s.T()), s.mockPrefs)(callerContext(s.T()), nil, schema.UpdateECPartInput{ECPartID: "p1", ECPartInput: validECPartInput()})
+	_, _, err := handleUpdateECPart(s.mockRepo, mocks.NewMockECPartImageStore(s.T()), s.syncer, s.mockPrefs)(callerContext(s.T()), nil, schema.UpdateECPartInput{ECPartID: "p1", ECPartInput: validECPartInput()})
 
 	s.ErrorIs(err, errMutationNotFound)
 }

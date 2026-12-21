@@ -14,6 +14,8 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/authz"
 	"github.com/roguekeyboards/mykeebs-api/internal/availability"
 	"github.com/roguekeyboards/mykeebs-api/internal/cascadedelete"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
 	"github.com/roguekeyboards/mykeebs-api/internal/log"
 	"github.com/roguekeyboards/mykeebs-api/internal/lookup"
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
@@ -196,6 +198,7 @@ func handleUpdateArtisan(
 	images repository.ArtisanImageStore,
 	keycapSetRepo repository.KeycapSetRepository,
 	buildRepo repository.BuildRepository,
+	publisher imagepublish.Syncer,
 	prefs repository.PreferencesReader,
 ) mcp.ToolHandlerFor[schema.UpdateArtisanInput, schema.UpdateArtisanOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.UpdateArtisanInput) (*mcp.CallToolResult, schema.UpdateArtisanOutput, error) {
@@ -226,6 +229,8 @@ func handleUpdateArtisan(
 		if mutErr := handleMutationError(ctx, err, log.ArtisanID, a.ID); mutErr != nil {
 			return nil, schema.UpdateArtisanOutput{}, mutErr
 		}
+
+		syncPublicImages(ctx, publisher, imagekey.Artisan, a.ID)
 
 		out, err := repomcp.Artisan{KeycapSetRepo: keycapSetRepo, Images: images}.ToMCP(ctx, *updated, true, ownerPrefs, usage)
 		if err != nil {

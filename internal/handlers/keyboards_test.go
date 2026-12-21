@@ -15,6 +15,9 @@ import (
 
 	apictx "github.com/roguekeyboards/mykeebs-api/internal/ctx"
 	"github.com/roguekeyboards/mykeebs-api/internal/handlers/api"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
+	ipmocks "github.com/roguekeyboards/mykeebs-api/internal/imagepublish/mocks"
 	"github.com/roguekeyboards/mykeebs-api/internal/ownerprefs"
 	"github.com/roguekeyboards/mykeebs-api/internal/problem"
 	"github.com/roguekeyboards/mykeebs-api/internal/repoapi"
@@ -781,6 +784,7 @@ type UpdateKeyboardSuite struct {
 	mockKeyboardRepo *mocks.MockKeyboardRepository
 	mockImages       *mocks.MockKeyboardImageStore
 	handler          http.HandlerFunc
+	syncer           *ipmocks.MockSyncer
 }
 
 func TestUpdateKeyboardSuite(t *testing.T) {
@@ -791,7 +795,12 @@ func (s *UpdateKeyboardSuite) SetupTest() {
 	s.prefs = repository.ProfilePreferences{Currency: "EUR"}
 	s.mockKeyboardRepo = mocks.NewMockKeyboardRepository(s.T())
 	s.mockImages = mocks.NewMockKeyboardImageStore(s.T())
-	s.handler = UpdateKeyboard(s.mockKeyboardRepo, repoapi.Keyboard{Images: s.mockImages})
+	s.syncer = ipmocks.NewMockSyncer(s.T())
+	s.handler = UpdateKeyboard(s.mockKeyboardRepo, s.syncer, repoapi.Keyboard{Images: s.mockImages})
+}
+
+func (s *UpdateKeyboardSuite) expectSync() {
+	s.syncer.EXPECT().Sync(mock.Anything, imagepublish.Item{Entity: imagekey.Keyboard, OwnerID: "alice", ID: "kb1"}).Return(nil)
 }
 
 func (s *UpdateKeyboardSuite) newRequest(ctx context.Context, body string) *http.Request {
@@ -807,6 +816,8 @@ func (s *UpdateKeyboardSuite) ownerCtx() context.Context {
 }
 
 func (s *UpdateKeyboardSuite) TestUpdateKeyboard_Succeeds() {
+	s.expectSync()
+
 	s.mockKeyboardRepo.EXPECT().
 		Update(mock.Anything, mock.MatchedBy(func(kb repository.Keyboard) bool {
 			return kb.ID == "kb1" && kb.Brand == "Keychron" && kb.Visibility == repository.VisibilityPrivate
@@ -826,6 +837,8 @@ func (s *UpdateKeyboardSuite) TestUpdateKeyboard_Succeeds() {
 }
 
 func (s *UpdateKeyboardSuite) TestUpdateKeyboard_Visibility_Preserved() {
+	s.expectSync()
+
 	s.mockKeyboardRepo.EXPECT().
 		Update(mock.Anything, mock.MatchedBy(func(kb repository.Keyboard) bool {
 			return kb.Visibility == repository.VisibilityPublic
@@ -867,6 +880,8 @@ func (s *UpdateKeyboardSuite) TestUpdateKeyboard_ValidatesOpenVocabularyFields()
 }
 
 func (s *UpdateKeyboardSuite) TestUpdateKeyboard_LayoutValidForSize_Succeeds() {
+	s.expectSync()
+
 	s.mockKeyboardRepo.EXPECT().
 		Update(mock.Anything, mock.Anything).
 		Return(&repository.Keyboard{UserID: "alice", ID: "kb1"}, nil)
@@ -907,6 +922,8 @@ func (s *UpdateKeyboardSuite) TestUpdateKeyboard_UnrecognizedLayout_Returns400()
 }
 
 func (s *UpdateKeyboardSuite) TestUpdateKeyboard_LayoutWithoutSize_SkipsSizeCheck() {
+	s.expectSync()
+
 	s.mockKeyboardRepo.EXPECT().
 		Update(mock.Anything, mock.Anything).
 		Return(&repository.Keyboard{UserID: "alice", ID: "kb1"}, nil)
@@ -1015,6 +1032,8 @@ func (s *UpdateKeyboardSuite) TestUpdateKeyboard_RepositoryError_Returns500() {
 }
 
 func (s *UpdateKeyboardSuite) TestUpdateKeyboard_MalformedStoredDate_Returns500NotPanic() {
+	s.expectSync()
+
 	malformedDate := "not-a-date"
 	s.mockKeyboardRepo.EXPECT().
 		Update(mock.Anything, mock.Anything).
@@ -1533,6 +1552,8 @@ func (s *CreateKeyboardSuite) TestCreateKeyboard_ReturnsOwnersCurrencyWithPrice(
 }
 
 func (s *UpdateKeyboardSuite) TestUpdateKeyboard_ReturnsOwnersCurrencyWithPrice() {
+	s.expectSync()
+
 	price := 99.5
 	s.mockKeyboardRepo.EXPECT().Update(mock.Anything, mock.Anything).
 		Return(&repository.Keyboard{UserID: "alice", ID: "kb1", Purchase: repository.KeyboardPurchase{Price: &price}}, nil)

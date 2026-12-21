@@ -12,6 +12,8 @@ import (
 
 	"github.com/roguekeyboards/mykeebs-api/internal/authz"
 	"github.com/roguekeyboards/mykeebs-api/internal/cascadedelete"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
 	"github.com/roguekeyboards/mykeebs-api/internal/log"
 	"github.com/roguekeyboards/mykeebs-api/internal/lookup"
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
@@ -162,6 +164,7 @@ func handleCreateKeyboard(
 
 func handleUpdateKeyboard(
 	keyboardRepo repository.KeyboardRepository,
+	publisher imagepublish.Syncer,
 	prefs repository.PreferencesReader,
 ) mcp.ToolHandlerFor[schema.UpdateKeyboardInput, schema.UpdateKeyboardOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.UpdateKeyboardInput) (*mcp.CallToolResult, schema.UpdateKeyboardOutput, error) {
@@ -182,6 +185,8 @@ func handleUpdateKeyboard(
 		if mutErr := handleMutationError(ctx, err, log.KeyboardID, kb.ID); mutErr != nil {
 			return nil, schema.UpdateKeyboardOutput{}, mutErr
 		}
+
+		syncPublicImages(ctx, publisher, imagekey.Keyboard, kb.ID)
 
 		return nil, schema.UpdateKeyboardOutput{Keyboard: repomcp.Keyboard{}.ToMCP(*updated, true, ownerPrefs)}, nil
 	}

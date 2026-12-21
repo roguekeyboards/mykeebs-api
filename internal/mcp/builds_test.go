@@ -10,6 +10,9 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
+	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
+	ipmocks "github.com/roguekeyboards/mykeebs-api/internal/imagepublish/mocks"
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository/mocks"
@@ -250,6 +253,7 @@ type HandleUpdateBuildSuite struct {
 	mockECParts   *mocks.MockECPartRepository
 	mockKeycaps   *mocks.MockKeycapSetRepository
 	mockArtisans  *mocks.MockArtisanRepository
+	syncer        *ipmocks.MockSyncer
 }
 
 func TestHandleUpdateBuildSuite(t *testing.T) {
@@ -257,6 +261,7 @@ func TestHandleUpdateBuildSuite(t *testing.T) {
 }
 
 func (s *HandleUpdateBuildSuite) SetupTest() {
+	s.syncer = ipmocks.NewMockSyncer(s.T())
 	s.mockPrefs = mocks.NewMockPreferencesReader(s.T())
 	s.mockPrefs.EXPECT().GetPreferences(mock.Anything, callerID).
 		Return(repository.ProfilePreferences{Currency: "EUR"}, nil).Maybe()
@@ -268,8 +273,12 @@ func (s *HandleUpdateBuildSuite) SetupTest() {
 	s.mockArtisans = mocks.NewMockArtisanRepository(s.T())
 }
 
+func (s *HandleUpdateBuildSuite) expectSync() {
+	s.syncer.EXPECT().Sync(mock.Anything, imagepublish.Item{Entity: imagekey.Build, OwnerID: callerID, ID: "b-1"}).Return(nil)
+}
+
 func (s *HandleUpdateBuildSuite) handler() mcp.ToolHandlerFor[schema.UpdateBuildInput, schema.UpdateBuildOutput] {
-	return handleUpdateBuild(s.mockBuilds, s.mockKeyboards, s.mockSwitches, s.mockECParts, s.mockKeycaps, s.mockArtisans, s.mockPrefs)
+	return handleUpdateBuild(s.mockBuilds, s.mockKeyboards, s.mockSwitches, s.mockECParts, s.mockKeycaps, s.mockArtisans, s.syncer, s.mockPrefs)
 }
 
 func (s *HandleUpdateBuildSuite) stubOwnedKeyboard() {
@@ -280,6 +289,8 @@ func (s *HandleUpdateBuildSuite) stubOwnedKeyboard() {
 }
 
 func (s *HandleUpdateBuildSuite) TestSucceeds() {
+	s.expectSync()
+
 	s.stubOwnedKeyboard()
 	s.mockBuilds.EXPECT().
 		Update(mock.Anything, mock.Anything).
@@ -1089,6 +1100,8 @@ func (s *HandleCreateBuildSuite) TestPreferencesError_ReturnsErrorBeforeWrite() 
 }
 
 func (s *HandleUpdateBuildSuite) TestReturnsOwnersCurrencyWithPrice() {
+	s.expectSync()
+
 	s.stubOwnedKeyboard()
 	price := 99.5
 	s.mockBuilds.EXPECT().Update(mock.Anything, mock.Anything).

@@ -9,6 +9,9 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
+	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
+	ipmocks "github.com/roguekeyboards/mykeebs-api/internal/imagepublish/mocks"
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository/mocks"
@@ -440,6 +443,7 @@ type HandleUpdateKeyboardSuite struct {
 
 	mockPrefs     *mocks.MockPreferencesReader
 	mockKeyboards *mocks.MockKeyboardRepository
+	syncer        *ipmocks.MockSyncer
 }
 
 func TestHandleUpdateKeyboardSuite(t *testing.T) {
@@ -447,20 +451,27 @@ func TestHandleUpdateKeyboardSuite(t *testing.T) {
 }
 
 func (s *HandleUpdateKeyboardSuite) SetupTest() {
+	s.syncer = ipmocks.NewMockSyncer(s.T())
 	s.mockPrefs = mocks.NewMockPreferencesReader(s.T())
 	s.mockPrefs.EXPECT().GetPreferences(mock.Anything, callerID).
 		Return(repository.ProfilePreferences{Currency: "EUR"}, nil).Maybe()
 	s.mockKeyboards = mocks.NewMockKeyboardRepository(s.T())
 }
 
+func (s *HandleUpdateKeyboardSuite) expectSync() {
+	s.syncer.EXPECT().Sync(mock.Anything, imagepublish.Item{Entity: imagekey.Keyboard, OwnerID: callerID, ID: "kb-1"}).Return(nil)
+}
+
 func (s *HandleUpdateKeyboardSuite) TestSucceeds() {
+	s.expectSync()
+
 	s.mockKeyboards.EXPECT().
 		Update(mock.Anything, mock.Anything).
 		RunAndReturn(func(_ context.Context, kb repository.Keyboard) (*repository.Keyboard, error) {
 			return &kb, nil
 		})
 
-	handler := handleUpdateKeyboard(s.mockKeyboards, s.mockPrefs)
+	handler := handleUpdateKeyboard(s.mockKeyboards, s.syncer, s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.UpdateKeyboardInput{
 		KeyboardID:    "kb-1",
 		KeyboardInput: validKeyboardInput(),
@@ -475,7 +486,7 @@ func (s *HandleUpdateKeyboardSuite) TestNotFound_ReturnsNotFound() {
 		Update(mock.Anything, mock.Anything).
 		Return(nil, repository.ErrNotFound)
 
-	handler := handleUpdateKeyboard(s.mockKeyboards, s.mockPrefs)
+	handler := handleUpdateKeyboard(s.mockKeyboards, s.syncer, s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.UpdateKeyboardInput{
 		KeyboardID:    "kb-1",
 		KeyboardInput: validKeyboardInput(),
@@ -927,11 +938,13 @@ func (s *HandleCreateKeyboardSuite) TestPreferencesError_ReturnsErrorBeforeWrite
 }
 
 func (s *HandleUpdateKeyboardSuite) TestReturnsOwnersCurrencyWithPrice() {
+	s.expectSync()
+
 	price := 99.5
 	s.mockKeyboards.EXPECT().Update(mock.Anything, mock.Anything).
 		Return(&repository.Keyboard{ID: "kb-1", Purchase: repository.KeyboardPurchase{Price: &price}}, nil)
 
-	handler := handleUpdateKeyboard(s.mockKeyboards, s.mockPrefs)
+	handler := handleUpdateKeyboard(s.mockKeyboards, s.syncer, s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.UpdateKeyboardInput{KeyboardID: "kb-1", KeyboardInput: validKeyboardInput()})
 
 	s.Require().NoError(err)
@@ -943,7 +956,7 @@ func (s *HandleUpdateKeyboardSuite) TestPreferencesError_ReturnsErrorBeforeWrite
 	s.mockPrefs.ExpectedCalls = nil
 	s.mockPrefs.EXPECT().GetPreferences(mock.Anything, callerID).Return(repository.ProfilePreferences{}, errors.New("boom"))
 
-	handler := handleUpdateKeyboard(s.mockKeyboards, s.mockPrefs)
+	handler := handleUpdateKeyboard(s.mockKeyboards, s.syncer, s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.UpdateKeyboardInput{KeyboardID: "kb-1", KeyboardInput: validKeyboardInput()})
 
 	s.Require().EqualError(err, "failed to update keyboard")

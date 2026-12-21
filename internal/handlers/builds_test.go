@@ -15,6 +15,9 @@ import (
 
 	apictx "github.com/roguekeyboards/mykeebs-api/internal/ctx"
 	"github.com/roguekeyboards/mykeebs-api/internal/handlers/api"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
+	ipmocks "github.com/roguekeyboards/mykeebs-api/internal/imagepublish/mocks"
 	"github.com/roguekeyboards/mykeebs-api/internal/ownerprefs"
 	"github.com/roguekeyboards/mykeebs-api/internal/problem"
 	"github.com/roguekeyboards/mykeebs-api/internal/repoapi"
@@ -403,6 +406,7 @@ type UpdateBuildSuite struct {
 	mockKeycapSetRepo  *mocks.MockKeycapSetRepository
 	mockArtisanRepo    *mocks.MockArtisanRepository
 	handler            http.HandlerFunc
+	syncer             *ipmocks.MockSyncer
 }
 
 func TestUpdateBuildSuite(t *testing.T) {
@@ -430,7 +434,12 @@ func (s *UpdateBuildSuite) SetupTest() {
 		SwitchRepo:     s.mockSwitchRepo,
 		KeycapSetRepo:  s.mockKeycapSetRepo,
 	}
-	s.handler = UpdateBuild(s.mockBuildRepo, br, s.mockKeyboardRepo, s.mockSwitchRepo, s.mockECPartRepo, s.mockKeycapSetRepo, s.mockArtisanRepo)
+	s.syncer = ipmocks.NewMockSyncer(s.T())
+	s.handler = UpdateBuild(s.mockBuildRepo, s.syncer, br, s.mockKeyboardRepo, s.mockSwitchRepo, s.mockECPartRepo, s.mockKeycapSetRepo, s.mockArtisanRepo)
+}
+
+func (s *UpdateBuildSuite) expectSync() {
+	s.syncer.EXPECT().Sync(mock.Anything, imagepublish.Item{Entity: imagekey.Build, OwnerID: "alice", ID: "b1"}).Return(nil)
 }
 
 func (s *UpdateBuildSuite) stubOwnedKeyboard() {
@@ -453,6 +462,8 @@ func (s *UpdateBuildSuite) ownerCtx() context.Context {
 }
 
 func (s *UpdateBuildSuite) TestUpdateBuild_Succeeds() {
+	s.expectSync()
+
 	s.stubOwnedKeyboard()
 	s.mockBuildRepo.EXPECT().
 		Update(mock.Anything, mock.MatchedBy(func(b repository.Build) bool {
@@ -473,6 +484,8 @@ func (s *UpdateBuildSuite) TestUpdateBuild_Succeeds() {
 }
 
 func (s *UpdateBuildSuite) TestUpdateBuild_Visibility_Preserved() {
+	s.expectSync()
+
 	s.stubOwnedKeyboard()
 	s.mockBuildRepo.EXPECT().
 		Update(mock.Anything, mock.MatchedBy(func(b repository.Build) bool {
@@ -1663,6 +1676,8 @@ func (s *CreateBuildSuite) TestCreateBuild_ReturnsOwnersCurrencyWithPrice() {
 }
 
 func (s *UpdateBuildSuite) TestUpdateBuild_ReturnsOwnersCurrencyWithPrice() {
+	s.expectSync()
+
 	s.stubOwnedKeyboard()
 	price := 99.5
 	s.mockBuildRepo.EXPECT().Update(mock.Anything, mock.Anything).

@@ -16,6 +16,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/consent"
 	"github.com/roguekeyboards/mykeebs-api/internal/handlers"
 	"github.com/roguekeyboards/mykeebs-api/internal/handlers/api"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp"
 	"github.com/roguekeyboards/mykeebs-api/internal/middleware"
 	"github.com/roguekeyboards/mykeebs-api/internal/problem"
@@ -47,6 +48,7 @@ func New(
 	ownerImageStore repository.OwnerImageStore,
 	deleteNotices accountdelete.Notifier,
 	uploads *uploadlimit.Limiter,
+	publisher imagepublish.Syncer,
 	issuerURL, idpConsentPublicToken, version string,
 ) http.Handler {
 	validate := restOpenAPIValidator()
@@ -105,11 +107,11 @@ func New(
 	mux.Handle("POST /v1/users/{userId}/switches",
 		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.CreateSwitch(switchRepo, sr)))))
 	mux.Handle("PUT /v1/users/{userId}/switches/{switchId}",
-		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.UpdateSwitch(switchRepo, buildRepo, sr)))))
+		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.UpdateSwitch(switchRepo, buildRepo, publisher, sr)))))
 	mux.Handle("DELETE /v1/users/{userId}/switches/{switchId}",
 		middleware.RequireAuthorizerIdentity(validate(handlers.DeleteSwitch(switchRepo, buildRepo, buildImageStore, switchImageStore))))
 	mux.Handle("POST /v1/users/{userId}/switches/{switchId}/split",
-		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.SplitSwitch(switchRepo, switchImageStore, sr)))))
+		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.SplitSwitch(switchRepo, switchImageStore, publisher, sr)))))
 	mux.Handle("POST /v1/users/{userId}/switches/{switchId}/image",
 		middleware.RequireAuthorizerIdentity(validate(handlers.SetSwitchImage(switchRepo, switchImageStore, uploads))))
 	mux.Handle("DELETE /v1/users/{userId}/switches/{switchId}/image",
@@ -122,7 +124,7 @@ func New(
 	mux.Handle("POST /v1/users/{userId}/ec-parts",
 		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.CreateECPart(ecPartRepo, er)))))
 	mux.Handle("PUT /v1/users/{userId}/ec-parts/{ecPartId}",
-		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.UpdateECPart(ecPartRepo, er)))))
+		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.UpdateECPart(ecPartRepo, publisher, er)))))
 	mux.Handle("DELETE /v1/users/{userId}/ec-parts/{ecPartId}",
 		middleware.RequireAuthorizerIdentity(validate(handlers.DeleteECPart(ecPartRepo, buildRepo, buildImageStore, ecPartImageStore))))
 	mux.Handle("POST /v1/users/{userId}/ec-parts/{ecPartId}/image",
@@ -137,7 +139,7 @@ func New(
 	mux.Handle("POST /v1/users/{userId}/keyboards",
 		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.CreateKeyboard(keyboardRepo, kr)))))
 	mux.Handle("PUT /v1/users/{userId}/keyboards/{keyboardId}",
-		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.UpdateKeyboard(keyboardRepo, kr)))))
+		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.UpdateKeyboard(keyboardRepo, publisher, kr)))))
 	mux.Handle("DELETE /v1/users/{userId}/keyboards/{keyboardId}",
 		middleware.RequireAuthorizerIdentity(validate(handlers.DeleteKeyboard(keyboardRepo, buildRepo, buildImageStore, keyboardImageStore))))
 	mux.Handle("POST /v1/users/{userId}/keyboards/{keyboardId}/plates",
@@ -164,7 +166,7 @@ func New(
 	mux.Handle("POST /v1/users/{userId}/keycap-sets",
 		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.CreateKeycapSet(keycapSetRepo, kcr)))))
 	mux.Handle("PUT /v1/users/{userId}/keycap-sets/{keycapSetId}",
-		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.UpdateKeycapSet(keycapSetRepo, buildRepo, kcr)))))
+		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.UpdateKeycapSet(keycapSetRepo, buildRepo, publisher, kcr)))))
 	mux.Handle("DELETE /v1/users/{userId}/keycap-sets/{keycapSetId}",
 		middleware.RequireAuthorizerIdentity(validate(handlers.DeleteKeycapSet(keycapSetRepo, buildRepo, buildImageStore, imageStore))))
 	mux.Handle("POST /v1/users/{userId}/keycap-sets/{keycapSetId}/kits",
@@ -185,7 +187,7 @@ func New(
 	mux.Handle("GET /v1/users/{userId}/builds/{buildId}",
 		middleware.OptionalAuth(verifier)(ownerPrefs(validate(handlers.GetBuild(buildRepo, br)))))
 	mux.Handle("PUT /v1/users/{userId}/builds/{buildId}",
-		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.UpdateBuild(buildRepo, br, keyboardRepo, switchRepo, ecPartRepo, keycapSetRepo, artisanRepo)))))
+		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.UpdateBuild(buildRepo, publisher, br, keyboardRepo, switchRepo, ecPartRepo, keycapSetRepo, artisanRepo)))))
 	mux.Handle("DELETE /v1/users/{userId}/builds/{buildId}",
 		middleware.RequireAuthorizerIdentity(validate(handlers.DeleteBuild(buildRepo, buildImageStore))))
 	mux.Handle("POST /v1/users/{userId}/builds/{buildId}/images",
@@ -200,7 +202,7 @@ func New(
 	mux.Handle("POST /v1/users/{userId}/deskmats",
 		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.CreateDeskmat(deskmatRepo, keycapSetRepo, dr)))))
 	mux.Handle("PUT /v1/users/{userId}/deskmats/{deskmatId}",
-		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.UpdateDeskmat(deskmatRepo, keycapSetRepo, dr)))))
+		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.UpdateDeskmat(deskmatRepo, keycapSetRepo, publisher, dr)))))
 	mux.Handle("DELETE /v1/users/{userId}/deskmats/{deskmatId}",
 		middleware.RequireAuthorizerIdentity(validate(handlers.DeleteDeskmat(deskmatRepo, deskmatImageStore))))
 	mux.Handle("POST /v1/users/{userId}/deskmats/{deskmatId}/images",
@@ -215,7 +217,7 @@ func New(
 	mux.Handle("POST /v1/users/{userId}/artisans",
 		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.CreateArtisan(artisanRepo, keycapSetRepo, ar)))))
 	mux.Handle("PUT /v1/users/{userId}/artisans/{artisanId}",
-		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.UpdateArtisan(artisanRepo, keycapSetRepo, buildRepo, ar)))))
+		middleware.RequireAuthorizerIdentity(ownerPrefs(validate(handlers.UpdateArtisan(artisanRepo, keycapSetRepo, buildRepo, publisher, ar)))))
 	mux.Handle("DELETE /v1/users/{userId}/artisans/{artisanId}",
 		middleware.RequireAuthorizerIdentity(validate(handlers.DeleteArtisan(artisanRepo, buildRepo, buildImageStore, artisanImageStore))))
 	mux.Handle("POST /v1/users/{userId}/artisans/{artisanId}/image",
@@ -228,7 +230,7 @@ func New(
 	mux.Handle("POST /v1/profile/{identifier}",
 		middleware.RequireAuthorizerIdentity(validate(handlers.CreateProfile(profileRepo, pr))))
 	mux.Handle("PUT /v1/profile/{identifier}",
-		middleware.RequireAuthorizerIdentity(validate(handlers.UpdateProfile(profileRepo, pr))))
+		middleware.RequireAuthorizerIdentity(validate(handlers.UpdateProfile(profileRepo, publisher, pr))))
 	mux.Handle("DELETE /v1/profile/{identifier}",
 		middleware.RequireAuthorizerIdentity(validate(handlers.DeleteProfile(account))))
 	mux.Handle("GET /v1/profiles",
@@ -239,7 +241,7 @@ func New(
 		middleware.RequireAuthorizerIdentity(validate(handlers.DeleteProfileImage(profileRepo, profileImageStore))))
 
 	// Not wrapped in validate: api/openapi.yaml covers only REST.
-	mcpHandlers := mcp.New(switchRepo, switchImageStore, ecPartRepo, ecPartImageStore, deskmatRepo, deskmatImageStore, artisanRepo, artisanImageStore, keyboardRepo, keyboardImageStore, keycapSetRepo, imageStore, buildRepo, buildImageStore, profileRepo, profileImageStore, account, uploads, verifier, issuerURL, version)
+	mcpHandlers := mcp.New(switchRepo, switchImageStore, ecPartRepo, ecPartImageStore, deskmatRepo, deskmatImageStore, artisanRepo, artisanImageStore, keyboardRepo, keyboardImageStore, keycapSetRepo, imageStore, buildRepo, buildImageStore, profileRepo, profileImageStore, account, uploads, publisher, verifier, issuerURL, version)
 	mux.Handle("/mcp", mcpHandlers.Streamable)
 	mux.Handle(mcpHandlers.MetadataPath, mcpHandlers.Metadata)
 	mux.Handle(mcpHandlers.RootMetadataPath, mcpHandlers.Metadata)

@@ -9,6 +9,9 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
+	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
+	ipmocks "github.com/roguekeyboards/mykeebs-api/internal/imagepublish/mocks"
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository/mocks"
@@ -527,6 +530,7 @@ type HandleUpdateSwitchSuite struct {
 
 	mockPrefs    *mocks.MockPreferencesReader
 	mockSwitches *mocks.MockSwitchRepository
+	syncer       *ipmocks.MockSyncer
 }
 
 func TestHandleUpdateSwitchSuite(t *testing.T) {
@@ -534,6 +538,7 @@ func TestHandleUpdateSwitchSuite(t *testing.T) {
 }
 
 func (s *HandleUpdateSwitchSuite) SetupTest() {
+	s.syncer = ipmocks.NewMockSyncer(s.T())
 	s.mockPrefs = mocks.NewMockPreferencesReader(s.T())
 	s.mockPrefs.EXPECT().GetPreferences(mock.Anything, callerID).
 		Return(repository.ProfilePreferences{Currency: "EUR"}, nil).Maybe()
@@ -546,14 +551,20 @@ func (s *HandleUpdateSwitchSuite) SetupTest() {
 		}).Maybe()
 }
 
+func (s *HandleUpdateSwitchSuite) expectSync() {
+	s.syncer.EXPECT().Sync(mock.Anything, imagepublish.Item{Entity: imagekey.Switch, OwnerID: callerID, ID: "sw-1"}).Return(nil)
+}
+
 func (s *HandleUpdateSwitchSuite) TestSucceeds() {
+	s.expectSync()
+
 	s.mockSwitches.EXPECT().
 		Update(mock.Anything, mock.Anything).
 		RunAndReturn(func(_ context.Context, sw repository.Switch) (*repository.Switch, error) {
 			return &sw, nil
 		})
 
-	handler := handleUpdateSwitch(s.mockSwitches, mocks.NewMockSwitchImageStore(s.T()), s.mockBuilds, s.mockPrefs)
+	handler := handleUpdateSwitch(s.mockSwitches, mocks.NewMockSwitchImageStore(s.T()), s.mockBuilds, s.syncer, s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.UpdateSwitchInput{
 		SwitchID:    "sw-1",
 		SwitchInput: validInput(),
@@ -564,11 +575,13 @@ func (s *HandleUpdateSwitchSuite) TestSucceeds() {
 }
 
 func (s *HandleUpdateSwitchSuite) TestSubtractsCurrentBuilds() {
+	s.expectSync()
+
 	sw := deliveredSwitch("sw-1", 90)
 	s.mockSwitches.EXPECT().Update(mock.Anything, mock.Anything).Return(&sw, nil)
 	s.builds = []repository.Build{sw1On65SwitchBuild}
 
-	handler := handleUpdateSwitch(s.mockSwitches, mocks.NewMockSwitchImageStore(s.T()), s.mockBuilds, s.mockPrefs)
+	handler := handleUpdateSwitch(s.mockSwitches, mocks.NewMockSwitchImageStore(s.T()), s.mockBuilds, s.syncer, s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.UpdateSwitchInput{SwitchID: "sw-1", SwitchInput: validInput()})
 
 	s.Require().NoError(err)
@@ -578,7 +591,7 @@ func (s *HandleUpdateSwitchSuite) TestSubtractsCurrentBuilds() {
 func (s *HandleUpdateSwitchSuite) TestBuildsError_ReturnsErrorBeforeWrite() {
 	s.buildsErr = errors.New("boom")
 
-	handler := handleUpdateSwitch(s.mockSwitches, mocks.NewMockSwitchImageStore(s.T()), s.mockBuilds, s.mockPrefs)
+	handler := handleUpdateSwitch(s.mockSwitches, mocks.NewMockSwitchImageStore(s.T()), s.mockBuilds, s.syncer, s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.UpdateSwitchInput{SwitchID: "sw-1", SwitchInput: validInput()})
 
 	s.Require().EqualError(err, "failed to update switch")
@@ -589,7 +602,7 @@ func (s *HandleUpdateSwitchSuite) TestNotFound_ReturnsNotFound() {
 		Update(mock.Anything, mock.Anything).
 		Return(nil, repository.ErrNotFound)
 
-	handler := handleUpdateSwitch(s.mockSwitches, mocks.NewMockSwitchImageStore(s.T()), s.mockBuilds, s.mockPrefs)
+	handler := handleUpdateSwitch(s.mockSwitches, mocks.NewMockSwitchImageStore(s.T()), s.mockBuilds, s.syncer, s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.UpdateSwitchInput{
 		SwitchID:    "missing",
 		SwitchInput: validInput(),
@@ -956,11 +969,13 @@ func (s *HandleCreateSwitchSuite) TestPreferencesError_ReturnsErrorBeforeWrite()
 }
 
 func (s *HandleUpdateSwitchSuite) TestReturnsOwnersCurrencyWithPrice() {
+	s.expectSync()
+
 	price := 99.5
 	s.mockSwitches.EXPECT().Update(mock.Anything, mock.Anything).
 		Return(&repository.Switch{ID: "sw-1", Purchases: repository.BulkPurchases{{Price: &price}}}, nil)
 
-	handler := handleUpdateSwitch(s.mockSwitches, mocks.NewMockSwitchImageStore(s.T()), s.mockBuilds, s.mockPrefs)
+	handler := handleUpdateSwitch(s.mockSwitches, mocks.NewMockSwitchImageStore(s.T()), s.mockBuilds, s.syncer, s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.UpdateSwitchInput{SwitchID: "sw-1", SwitchInput: validInput()})
 
 	s.Require().NoError(err)
@@ -972,7 +987,7 @@ func (s *HandleUpdateSwitchSuite) TestPreferencesError_ReturnsErrorBeforeWrite()
 	s.mockPrefs.ExpectedCalls = nil
 	s.mockPrefs.EXPECT().GetPreferences(mock.Anything, callerID).Return(repository.ProfilePreferences{}, errors.New("boom"))
 
-	handler := handleUpdateSwitch(s.mockSwitches, mocks.NewMockSwitchImageStore(s.T()), s.mockBuilds, s.mockPrefs)
+	handler := handleUpdateSwitch(s.mockSwitches, mocks.NewMockSwitchImageStore(s.T()), s.mockBuilds, s.syncer, s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.UpdateSwitchInput{SwitchID: "sw-1", SwitchInput: validInput()})
 
 	s.Require().EqualError(err, "failed to update switch")
@@ -1008,6 +1023,7 @@ type HandleSplitSwitchSuite struct {
 	mockPrefs    *mocks.MockPreferencesReader
 	mockSwitches *mocks.MockSwitchRepository
 	mockImages   *mocks.MockSwitchImageStore
+	syncer       *ipmocks.MockSyncer
 }
 
 func TestHandleSplitSwitchSuite(t *testing.T) {
@@ -1015,6 +1031,7 @@ func TestHandleSplitSwitchSuite(t *testing.T) {
 }
 
 func (s *HandleSplitSwitchSuite) SetupTest() {
+	s.syncer = ipmocks.NewMockSyncer(s.T())
 	s.mockPrefs = mocks.NewMockPreferencesReader(s.T())
 	s.mockPrefs.EXPECT().GetPreferences(mock.Anything, callerID).
 		Return(repository.ProfilePreferences{}, nil).Maybe()
@@ -1023,7 +1040,7 @@ func (s *HandleSplitSwitchSuite) SetupTest() {
 }
 
 func (s *HandleSplitSwitchSuite) split(in schema.SplitSwitchInput) (schema.SplitSwitchOutput, error) {
-	_, out, err := handleSplitSwitch(s.mockSwitches, s.mockImages, s.mockPrefs)(callerContext(s.T()), nil, in)
+	_, out, err := handleSplitSwitch(s.mockSwitches, s.mockImages, s.syncer, s.mockPrefs)(callerContext(s.T()), nil, in)
 	return out, err
 }
 

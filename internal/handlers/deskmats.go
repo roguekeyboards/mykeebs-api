@@ -13,6 +13,8 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/deskmatdelete"
 	"github.com/roguekeyboards/mykeebs-api/internal/deskmatrefs"
 	"github.com/roguekeyboards/mykeebs-api/internal/handlers/api"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
 	"github.com/roguekeyboards/mykeebs-api/internal/log"
 	"github.com/roguekeyboards/mykeebs-api/internal/lookup"
 	"github.com/roguekeyboards/mykeebs-api/internal/ownerprefs"
@@ -216,7 +218,7 @@ func CreateDeskmat(repo repository.DeskmatRepository, keycapSetRepo repository.K
 }
 
 // UpdateDeskmat returns a handler for PUT /v1/users/{userId}/deskmats/{deskmatId}.
-func UpdateDeskmat(repo repository.DeskmatRepository, keycapSetRepo repository.KeycapSetRepository, dr repoapi.Deskmat) http.HandlerFunc {
+func UpdateDeskmat(repo repository.DeskmatRepository, keycapSetRepo repository.KeycapSetRepository, publisher imagepublish.Syncer, dr repoapi.Deskmat) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
 		id := r.PathValue("deskmatId")
@@ -244,6 +246,8 @@ func UpdateDeskmat(repo repository.DeskmatRepository, keycapSetRepo repository.K
 		if handleMutationError(w, r, err, log.DeskmatID, id) {
 			return
 		}
+
+		imagepublish.SyncOrLog(r.Context(), publisher, imagepublish.Item{Entity: imagekey.Deskmat, OwnerID: ownerID, ID: id})
 
 		out, err := dr.ToAPI(r.Context(), *updated, true, ownerPrefs)
 		if err != nil {

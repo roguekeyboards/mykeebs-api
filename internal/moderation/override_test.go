@@ -15,6 +15,8 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
+	ipmocks "github.com/roguekeyboards/mykeebs-api/internal/imagepublish/mocks"
 	"github.com/roguekeyboards/mykeebs-api/internal/moderation/mocks"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 	repomocks "github.com/roguekeyboards/mykeebs-api/internal/repository/mocks"
@@ -26,6 +28,7 @@ type OverridesSuite struct {
 	s3        *mocks.MockS3API
 	switches  *repomocks.MockSwitchRepository
 	cdn       *mocks.MockInvalidator
+	syncer    *ipmocks.MockSyncer
 	overrides *Overrides
 }
 
@@ -38,8 +41,13 @@ func (s *OverridesSuite) SetupTest() {
 	s.switches = repomocks.NewMockSwitchRepository(s.T())
 	s.logs = mocks.NewMockLogsAPI(s.T())
 	s.cdn = mocks.NewMockInvalidator(s.T())
+	s.syncer = ipmocks.NewMockSyncer(s.T())
 	reviews := &ReviewLog{logs: s.logs, logGroup: testLogGroup, now: time.Now}
-	s.overrides = &Overrides{s3: s.s3, images: &Images{Switches: s.switches}, reviews: reviews, buckets: Buckets{Images: testBucket, Uploads: testUploads}, cdn: s.cdn, now: time.Now}
+	s.overrides = &Overrides{s3: s.s3, images: &Images{Switches: s.switches}, reviews: reviews, publisher: s.syncer, buckets: Buckets{Images: testBucket, Uploads: testUploads}, cdn: s.cdn, now: time.Now}
+}
+
+func (s *OverridesSuite) synced() {
+	s.syncer.EXPECT().Sync(mock.Anything, imagepublish.Item{Entity: imagekey.Switch, OwnerID: "alice", ID: "sw1"}).Return(nil)
 }
 
 func (s *OverridesSuite) invalidated() {
@@ -101,6 +109,7 @@ func (s *OverridesSuite) deletedUpload() *mock.Call {
 }
 
 func (s *OverridesSuite) TestApprove_AlreadyApproved() {
+	s.synced()
 	s.stored(testKey, repository.ImageStatusApproved)
 	s.head(testUploads, nil, &s3types.NotFound{})
 	s.recorded(ActionApproved, "")
@@ -109,6 +118,16 @@ func (s *OverridesSuite) TestApprove_AlreadyApproved() {
 	s.Require().NoError(err)
 	s.True(already)
 	s.False(restored)
+}
+
+func (s *OverridesSuite) TestApprove_SyncError_ReportedAfterRecording() {
+	s.stored(testKey, repository.ImageStatusApproved)
+	s.head(testUploads, nil, &s3types.NotFound{})
+	s.recorded(ActionApproved, "")
+	s.syncer.EXPECT().Sync(mock.Anything, mock.Anything).Return(errors.New("s3: access denied"))
+
+	_, _, err := s.overrides.Approve(s.T().Context(), testKey)
+	s.Require().ErrorContains(err, "s3: access denied")
 }
 
 func (s *OverridesSuite) TestApprove_Pending() {
@@ -145,6 +164,7 @@ func (s *OverridesSuite) TestApprove_FileDeleted() {
 }
 
 func (s *OverridesSuite) TestApprove_Upload_CopiedThenApprovedThenDeleted() {
+	s.synced()
 	s.stored(testKey, repository.ImageStatusRejected)
 	s.head(testUploads, &s3.HeadObjectOutput{}, nil)
 	copied := s.copiedUpload()
@@ -161,6 +181,7 @@ func (s *OverridesSuite) TestApprove_Upload_CopiedThenApprovedThenDeleted() {
 }
 
 func (s *OverridesSuite) TestApprove_Upload_AlreadyApproved_DeletedWithoutCopying() {
+	s.synced()
 	s.stored(testKey, repository.ImageStatusApproved)
 	s.head(testUploads, &s3.HeadObjectOutput{}, nil)
 	s.deletedUpload()
@@ -193,6 +214,7 @@ func (s *OverridesSuite) TestApprove_Upload_PastExpiry() {
 }
 
 func (s *OverridesSuite) TestApprove_Upload_ExpiresLater() {
+	s.synced()
 	s.overrides.now = func() time.Time { return time.Date(2026, 10, 13, 12, 0, 0, 0, time.UTC) }
 	s.stored(testKey, repository.ImageStatusRejected)
 	s.head(testUploads, &s3.HeadObjectOutput{

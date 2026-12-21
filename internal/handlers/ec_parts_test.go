@@ -14,6 +14,9 @@ import (
 
 	apictx "github.com/roguekeyboards/mykeebs-api/internal/ctx"
 	"github.com/roguekeyboards/mykeebs-api/internal/handlers/api"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
+	ipmocks "github.com/roguekeyboards/mykeebs-api/internal/imagepublish/mocks"
 	"github.com/roguekeyboards/mykeebs-api/internal/ownerprefs"
 	"github.com/roguekeyboards/mykeebs-api/internal/problem"
 	"github.com/roguekeyboards/mykeebs-api/internal/repoapi"
@@ -287,6 +290,7 @@ type UpdateECPartSuite struct {
 
 	mockRepo *mocks.MockECPartRepository
 	handler  http.HandlerFunc
+	syncer   *ipmocks.MockSyncer
 }
 
 func TestUpdateECPartSuite(t *testing.T) {
@@ -295,7 +299,12 @@ func TestUpdateECPartSuite(t *testing.T) {
 
 func (s *UpdateECPartSuite) SetupTest() {
 	s.mockRepo = mocks.NewMockECPartRepository(s.T())
-	s.handler = UpdateECPart(s.mockRepo, repoapi.ECPart{})
+	s.syncer = ipmocks.NewMockSyncer(s.T())
+	s.handler = UpdateECPart(s.mockRepo, s.syncer, repoapi.ECPart{})
+}
+
+func (s *UpdateECPartSuite) expectSync() {
+	s.syncer.EXPECT().Sync(mock.Anything, imagepublish.Item{Entity: imagekey.ECPart, OwnerID: "alice", ID: "p1"}).Return(nil)
 }
 
 func (s *UpdateECPartSuite) put(ctx context.Context, body string) *httptest.ResponseRecorder {
@@ -309,6 +318,8 @@ func (s *UpdateECPartSuite) ownerCtx() context.Context {
 }
 
 func (s *UpdateECPartSuite) TestSucceeds() {
+	s.expectSync()
+
 	s.mockRepo.EXPECT().
 		Update(mock.Anything, mock.MatchedBy(func(p repository.ECPart) bool {
 			return p.ID == "p1" && p.PartType == repository.ECPartTypeSprings && p.Springs != nil

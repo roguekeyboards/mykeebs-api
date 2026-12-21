@@ -11,6 +11,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
 	"github.com/roguekeyboards/mykeebs-api/internal/log"
 	"github.com/roguekeyboards/mykeebs-api/internal/lookup"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
@@ -37,13 +39,15 @@ type FieldError struct {
 
 // Split splits req off ownerID's switch id and returns the new switch. A
 // request breaking a rule returns its field errors and writes nothing. An
-// approved image is copied to the new switch; a pending or rejected one
-// isn't. Returns [repository.ErrNotFound] if the switch doesn't exist, and
+// approved image is copied to the new switch and its public copies synced;
+// a pending or rejected one isn't copied. Returns
+// [repository.ErrNotFound] if the switch doesn't exist, and
 // [repository.ErrMutationConflict] if it changed while being split.
 func Split(
 	ctx context.Context,
 	repo repository.SwitchRepository,
 	images repository.SwitchImageStore,
+	publisher imagepublish.Syncer,
 	ownerID, id string,
 	req Request,
 ) (*repository.Switch, []FieldError, error) {
@@ -78,6 +82,9 @@ func Split(
 			}
 		}
 		return nil, nil, fmt.Errorf("splitting switch %q: %w", id, err)
+	}
+	if copied.ImagePath != nil {
+		imagepublish.SyncOrLog(ctx, publisher, imagepublish.Item{Entity: imagekey.Switch, OwnerID: ownerID, ID: copied.ID})
 	}
 
 	return &copied, nil, nil

@@ -13,6 +13,8 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/availability"
 	"github.com/roguekeyboards/mykeebs-api/internal/cascadedelete"
 	"github.com/roguekeyboards/mykeebs-api/internal/handlers/api"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
 	"github.com/roguekeyboards/mykeebs-api/internal/log"
 	"github.com/roguekeyboards/mykeebs-api/internal/lookup"
 	"github.com/roguekeyboards/mykeebs-api/internal/ownerprefs"
@@ -214,7 +216,7 @@ func CreateKeycapSet(keycapSetRepo repository.KeycapSetRepository, kr repoapi.Ke
 }
 
 // UpdateKeycapSet returns a handler for PUT /v1/users/{userId}/keycap-sets/{keycapSetId}.
-func UpdateKeycapSet(keycapSetRepo repository.KeycapSetRepository, buildRepo repository.BuildRepository, kr repoapi.KeycapSet) http.HandlerFunc {
+func UpdateKeycapSet(keycapSetRepo repository.KeycapSetRepository, buildRepo repository.BuildRepository, publisher imagepublish.Syncer, kr repoapi.KeycapSet) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
 		id := r.PathValue("keycapSetId")
@@ -249,6 +251,8 @@ func UpdateKeycapSet(keycapSetRepo repository.KeycapSetRepository, buildRepo rep
 		if handleMutationError(w, r, err, log.KeycapSetID, id) {
 			return
 		}
+
+		imagepublish.SyncOrLog(r.Context(), publisher, imagepublish.Item{Entity: imagekey.KeycapKit, OwnerID: ownerID, ID: id})
 
 		out, err := kr.ToAPI(r.Context(), *updated, true, ownerPrefs, usage)
 		if err != nil {

@@ -10,6 +10,9 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	apictx "github.com/roguekeyboards/mykeebs-api/internal/ctx"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
+	ipmocks "github.com/roguekeyboards/mykeebs-api/internal/imagepublish/mocks"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository/mocks"
 	"github.com/roguekeyboards/mykeebs-api/internal/switchsplit"
@@ -20,6 +23,7 @@ type SplitSuite struct {
 	ctx    context.Context
 	repo   *mocks.MockSwitchRepository
 	images *mocks.MockSwitchImageStore
+	syncer *ipmocks.MockSyncer
 }
 
 func TestSplitSuite(t *testing.T) {
@@ -30,6 +34,7 @@ func (s *SplitSuite) SetupTest() {
 	s.ctx = apictx.WithUserID(s.T().Context(), "alice")
 	s.repo = mocks.NewMockSwitchRepository(s.T())
 	s.images = mocks.NewMockSwitchImageStore(s.T())
+	s.syncer = ipmocks.NewMockSyncer(s.T())
 }
 
 func delivered(quantity int, price float64) repository.BulkPurchase {
@@ -52,7 +57,7 @@ func (s *SplitSuite) withSwitch(sw repository.Switch) {
 }
 
 func (s *SplitSuite) split(req switchsplit.Request) (*repository.Switch, []switchsplit.FieldError, error) {
-	return switchsplit.Split(s.ctx, s.repo, s.images, "alice", "sw1", req)
+	return switchsplit.Split(s.ctx, s.repo, s.images, s.syncer, "alice", "sw1", req)
 }
 
 func (s *SplitSuite) captureSplit() (copied *repository.Switch, changes *repository.SplitChanges) {
@@ -214,10 +219,17 @@ func (s *SplitSuite) TestApprovedImage_CopiedWithItsStatus() {
 					return nil
 				})
 			copied, _ := s.captureSplit()
+			var synced imagepublish.Item
+			s.syncer.EXPECT().Sync(mock.Anything, mock.Anything).
+				RunAndReturn(func(_ context.Context, item imagepublish.Item) error {
+					synced = item
+					return nil
+				})
 
 			_, _, err := s.split(switchsplit.Request{Entries: []switchsplit.Entry{{Purchase: 0, Count: 20}}, Mods: lubed()})
 
 			s.Require().NoError(err)
+			s.Equal(imagepublish.Item{Entity: imagekey.Switch, OwnerID: "alice", ID: copied.ID}, synced)
 			s.True(strings.HasPrefix(string(to), "switches/alice/"+copied.ID+"/image/"), to)
 			s.Equal(&to, copied.ImagePath)
 			s.Equal(status, copied.ImageStatus)

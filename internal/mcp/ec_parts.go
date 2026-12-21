@@ -12,6 +12,8 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/authz"
 	"github.com/roguekeyboards/mykeebs-api/internal/cascadedelete"
 	"github.com/roguekeyboards/mykeebs-api/internal/ecpartvalidate"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
 	"github.com/roguekeyboards/mykeebs-api/internal/log"
 	"github.com/roguekeyboards/mykeebs-api/internal/lookup"
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
@@ -170,6 +172,7 @@ func handleCreateECPart(
 func handleUpdateECPart(
 	repo repository.ECPartRepository,
 	images repository.ECPartImageStore,
+	publisher imagepublish.Syncer,
 	prefs repository.PreferencesReader,
 ) mcp.ToolHandlerFor[schema.UpdateECPartInput, schema.UpdateECPartOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.UpdateECPartInput) (*mcp.CallToolResult, schema.UpdateECPartOutput, error) {
@@ -189,6 +192,8 @@ func handleUpdateECPart(
 		if mutErr := handleMutationError(ctx, err, log.ECPartID, p.ID); mutErr != nil {
 			return nil, schema.UpdateECPartOutput{}, mutErr
 		}
+
+		syncPublicImages(ctx, publisher, imagekey.ECPart, p.ID)
 
 		out, err := repomcp.ECPart{Images: images}.ToMCP(ctx, *updated, true, ownerPrefs)
 		if err != nil {

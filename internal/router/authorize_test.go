@@ -19,7 +19,7 @@ func TestAuthorizeRouteSuite(t *testing.T) {
 }
 
 func (s *AuthorizeRouteSuite) SetupTest() {
-	s.handler = New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
+	s.handler = New(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		"https://auth.example.com", "public-token", "test")
 }
 

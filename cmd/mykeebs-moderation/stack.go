@@ -107,7 +107,7 @@ func (st *stack) dlq() *moderation.DLQ {
 
 func (st *stack) overrides() *moderation.Overrides {
 	reviews := moderation.NewReviewLog(cloudwatchlogs.NewFromConfig(st.cfg), st.logGroup)
-	return moderation.NewOverrides(s3.NewFromConfig(st.cfg), st.images, reviews, st.buckets, st.cdn)
+	return moderation.NewOverrides(s3.NewFromConfig(st.cfg), st.images, reviews, st.publisher(), st.buckets, st.cdn)
 }
 
 func (st *stack) publisher() *imagepublish.Publisher {

@@ -14,6 +14,9 @@ import (
 
 	apictx "github.com/roguekeyboards/mykeebs-api/internal/ctx"
 	"github.com/roguekeyboards/mykeebs-api/internal/handlers/api"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
+	ipmocks "github.com/roguekeyboards/mykeebs-api/internal/imagepublish/mocks"
 	"github.com/roguekeyboards/mykeebs-api/internal/ownerprefs"
 	"github.com/roguekeyboards/mykeebs-api/internal/problem"
 	"github.com/roguekeyboards/mykeebs-api/internal/repoapi"
@@ -806,6 +809,7 @@ type UpdateKeycapSetSuite struct {
 	mockKeycapSetRepo *mocks.MockKeycapSetRepository
 	mockImages        *mocks.MockKeycapKitImageStore
 	handler           http.HandlerFunc
+	syncer            *ipmocks.MockSyncer
 }
 
 func TestUpdateKeycapSetSuite(t *testing.T) {
@@ -822,7 +826,12 @@ func (s *UpdateKeycapSetSuite) SetupTest() {
 		RunAndReturn(func(context.Context, string, []repository.Visibility, string, int, string) ([]repository.Build, string, error) {
 			return s.builds, "", s.buildsErr
 		}).Maybe()
-	s.handler = UpdateKeycapSet(s.mockKeycapSetRepo, s.mockBuilds, repoapi.KeycapSet{Images: s.mockImages})
+	s.syncer = ipmocks.NewMockSyncer(s.T())
+	s.handler = UpdateKeycapSet(s.mockKeycapSetRepo, s.mockBuilds, s.syncer, repoapi.KeycapSet{Images: s.mockImages})
+}
+
+func (s *UpdateKeycapSetSuite) expectSync() {
+	s.syncer.EXPECT().Sync(mock.Anything, imagepublish.Item{Entity: imagekey.KeycapKit, OwnerID: "alice", ID: "ks1"}).Return(nil)
 }
 
 func (s *UpdateKeycapSetSuite) newRequest(ctx context.Context, body string) *http.Request {
@@ -838,6 +847,8 @@ func (s *UpdateKeycapSetSuite) ownerCtx() context.Context {
 }
 
 func (s *UpdateKeycapSetSuite) TestUpdateKeycapSet_BaseOnCurrentBuild_NotAvailable() {
+	s.expectSync()
+
 	ks := repository.KeycapSet{ID: "ks1", Visibility: repository.VisibilityPublic, Kits: map[string]repository.KeycapKit{
 		"k1": {KitID: "k1", Name: "Base", Purchase: repository.KeycapKitPurchase{OrderStatus: new("Delivered")}},
 	}}
@@ -865,6 +876,8 @@ func (s *UpdateKeycapSetSuite) TestUpdateKeycapSet_BuildsError_Returns500Without
 }
 
 func (s *UpdateKeycapSetSuite) TestUpdateKeycapSet_Succeeds() {
+	s.expectSync()
+
 	s.mockKeycapSetRepo.EXPECT().
 		Update(mock.Anything, mock.MatchedBy(func(ks repository.KeycapSet) bool {
 			return ks.ID == "ks1" && ks.Brand == "GMK" && ks.Visibility == repository.VisibilityPrivate
@@ -884,6 +897,8 @@ func (s *UpdateKeycapSetSuite) TestUpdateKeycapSet_Succeeds() {
 }
 
 func (s *UpdateKeycapSetSuite) TestUpdateKeycapSet_Visibility_Preserved() {
+	s.expectSync()
+
 	s.mockKeycapSetRepo.EXPECT().
 		Update(mock.Anything, mock.MatchedBy(func(ks repository.KeycapSet) bool {
 			return ks.Visibility == repository.VisibilityPublic
@@ -2151,6 +2166,8 @@ func (s *CreateKeycapSetSuite) TestCreateKeycapSet_ReturnsOwnersCurrencyWithPric
 }
 
 func (s *UpdateKeycapSetSuite) TestUpdateKeycapSet_ReturnsOwnersCurrencyWithPrice() {
+	s.expectSync()
+
 	price := 99.5
 	s.mockKeycapSetRepo.EXPECT().Update(mock.Anything, mock.Anything).
 		Return(&repository.KeycapSet{UserID: "alice", ID: "ks1", Kits: map[string]repository.KeycapKit{"kit1": {KitID: "kit1", Purchase: repository.KeycapKitPurchase{Price: &price}}}}, nil)

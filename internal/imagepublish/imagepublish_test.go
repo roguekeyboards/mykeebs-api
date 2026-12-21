@@ -332,3 +332,11 @@ func (s *PublisherSuite) TestSyncAll_StopsAtTheFirstSyncError() {
 	s.Require().ErrorContains(err, "dynamodb: throttled")
 	s.Zero(synced)
 }
+
+func (s *PublisherSuite) TestSyncOrLog_SwallowsTheError() {
+	s.keyboards.EXPECT().Get(mock.Anything, "alice", "kb1").Return(nil, errors.New("dynamodb: throttled"))
+
+	s.NotPanics(func() {
+		SyncOrLog(s.T().Context(), s.publisher, Item{Entity: imagekey.Keyboard, OwnerID: "alice", ID: "kb1"})
+	})
+}

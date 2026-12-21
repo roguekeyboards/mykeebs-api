@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
+	ipmocks "github.com/roguekeyboards/mykeebs-api/internal/imagepublish/mocks"
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository/mocks"
@@ -217,7 +218,7 @@ func (s *HandleUpdateArtisanSuite) TestNotFound_ReturnsError() {
 	s.noPrefs()
 	s.repo.EXPECT().Update(mock.Anything, mock.MatchedBy(func(a repository.Artisan) bool { return a.ID == "a1" })).Return(nil, repository.ErrNotFound)
 
-	_, _, err := handleUpdateArtisan(s.repo, s.images, s.keycapSets, s.builds, s.prefs)(callerContext(s.T()), nil, schema.UpdateArtisanInput{
+	_, _, err := handleUpdateArtisan(s.repo, s.images, s.keycapSets, s.builds, ipmocks.NewMockSyncer(s.T()), s.prefs)(callerContext(s.T()), nil, schema.UpdateArtisanInput{
 		ArtisanID: "a1", ArtisanInput: schema.ArtisanInput{Maker: "Rama Works", Name: "Enter", Visibility: "public"},
 	})
 

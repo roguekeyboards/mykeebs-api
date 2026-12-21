@@ -12,6 +12,8 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/accountdelete"
 	"github.com/roguekeyboards/mykeebs-api/internal/authz"
 	"github.com/roguekeyboards/mykeebs-api/internal/handlers/api"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
 	"github.com/roguekeyboards/mykeebs-api/internal/log"
 	"github.com/roguekeyboards/mykeebs-api/internal/lookup"
 	"github.com/roguekeyboards/mykeebs-api/internal/problem"
@@ -169,7 +171,7 @@ func CreateProfile(repo repository.ProfileRepository, pr repoapi.Profile) http.H
 
 // UpdateProfile returns a handler for PUT /v1/profile/{identifier}. An omitted body field is
 // cleared; the avatar is untouched.
-func UpdateProfile(repo repository.ProfileRepository, pr repoapi.Profile) http.HandlerFunc {
+func UpdateProfile(repo repository.ProfileRepository, publisher imagepublish.Syncer, pr repoapi.Profile) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		userID := r.PathValue("identifier")
 
@@ -198,6 +200,8 @@ func UpdateProfile(repo repository.ProfileRepository, pr repoapi.Profile) http.H
 		case handleTransactionError(w, r, err, log.ProfileID, userID):
 			return
 		}
+
+		imagepublish.SyncOrLog(r.Context(), publisher, imagepublish.Item{Entity: imagekey.Profile, OwnerID: userID})
 
 		out, err := pr.ToAPI(r.Context(), *updated, true)
 		if err != nil {

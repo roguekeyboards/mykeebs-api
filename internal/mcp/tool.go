@@ -8,6 +8,8 @@ import (
 
 	"github.com/roguekeyboards/mykeebs-api/internal/authz"
 	ctxpkg "github.com/roguekeyboards/mykeebs-api/internal/ctx"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
 	"github.com/roguekeyboards/mykeebs-api/internal/log"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 	"github.com/roguekeyboards/mykeebs-api/internal/uploadlimit"
@@ -150,4 +152,9 @@ func listLimit(limit *int) int {
 		return defaultListLimit
 	}
 	return *limit
+}
+
+func syncPublicImages(ctx context.Context, publisher imagepublish.Syncer, entity imagekey.Entity, id string) {
+	ownerID, _ := ctxpkg.UserID(ctx)
+	imagepublish.SyncOrLog(ctx, publisher, imagepublish.Item{Entity: entity, OwnerID: ownerID, ID: id})
 }

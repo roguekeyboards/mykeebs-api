@@ -132,6 +132,8 @@ mise run moderation-redrive [env] --key <key>  # rerun one image
 
 Each approved image of a public item or discoverable profile also has an unsigned copy under `public/` in the images bucket.
 
+They're synced on every item and profile update, approval and switch split. If `moderation-approve` reports a failed sync, the approval stands; rerun it or `moderation-sync-public`.
+
 ```sh
 mise run moderation-sync-public [env]
 ```
