@@ -14,6 +14,9 @@ import (
 
 	apictx "github.com/roguekeyboards/mykeebs-api/internal/ctx"
 	"github.com/roguekeyboards/mykeebs-api/internal/handlers/api"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
+	ipmocks "github.com/roguekeyboards/mykeebs-api/internal/imagepublish/mocks"
 	"github.com/roguekeyboards/mykeebs-api/internal/ownerprefs"
 	"github.com/roguekeyboards/mykeebs-api/internal/problem"
 	"github.com/roguekeyboards/mykeebs-api/internal/repoapi"
@@ -289,6 +292,16 @@ func (s *CreateArtisanSuite) TestRepositoryError_Returns500() {
 
 type UpdateArtisanSuite struct {
 	artisanHandlerSuite
+	syncer *ipmocks.MockSyncer
+}
+
+func (s *UpdateArtisanSuite) SetupTest() {
+	s.artisanHandlerSuite.SetupTest()
+	s.syncer = ipmocks.NewMockSyncer(s.T())
+}
+
+func (s *UpdateArtisanSuite) expectSync() {
+	s.syncer.EXPECT().Sync(mock.Anything, imagepublish.Item{Entity: imagekey.Artisan, OwnerID: "alice", ID: "a1"}).Return(nil)
 }
 
 func TestUpdateArtisanSuite(t *testing.T) {
@@ -297,11 +310,13 @@ func TestUpdateArtisanSuite(t *testing.T) {
 
 func (s *UpdateArtisanSuite) serve(ctx context.Context, body string) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
-	UpdateArtisan(s.repo, s.keycapSets, s.builds, s.mapper())(rec, s.request(ctx, http.MethodPut, body, "artisanId", "a1"))
+	UpdateArtisan(s.repo, s.keycapSets, s.builds, s.syncer, s.mapper())(rec, s.request(ctx, http.MethodPut, body, "artisanId", "a1"))
 	return rec
 }
 
 func (s *UpdateArtisanSuite) TestSucceeds() {
+	s.expectSync()
+
 	s.repo.EXPECT().
 		Update(mock.Anything, mock.MatchedBy(func(a repository.Artisan) bool { return a.ID == "a1" && a.Name == "Renamed" })).
 		Return(&repository.Artisan{UserID: "alice", ID: "a1", Name: "Renamed"}, nil)

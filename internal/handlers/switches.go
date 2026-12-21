@@ -14,6 +14,8 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/availability"
 	"github.com/roguekeyboards/mykeebs-api/internal/cascadedelete"
 	"github.com/roguekeyboards/mykeebs-api/internal/handlers/api"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
 	"github.com/roguekeyboards/mykeebs-api/internal/log"
 	"github.com/roguekeyboards/mykeebs-api/internal/lookup"
 	"github.com/roguekeyboards/mykeebs-api/internal/ownerprefs"
@@ -226,7 +228,7 @@ func CreateSwitch(switchRepo repository.SwitchRepository, sr repoapi.Switch) htt
 }
 
 // UpdateSwitch returns a handler for PUT /v1/users/{userId}/switches/{switchId}.
-func UpdateSwitch(switchRepo repository.SwitchRepository, buildRepo repository.BuildRepository, sr repoapi.Switch) http.HandlerFunc {
+func UpdateSwitch(switchRepo repository.SwitchRepository, buildRepo repository.BuildRepository, publisher imagepublish.Syncer, sr repoapi.Switch) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
 		id := r.PathValue("switchId")
@@ -261,6 +263,8 @@ func UpdateSwitch(switchRepo repository.SwitchRepository, buildRepo repository.B
 		if handleMutationError(w, r, err, log.SwitchID, id) {
 			return
 		}
+
+		imagepublish.SyncOrLog(r.Context(), publisher, imagepublish.Item{Entity: imagekey.Switch, OwnerID: ownerID, ID: id})
 
 		out, err := sr.ToAPI(r.Context(), *updated, true, ownerPrefs, usage)
 		if err != nil {
@@ -320,7 +324,7 @@ func DeleteSwitch(
 }
 
 // SplitSwitch returns a handler for POST /v1/users/{userId}/switches/{switchId}/split.
-func SplitSwitch(switchRepo repository.SwitchRepository, images repository.SwitchImageStore, sr repoapi.Switch) http.HandlerFunc {
+func SplitSwitch(switchRepo repository.SwitchRepository, images repository.SwitchImageStore, publisher imagepublish.Syncer, sr repoapi.Switch) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ownerID := r.PathValue("userId")
 		id := r.PathValue("switchId")
@@ -343,7 +347,7 @@ func SplitSwitch(switchRepo repository.SwitchRepository, images repository.Switc
 			return
 		}
 
-		created, fieldErrs, err := switchsplit.Split(r.Context(), switchRepo, images, ownerID, id, sr.SplitToRequest(in))
+		created, fieldErrs, err := switchsplit.Split(r.Context(), switchRepo, images, publisher, ownerID, id, sr.SplitToRequest(in))
 		switch {
 		case errors.Is(err, repository.ErrNotFound):
 			problem.NotFound(w, "resource not found")

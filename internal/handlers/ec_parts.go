@@ -13,6 +13,8 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/cascadedelete"
 	"github.com/roguekeyboards/mykeebs-api/internal/ecpartvalidate"
 	"github.com/roguekeyboards/mykeebs-api/internal/handlers/api"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
 	"github.com/roguekeyboards/mykeebs-api/internal/log"
 	"github.com/roguekeyboards/mykeebs-api/internal/lookup"
 	"github.com/roguekeyboards/mykeebs-api/internal/ownerprefs"
@@ -198,7 +200,7 @@ func CreateECPart(repo repository.ECPartRepository, er repoapi.ECPart) http.Hand
 }
 
 // UpdateECPart returns a handler for PUT /v1/users/{userId}/ec-parts/{ecPartId}.
-func UpdateECPart(repo repository.ECPartRepository, er repoapi.ECPart) http.HandlerFunc {
+func UpdateECPart(repo repository.ECPartRepository, publisher imagepublish.Syncer, er repoapi.ECPart) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("ecPartId")
 
@@ -224,6 +226,8 @@ func UpdateECPart(repo repository.ECPartRepository, er repoapi.ECPart) http.Hand
 		if handleMutationError(w, r, err, log.ECPartID, id) {
 			return
 		}
+
+		imagepublish.SyncOrLog(r.Context(), publisher, imagepublish.Item{Entity: imagekey.ECPart, OwnerID: r.PathValue("userId"), ID: id})
 
 		out, err := er.ToAPI(r.Context(), *updated, true, ownerPrefs)
 		if err != nil {

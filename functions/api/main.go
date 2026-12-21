@@ -26,6 +26,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/accountdelete"
 	"github.com/roguekeyboards/mykeebs-api/internal/auth"
 	"github.com/roguekeyboards/mykeebs-api/internal/deletenotice"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository/cloudfront"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository/dynamo"
 	imagestore "github.com/roguekeyboards/mykeebs-api/internal/repository/s3"
@@ -91,12 +92,24 @@ func main() {
 	profileImageStore := imagestore.NewProfileImageStore(s3Client, uploadPresigner, buckets, getSigner, cdn)
 	ownerImageStore := imagestore.NewOwnerImageStore(s3Client, buckets, cdn)
 
+	publisher := &imagepublish.Publisher{
+		Keyboards:  keyboardRepo,
+		Builds:     buildRepo,
+		Switches:   switchRepo,
+		ECParts:    ecPartRepo,
+		Deskmats:   deskmatRepo,
+		Artisans:   artisanRepo,
+		KeycapSets: keycapSetRepo,
+		Profiles:   profileRepo,
+		Store:      imagestore.NewPublicImageStore(s3Client, cfg.ImagesBucketName),
+	}
+
 	var deleteNotices accountdelete.Notifier
 	if cfg.AccountDeleteTopicARN != "" {
 		deleteNotices = deletenotice.NewSNS(sns.NewFromConfig(awsCfg), cfg.AccountDeleteTopicARN)
 	}
 
-	handler := router.New(verifier, switchRepo, switchImageStore, ecPartRepo, ecPartImageStore, deskmatRepo, deskmatImageStore, artisanRepo, artisanImageStore, keyboardRepo, keyboardImageStore, keycapSetRepo, keycapKitImageStore, buildRepo, buildImageStore, profileRepo, profileImageStore, ownerImageStore, deleteNotices, uploads, cfg.OIDCIssuerURL, cfg.IDPConsentPublicToken, Version)
+	handler := router.New(verifier, switchRepo, switchImageStore, ecPartRepo, ecPartImageStore, deskmatRepo, deskmatImageStore, artisanRepo, artisanImageStore, keyboardRepo, keyboardImageStore, keycapSetRepo, keycapKitImageStore, buildRepo, buildImageStore, profileRepo, profileImageStore, ownerImageStore, deleteNotices, uploads, publisher, cfg.OIDCIssuerURL, cfg.IDPConsentPublicToken, Version)
 
 	srv := &http.Server{
 		Addr:              ":" + port,

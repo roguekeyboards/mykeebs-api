@@ -18,6 +18,7 @@ import (
 	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
 
 	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
@@ -54,6 +55,7 @@ type Moderator struct {
 	s3          s3API
 	rekognition rekognitionAPI
 	images      *Images
+	publisher   imagepublish.Syncer
 	buckets     Buckets
 	calibration bool
 }
@@ -61,8 +63,8 @@ type Moderator struct {
 // New returns a Moderator. calibration lowers the confidence Rekognition
 // reports labels at to 0, so every label is logged; decisions still use
 // the per-category thresholds.
-func New(s3Client *s3.Client, rekognitionClient *rekognition.Client, images *Images, buckets Buckets, calibration bool) *Moderator {
-	return &Moderator{s3: s3Client, rekognition: rekognitionClient, images: images, buckets: buckets, calibration: calibration}
+func New(s3Client *s3.Client, rekognitionClient *rekognition.Client, images *Images, publisher imagepublish.Syncer, buckets Buckets, calibration bool) *Moderator {
+	return &Moderator{s3: s3Client, rekognition: rekognitionClient, images: images, publisher: publisher, buckets: buckets, calibration: calibration}
 }
 
 // Handle moderates every upload in event. An approved upload is copied to
@@ -155,6 +157,7 @@ func (m *Moderator) ingest(ctx context.Context, log *slog.Logger, ref imagekey.R
 	if !ok {
 		return m.dropCopy(ctx, log, ref, key)
 	}
+	imagepublish.SyncOrLog(ctx, m.publisher, imagepublish.ItemOf(ref))
 	return deleteObject(ctx, m.s3, m.buckets.Uploads, key)
 }
 

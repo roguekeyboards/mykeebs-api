@@ -9,6 +9,9 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
+	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
+	ipmocks "github.com/roguekeyboards/mykeebs-api/internal/imagepublish/mocks"
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository/mocks"
@@ -569,6 +572,7 @@ type HandleUpdateKeycapSetSuite struct {
 
 	mockPrefs      *mocks.MockPreferencesReader
 	mockKeycapSets *mocks.MockKeycapSetRepository
+	syncer         *ipmocks.MockSyncer
 }
 
 func TestHandleUpdateKeycapSetSuite(t *testing.T) {
@@ -576,6 +580,7 @@ func TestHandleUpdateKeycapSetSuite(t *testing.T) {
 }
 
 func (s *HandleUpdateKeycapSetSuite) SetupTest() {
+	s.syncer = ipmocks.NewMockSyncer(s.T())
 	s.mockPrefs = mocks.NewMockPreferencesReader(s.T())
 	s.mockPrefs.EXPECT().GetPreferences(mock.Anything, callerID).
 		Return(repository.ProfilePreferences{Currency: "EUR"}, nil).Maybe()
@@ -588,14 +593,20 @@ func (s *HandleUpdateKeycapSetSuite) SetupTest() {
 		}).Maybe()
 }
 
+func (s *HandleUpdateKeycapSetSuite) expectSync() {
+	s.syncer.EXPECT().Sync(mock.Anything, imagepublish.Item{Entity: imagekey.KeycapKit, OwnerID: callerID, ID: "ks-1"}).Return(nil)
+}
+
 func (s *HandleUpdateKeycapSetSuite) TestSucceeds() {
+	s.expectSync()
+
 	s.mockKeycapSets.EXPECT().
 		Update(mock.Anything, mock.Anything).
 		RunAndReturn(func(_ context.Context, ks repository.KeycapSet) (*repository.KeycapSet, error) {
 			return &ks, nil
 		})
 
-	handler := handleUpdateKeycapSet(s.mockKeycapSets, mocks.NewMockKeycapKitImageStore(s.T()), s.mockBuilds, s.mockPrefs)
+	handler := handleUpdateKeycapSet(s.mockKeycapSets, mocks.NewMockKeycapKitImageStore(s.T()), s.mockBuilds, s.syncer, s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.UpdateKeycapSetInput{
 		KeycapSetID:    "ks-1",
 		KeycapSetInput: validKeycapSetInput(),
@@ -606,10 +617,12 @@ func (s *HandleUpdateKeycapSetSuite) TestSucceeds() {
 }
 
 func (s *HandleUpdateKeycapSetSuite) TestDeliveredBase_Available() {
+	s.expectSync()
+
 	ks := deliveredBaseSet("ks-1")
 	s.mockKeycapSets.EXPECT().Update(mock.Anything, mock.Anything).Return(&ks, nil)
 
-	handler := handleUpdateKeycapSet(s.mockKeycapSets, mocks.NewMockKeycapKitImageStore(s.T()), s.mockBuilds, s.mockPrefs)
+	handler := handleUpdateKeycapSet(s.mockKeycapSets, mocks.NewMockKeycapKitImageStore(s.T()), s.mockBuilds, s.syncer, s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.UpdateKeycapSetInput{KeycapSetID: "ks-1", KeycapSetInput: validKeycapSetInput()})
 
 	s.Require().NoError(err)
@@ -619,7 +632,7 @@ func (s *HandleUpdateKeycapSetSuite) TestDeliveredBase_Available() {
 func (s *HandleUpdateKeycapSetSuite) TestBuildsError_ReturnsErrorBeforeWrite() {
 	s.buildsErr = errors.New("boom")
 
-	handler := handleUpdateKeycapSet(s.mockKeycapSets, mocks.NewMockKeycapKitImageStore(s.T()), s.mockBuilds, s.mockPrefs)
+	handler := handleUpdateKeycapSet(s.mockKeycapSets, mocks.NewMockKeycapKitImageStore(s.T()), s.mockBuilds, s.syncer, s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.UpdateKeycapSetInput{KeycapSetID: "ks-1", KeycapSetInput: validKeycapSetInput()})
 
 	s.Require().EqualError(err, "failed to update keycap set")
@@ -630,7 +643,7 @@ func (s *HandleUpdateKeycapSetSuite) TestNotFound_ReturnsNotFound() {
 		Update(mock.Anything, mock.Anything).
 		Return(nil, repository.ErrNotFound)
 
-	handler := handleUpdateKeycapSet(s.mockKeycapSets, mocks.NewMockKeycapKitImageStore(s.T()), s.mockBuilds, s.mockPrefs)
+	handler := handleUpdateKeycapSet(s.mockKeycapSets, mocks.NewMockKeycapKitImageStore(s.T()), s.mockBuilds, s.syncer, s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.UpdateKeycapSetInput{
 		KeycapSetID:    "missing",
 		KeycapSetInput: validKeycapSetInput(),
@@ -644,7 +657,7 @@ func (s *HandleUpdateKeycapSetSuite) TestRepositoryError_ReturnsError() {
 		Update(mock.Anything, mock.Anything).
 		Return(nil, errors.New("update failed"))
 
-	handler := handleUpdateKeycapSet(s.mockKeycapSets, mocks.NewMockKeycapKitImageStore(s.T()), s.mockBuilds, s.mockPrefs)
+	handler := handleUpdateKeycapSet(s.mockKeycapSets, mocks.NewMockKeycapKitImageStore(s.T()), s.mockBuilds, s.syncer, s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.UpdateKeycapSetInput{
 		KeycapSetID:    "ks-1",
 		KeycapSetInput: validKeycapSetInput(),
@@ -1463,11 +1476,13 @@ func (s *HandleCreateKeycapSetSuite) TestPreferencesError_ReturnsErrorBeforeWrit
 }
 
 func (s *HandleUpdateKeycapSetSuite) TestReturnsOwnersCurrencyWithPrice() {
+	s.expectSync()
+
 	price := 99.5
 	s.mockKeycapSets.EXPECT().Update(mock.Anything, mock.Anything).
 		Return(&repository.KeycapSet{ID: "ks-1", Kits: map[string]repository.KeycapKit{"kit-1": {KitID: "kit-1", Purchase: repository.KeycapKitPurchase{Price: &price}}}}, nil)
 
-	handler := handleUpdateKeycapSet(s.mockKeycapSets, mocks.NewMockKeycapKitImageStore(s.T()), s.mockBuilds, s.mockPrefs)
+	handler := handleUpdateKeycapSet(s.mockKeycapSets, mocks.NewMockKeycapKitImageStore(s.T()), s.mockBuilds, s.syncer, s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.UpdateKeycapSetInput{KeycapSetID: "ks-1", KeycapSetInput: validKeycapSetInput()})
 
 	s.Require().NoError(err)
@@ -1479,7 +1494,7 @@ func (s *HandleUpdateKeycapSetSuite) TestPreferencesError_ReturnsErrorBeforeWrit
 	s.mockPrefs.ExpectedCalls = nil
 	s.mockPrefs.EXPECT().GetPreferences(mock.Anything, callerID).Return(repository.ProfilePreferences{}, errors.New("boom"))
 
-	handler := handleUpdateKeycapSet(s.mockKeycapSets, mocks.NewMockKeycapKitImageStore(s.T()), s.mockBuilds, s.mockPrefs)
+	handler := handleUpdateKeycapSet(s.mockKeycapSets, mocks.NewMockKeycapKitImageStore(s.T()), s.mockBuilds, s.syncer, s.mockPrefs)
 	_, _, err := handler(callerContext(s.T()), nil, schema.UpdateKeycapSetInput{KeycapSetID: "ks-1", KeycapSetInput: validKeycapSetInput()})
 
 	s.Require().EqualError(err, "failed to update keycap set")

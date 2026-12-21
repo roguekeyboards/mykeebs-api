@@ -17,6 +17,9 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
+	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
+	ipmocks "github.com/roguekeyboards/mykeebs-api/internal/imagepublish/mocks"
 	"github.com/roguekeyboards/mykeebs-api/internal/moderation/mocks"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 	repomocks "github.com/roguekeyboards/mykeebs-api/internal/repository/mocks"
@@ -33,6 +36,7 @@ type ModeratorSuite struct {
 	s3          *mocks.MockS3API
 	rekognition *mocks.MockRekognitionAPI
 	switches    *repomocks.MockSwitchRepository
+	syncer      *ipmocks.MockSyncer
 	moderator   *Moderator
 }
 
@@ -44,12 +48,18 @@ func (s *ModeratorSuite) SetupTest() {
 	s.s3 = mocks.NewMockS3API(s.T())
 	s.rekognition = mocks.NewMockRekognitionAPI(s.T())
 	s.switches = repomocks.NewMockSwitchRepository(s.T())
+	s.syncer = ipmocks.NewMockSyncer(s.T())
 	s.moderator = &Moderator{
 		s3:          s.s3,
 		rekognition: s.rekognition,
 		images:      &Images{Switches: s.switches},
+		publisher:   s.syncer,
 		buckets:     Buckets{Images: testBucket, Uploads: testUploads},
 	}
+}
+
+func (s *ModeratorSuite) synced() {
+	s.syncer.EXPECT().Sync(mock.Anything, imagepublish.Item{Entity: imagekey.Switch, OwnerID: "alice", ID: "sw1"}).Return(nil)
 }
 
 func (s *ModeratorSuite) handle(key string) error {
@@ -108,6 +118,7 @@ func (s *ModeratorSuite) TestLabelOverThreshold_RejectedWithTheLabelWithoutCopyi
 }
 
 func (s *ModeratorSuite) TestCalibration_RequestsEveryLabel() {
+	s.synced()
 	s.moderator.calibration = true
 	s.stored(testKey, repository.ImageStatusPending)
 	s.webp("testdata/half-transparent.webp")
@@ -222,6 +233,7 @@ func (s *ModeratorSuite) expectStatusNotWritten() {
 }
 
 func (s *ModeratorSuite) TestApproved_CopiedThenApprovedThenDeleted() {
+	s.synced()
 	s.stored(testKey, repository.ImageStatusPending)
 	s.webp("testdata/half-transparent.webp")
 	s.labels()

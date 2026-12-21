@@ -15,6 +15,7 @@ import (
 	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
 
 	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository/cloudfront"
 )
@@ -31,18 +32,19 @@ var ErrImageGone = errors.New("the image's file has expired")
 // uphold or approve whose review failed to record is recorded by running it
 // again.
 type Overrides struct {
-	s3      s3API
-	images  *Images
-	reviews *ReviewLog
-	buckets Buckets
-	cdn     invalidator
-	now     func() time.Time
+	s3        s3API
+	images    *Images
+	reviews   *ReviewLog
+	publisher imagepublish.Syncer
+	buckets   Buckets
+	cdn       invalidator
+	now       func() time.Time
 }
 
 // NewOverrides returns Overrides for the images in buckets, served through
 // the distribution cdn invalidates.
-func NewOverrides(s3Client *s3.Client, images *Images, reviews *ReviewLog, buckets Buckets, cdn *cloudfront.Invalidator) *Overrides {
-	return &Overrides{s3: s3Client, images: images, reviews: reviews, buckets: buckets, cdn: cdn, now: time.Now}
+func NewOverrides(s3Client *s3.Client, images *Images, reviews *ReviewLog, publisher imagepublish.Syncer, buckets Buckets, cdn *cloudfront.Invalidator) *Overrides {
+	return &Overrides{s3: s3Client, images: images, reviews: reviews, publisher: publisher, buckets: buckets, cdn: cdn, now: time.Now}
 }
 
 // Uphold records that a rejection was reviewed and stands. It changes
@@ -63,7 +65,7 @@ func (o *Overrides) Uphold(ctx context.Context, key string) error {
 // uploads bucket back to the images bucket. already reports an image that
 // was already approved, and restored whether its file was put back. The
 // file is put back before the status write, so the image is never approved
-// with no file to serve.
+// with no file to serve. Its item's public copies are synced last.
 func (o *Overrides) Approve(ctx context.Context, key string) (already, restored bool, err error) {
 	ref, err := imagekey.Parse(key)
 	if err != nil {
@@ -97,7 +99,13 @@ func (o *Overrides) Approve(ctx context.Context, key string) (already, restored 
 			return false, false, err
 		}
 	}
-	return already, restored, o.reviews.Record(ctx, key, ActionApproved, "")
+	if err := o.reviews.Record(ctx, key, ActionApproved, ""); err != nil {
+		return already, restored, err
+	}
+	if err := o.publisher.Sync(ctx, imagepublish.ItemOf(ref)); err != nil {
+		return already, restored, fmt.Errorf("syncing public copies: %w", err)
+	}
+	return already, restored, nil
 }
 
 // restoreUpload skips the copy for an approved image, whose copy was made

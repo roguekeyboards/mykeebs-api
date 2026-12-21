@@ -12,6 +12,8 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/authz"
 	"github.com/roguekeyboards/mykeebs-api/internal/availability"
 	"github.com/roguekeyboards/mykeebs-api/internal/cascadedelete"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
 	"github.com/roguekeyboards/mykeebs-api/internal/log"
 	"github.com/roguekeyboards/mykeebs-api/internal/lookup"
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
@@ -198,6 +200,7 @@ func handleUpdateSwitch(
 	switchRepo repository.SwitchRepository,
 	images repository.SwitchImageStore,
 	buildRepo repository.BuildRepository,
+	publisher imagepublish.Syncer,
 	prefs repository.PreferencesReader,
 ) mcp.ToolHandlerFor[schema.UpdateSwitchInput, schema.UpdateSwitchOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.UpdateSwitchInput) (*mcp.CallToolResult, schema.UpdateSwitchOutput, error) {
@@ -228,6 +231,8 @@ func handleUpdateSwitch(
 		if mutErr := handleMutationError(ctx, err, log.SwitchID, sw.ID); mutErr != nil {
 			return nil, schema.UpdateSwitchOutput{}, mutErr
 		}
+
+		syncPublicImages(ctx, publisher, imagekey.Switch, sw.ID)
 
 		out, err := repomcp.Switch{Images: images}.ToMCP(ctx, *updated, true, ownerPrefs, usage)
 		if err != nil {
@@ -370,6 +375,7 @@ func validatedSwitch(
 func handleSplitSwitch(
 	switchRepo repository.SwitchRepository,
 	images repository.SwitchImageStore,
+	publisher imagepublish.Syncer,
 	prefs repository.PreferencesReader,
 ) mcp.ToolHandlerFor[schema.SplitSwitchInput, schema.SplitSwitchOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.SplitSwitchInput) (*mcp.CallToolResult, schema.SplitSwitchOutput, error) {
@@ -384,7 +390,7 @@ func handleSplitSwitch(
 			return nil, schema.SplitSwitchOutput{}, errors.New("failed to split switch")
 		}
 
-		created, fieldErrs, err := switchsplit.Split(ctx, switchRepo, images, ownerID, in.SwitchID, repomcp.Switch{}.SplitFromMCP(in))
+		created, fieldErrs, err := switchsplit.Split(ctx, switchRepo, images, publisher, ownerID, in.SwitchID, repomcp.Switch{}.SplitFromMCP(in))
 		switch {
 		case errors.Is(err, repository.ErrNotFound):
 			return nil, schema.SplitSwitchOutput{}, errSwitchNotFound

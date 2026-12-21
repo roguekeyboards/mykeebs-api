@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/log"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 )
 
@@ -28,6 +29,19 @@ type Item struct {
 // ItemOf returns the Item ref belongs to.
 func ItemOf(ref imagekey.Ref) Item {
 	return Item{Entity: ref.Entity, OwnerID: ref.OwnerID, ID: ref.ItemID}
+}
+
+// Syncer syncs one item's public image copies.
+type Syncer interface {
+	Sync(ctx context.Context, item Item) error
+}
+
+// SyncOrLog runs s.Sync on item and logs an error instead of returning it.
+func SyncOrLog(ctx context.Context, s Syncer, item Item) {
+	if err := s.Sync(ctx, item); err != nil {
+		log.FromContext(ctx).Error("syncing public image copies", log.Error, err,
+			"entity", item.Entity, log.OwnerID, item.OwnerID, "item_id", item.ID)
+	}
 }
 
 // Publisher syncs items' public image copies.

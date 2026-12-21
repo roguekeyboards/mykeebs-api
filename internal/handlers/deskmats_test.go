@@ -15,6 +15,9 @@ import (
 
 	apictx "github.com/roguekeyboards/mykeebs-api/internal/ctx"
 	"github.com/roguekeyboards/mykeebs-api/internal/handlers/api"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
+	ipmocks "github.com/roguekeyboards/mykeebs-api/internal/imagepublish/mocks"
 	"github.com/roguekeyboards/mykeebs-api/internal/ownerprefs"
 	"github.com/roguekeyboards/mykeebs-api/internal/problem"
 	"github.com/roguekeyboards/mykeebs-api/internal/repoapi"
@@ -258,6 +261,16 @@ func (s *CreateDeskmatSuite) TestRepositoryError_Returns500() {
 
 type UpdateDeskmatSuite struct {
 	deskmatHandlerSuite
+	syncer *ipmocks.MockSyncer
+}
+
+func (s *UpdateDeskmatSuite) SetupTest() {
+	s.deskmatHandlerSuite.SetupTest()
+	s.syncer = ipmocks.NewMockSyncer(s.T())
+}
+
+func (s *UpdateDeskmatSuite) expectSync() {
+	s.syncer.EXPECT().Sync(mock.Anything, imagepublish.Item{Entity: imagekey.Deskmat, OwnerID: "alice", ID: "dm1"}).Return(nil)
 }
 
 func TestUpdateDeskmatSuite(t *testing.T) {
@@ -266,11 +279,13 @@ func TestUpdateDeskmatSuite(t *testing.T) {
 
 func (s *UpdateDeskmatSuite) serve(ctx context.Context, body string) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
-	UpdateDeskmat(s.repo, s.keycapSets, s.mapper())(rec, s.request(ctx, http.MethodPut, body, "deskmatId", "dm1"))
+	UpdateDeskmat(s.repo, s.keycapSets, s.syncer, s.mapper())(rec, s.request(ctx, http.MethodPut, body, "deskmatId", "dm1"))
 	return rec
 }
 
 func (s *UpdateDeskmatSuite) TestSucceeds() {
+	s.expectSync()
+
 	s.repo.EXPECT().
 		Update(mock.Anything, mock.MatchedBy(func(dm repository.Deskmat) bool { return dm.ID == "dm1" && dm.Name == "Renamed" })).
 		Return(&repository.Deskmat{UserID: "alice", ID: "dm1", Name: "Renamed"}, nil)

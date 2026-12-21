@@ -15,6 +15,9 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/accountdelete"
 	apictx "github.com/roguekeyboards/mykeebs-api/internal/ctx"
 	"github.com/roguekeyboards/mykeebs-api/internal/handlers/api"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
+	ipmocks "github.com/roguekeyboards/mykeebs-api/internal/imagepublish/mocks"
 	"github.com/roguekeyboards/mykeebs-api/internal/problem"
 	"github.com/roguekeyboards/mykeebs-api/internal/repoapi"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
@@ -312,6 +315,7 @@ type UpdateProfileSuite struct {
 	mockRepo   *mocks.MockProfileRepository
 	mockImages *mocks.MockProfileImageStore
 	handler    http.HandlerFunc
+	syncer     *ipmocks.MockSyncer
 }
 
 func TestUpdateProfileSuite(t *testing.T) {
@@ -321,7 +325,12 @@ func TestUpdateProfileSuite(t *testing.T) {
 func (s *UpdateProfileSuite) SetupTest() {
 	s.mockRepo = mocks.NewMockProfileRepository(s.T())
 	s.mockImages = mocks.NewMockProfileImageStore(s.T())
-	s.handler = UpdateProfile(s.mockRepo, repoapi.Profile{Images: s.mockImages})
+	s.syncer = ipmocks.NewMockSyncer(s.T())
+	s.handler = UpdateProfile(s.mockRepo, s.syncer, repoapi.Profile{Images: s.mockImages})
+}
+
+func (s *UpdateProfileSuite) expectSync() {
+	s.syncer.EXPECT().Sync(mock.Anything, imagepublish.Item{Entity: imagekey.Profile, OwnerID: "user-alice"}).Return(nil)
 }
 
 func (s *UpdateProfileSuite) put(caller string, body any) *httptest.ResponseRecorder {
@@ -351,6 +360,8 @@ func (s *UpdateProfileSuite) put(caller string, body any) *httptest.ResponseReco
 }
 
 func (s *UpdateProfileSuite) TestValidInput_200() {
+	s.expectSync()
+
 	s.mockRepo.EXPECT().Update(mock.Anything, mock.MatchedBy(func(p repository.Profile) bool {
 		return p.Username == "alice"
 	})).Return(&repository.Profile{OwnerID: "user-alice", Username: "alice"}, nil)

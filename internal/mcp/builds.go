@@ -12,6 +12,8 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/authz"
 	"github.com/roguekeyboards/mykeebs-api/internal/builddelete"
 	"github.com/roguekeyboards/mykeebs-api/internal/buildrefs"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
 	"github.com/roguekeyboards/mykeebs-api/internal/log"
 	"github.com/roguekeyboards/mykeebs-api/internal/lookup"
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
@@ -246,6 +248,7 @@ func handleUpdateBuild(
 	ecPartRepo repository.ECPartRepository,
 	keycapSetRepo repository.KeycapSetRepository,
 	artisanRepo repository.ArtisanRepository,
+	publisher imagepublish.Syncer,
 	prefs repository.PreferencesReader,
 ) mcp.ToolHandlerFor[schema.UpdateBuildInput, schema.UpdateBuildOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.UpdateBuildInput) (*mcp.CallToolResult, schema.UpdateBuildOutput, error) {
@@ -280,6 +283,8 @@ func handleUpdateBuild(
 		if mutErr := handleTransactionError(ctx, err, log.BuildID, b.ID); mutErr != nil {
 			return nil, schema.UpdateBuildOutput{}, mutErr
 		}
+
+		syncPublicImages(ctx, publisher, imagekey.Build, b.ID)
 
 		out, err := repomcp.Build{
 			KeyboardRepo:  keyboardRepo,

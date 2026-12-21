@@ -16,8 +16,10 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/rekognition"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
 	"github.com/roguekeyboards/mykeebs-api/internal/moderation"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository/dynamo"
+	imagestore "github.com/roguekeyboards/mykeebs-api/internal/repository/s3"
 )
 
 func main() {
@@ -43,7 +45,19 @@ func main() {
 		Profiles:   dynamo.NewProfileRepository(dynamoClient, cfg.ProfileTableName, cfg.ProfileUsernameTableName),
 	}
 	buckets := moderation.Buckets{Images: cfg.ImagesBucketName, Uploads: cfg.UploadsBucketName}
-	m := moderation.New(s3.NewFromConfig(awsCfg), rekognition.NewFromConfig(awsCfg), images, buckets, cfg.Calibration)
+	s3Client := s3.NewFromConfig(awsCfg)
+	publisher := &imagepublish.Publisher{
+		Keyboards:  images.Keyboards,
+		Builds:     images.Builds,
+		Switches:   images.Switches,
+		ECParts:    images.ECParts,
+		Deskmats:   images.Deskmats,
+		Artisans:   images.Artisans,
+		KeycapSets: images.KeycapSets,
+		Profiles:   images.Profiles,
+		Store:      imagestore.NewPublicImageStore(s3Client, cfg.ImagesBucketName),
+	}
+	m := moderation.New(s3Client, rekognition.NewFromConfig(awsCfg), images, publisher, buckets, cfg.Calibration)
 
 	lambda.Start(m.Handle)
 }

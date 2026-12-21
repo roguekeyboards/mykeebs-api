@@ -153,3 +153,12 @@ packages:
       lambdaAPI:
         config:
           structname: 'MockLambdaAPI'
+  github.com/roguekeyboards/mykeebs-api/internal/imagepublish:
+    config:
+      dir: '{{.InterfaceDir}}/mocks'
+      filename: 'mock_{{.InterfaceName}}.go'
+      pkgname: 'mocks'
+    interfaces:
+      Syncer:
+        config:
+          structname: 'MockSyncer'

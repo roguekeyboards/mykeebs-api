@@ -24,7 +24,7 @@ func (s *ToolDescriptionsSuite) listTools() []*sdkmcp.Tool {
 	ctx := s.T().Context()
 
 	server := sdkmcp.NewServer(&sdkmcp.Implementation{Name: "test"}, nil)
-	registerTools(server, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, accountdelete.Account{}, nil)
+	registerTools(server, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, accountdelete.Account{}, nil, nil)
 
 	clientTransport, serverTransport := sdkmcp.NewInMemoryTransports()
 	serverSession, err := server.Connect(ctx, serverTransport, nil)

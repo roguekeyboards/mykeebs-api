@@ -10,6 +10,8 @@ import (
 
 	"github.com/roguekeyboards/mykeebs-api/internal/accountdelete"
 	"github.com/roguekeyboards/mykeebs-api/internal/authz"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
 	"github.com/roguekeyboards/mykeebs-api/internal/log"
 	"github.com/roguekeyboards/mykeebs-api/internal/lookup"
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
@@ -110,7 +112,7 @@ func handleCreateProfile(repo repository.ProfileRepository, images repository.Pr
 	}
 }
 
-func handleUpdateProfile(repo repository.ProfileRepository, images repository.ProfileImageStore) mcp.ToolHandlerFor[schema.UpdateProfileInput, schema.UpdateProfileOutput] {
+func handleUpdateProfile(repo repository.ProfileRepository, images repository.ProfileImageStore, publisher imagepublish.Syncer) mcp.ToolHandlerFor[schema.UpdateProfileInput, schema.UpdateProfileOutput] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.UpdateProfileInput) (*mcp.CallToolResult, schema.UpdateProfileOutput, error) {
 		p, err := validatedProfile(in.ProfileInput)
 		if err != nil {
@@ -124,6 +126,8 @@ func handleUpdateProfile(repo repository.ProfileRepository, images repository.Pr
 		if mutErr := handleTransactionError(ctx, err); mutErr != nil {
 			return nil, schema.UpdateProfileOutput{}, mutErr
 		}
+
+		syncPublicImages(ctx, publisher, imagekey.Profile, "")
 
 		out, err := repomcp.Profile{Images: images}.ToMCP(ctx, *updated, true)
 		if err != nil {

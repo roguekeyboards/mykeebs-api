@@ -14,6 +14,8 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/builddelete"
 	"github.com/roguekeyboards/mykeebs-api/internal/buildrefs"
 	"github.com/roguekeyboards/mykeebs-api/internal/handlers/api"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
 	"github.com/roguekeyboards/mykeebs-api/internal/log"
 	"github.com/roguekeyboards/mykeebs-api/internal/lookup"
 	"github.com/roguekeyboards/mykeebs-api/internal/ownerprefs"
@@ -234,6 +236,7 @@ func CreateBuild(
 // UpdateBuild returns a handler for PUT /v1/users/{userId}/builds/{buildId}.
 func UpdateBuild(
 	buildRepo repository.BuildRepository,
+	publisher imagepublish.Syncer,
 	br repoapi.Build,
 	keyboardRepo repository.KeyboardRepository,
 	switchRepo repository.SwitchRepository,
@@ -279,6 +282,8 @@ func UpdateBuild(
 		if handleTransactionError(w, r, err, log.BuildID, id) {
 			return
 		}
+
+		imagepublish.SyncOrLog(r.Context(), publisher, imagepublish.Item{Entity: imagekey.Build, OwnerID: ownerID, ID: id})
 
 		out, err := br.ToAPI(r.Context(), *updated, true, ownerPrefs)
 		if err != nil {

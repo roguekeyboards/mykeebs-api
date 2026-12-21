@@ -14,6 +14,9 @@ import (
 
 	apictx "github.com/roguekeyboards/mykeebs-api/internal/ctx"
 	"github.com/roguekeyboards/mykeebs-api/internal/handlers/api"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagekey"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
+	ipmocks "github.com/roguekeyboards/mykeebs-api/internal/imagepublish/mocks"
 	"github.com/roguekeyboards/mykeebs-api/internal/ownerprefs"
 	"github.com/roguekeyboards/mykeebs-api/internal/problem"
 	"github.com/roguekeyboards/mykeebs-api/internal/repoapi"
@@ -786,6 +789,7 @@ type UpdateSwitchSuite struct {
 	mockSwitchRepo *mocks.MockSwitchRepository
 	mockImages     *mocks.MockSwitchImageStore
 	handler        http.HandlerFunc
+	syncer         *ipmocks.MockSyncer
 }
 
 func TestUpdateSwitchSuite(t *testing.T) {
@@ -802,7 +806,12 @@ func (s *UpdateSwitchSuite) SetupTest() {
 		RunAndReturn(func(context.Context, string, []repository.Visibility, string, int, string) ([]repository.Build, string, error) {
 			return s.builds, "", s.buildsErr
 		}).Maybe()
-	s.handler = UpdateSwitch(s.mockSwitchRepo, s.mockBuilds, repoapi.Switch{Images: s.mockImages})
+	s.syncer = ipmocks.NewMockSyncer(s.T())
+	s.handler = UpdateSwitch(s.mockSwitchRepo, s.mockBuilds, s.syncer, repoapi.Switch{Images: s.mockImages})
+}
+
+func (s *UpdateSwitchSuite) expectSync() {
+	s.syncer.EXPECT().Sync(mock.Anything, imagepublish.Item{Entity: imagekey.Switch, OwnerID: "alice", ID: "sw1"}).Return(nil)
 }
 
 func (s *UpdateSwitchSuite) newRequest(ctx context.Context, body string) *http.Request {
@@ -818,6 +827,8 @@ func (s *UpdateSwitchSuite) ownerCtx() context.Context {
 }
 
 func (s *UpdateSwitchSuite) TestUpdateSwitch_Succeeds() {
+	s.expectSync()
+
 	s.mockSwitchRepo.EXPECT().
 		Update(mock.Anything, mock.MatchedBy(func(sw repository.Switch) bool {
 			return sw.ID == "sw1" && sw.Brand == "Gateron" && sw.Visibility == repository.VisibilityPrivate
@@ -837,6 +848,8 @@ func (s *UpdateSwitchSuite) TestUpdateSwitch_Succeeds() {
 }
 
 func (s *UpdateSwitchSuite) TestUpdateSwitch_SubtractsCurrentBuilds() {
+	s.expectSync()
+
 	s.mockSwitchRepo.EXPECT().
 		Update(mock.Anything, mock.Anything).
 		Return(&repository.Switch{UserID: "alice", ID: "sw1", Purchases: repository.BulkPurchases{
@@ -865,6 +878,8 @@ func (s *UpdateSwitchSuite) TestUpdateSwitch_BuildsError_Returns500WithoutUpdati
 }
 
 func (s *UpdateSwitchSuite) TestUpdateSwitch_Visibility_Preserved() {
+	s.expectSync()
+
 	s.mockSwitchRepo.EXPECT().
 		Update(mock.Anything, mock.MatchedBy(func(sw repository.Switch) bool {
 			return sw.Visibility == repository.VisibilityPublic
@@ -1015,6 +1030,8 @@ func (s *UpdateSwitchSuite) TestUpdateSwitch_RepositoryError_Returns500() {
 }
 
 func (s *UpdateSwitchSuite) TestUpdateSwitch_MalformedStoredDate_Returns500NotPanic() {
+	s.expectSync()
+
 	malformedDate := "not-a-date"
 	s.mockSwitchRepo.EXPECT().
 		Update(mock.Anything, mock.Anything).
@@ -1565,6 +1582,8 @@ func (s *CreateSwitchSuite) TestCreateSwitch_ReturnsOwnersCurrencyWithPrice() {
 }
 
 func (s *UpdateSwitchSuite) TestUpdateSwitch_ReturnsOwnersCurrencyWithPrice() {
+	s.expectSync()
+
 	price := 99.5
 	s.mockSwitchRepo.EXPECT().Update(mock.Anything, mock.Anything).
 		Return(&repository.Switch{UserID: "alice", ID: "sw1", Purchases: repository.BulkPurchases{{Price: &price, Quantity: 70}}}, nil)
@@ -1615,6 +1634,7 @@ type SplitSwitchSuite struct {
 	mockSwitchRepo *mocks.MockSwitchRepository
 	mockImages     *mocks.MockSwitchImageStore
 	handler        http.HandlerFunc
+	syncer         *ipmocks.MockSyncer
 }
 
 func TestSplitSwitchSuite(t *testing.T) {
@@ -1624,7 +1644,8 @@ func TestSplitSwitchSuite(t *testing.T) {
 func (s *SplitSwitchSuite) SetupTest() {
 	s.mockSwitchRepo = mocks.NewMockSwitchRepository(s.T())
 	s.mockImages = mocks.NewMockSwitchImageStore(s.T())
-	s.handler = SplitSwitch(s.mockSwitchRepo, s.mockImages, repoapi.Switch{Images: s.mockImages})
+	s.syncer = ipmocks.NewMockSyncer(s.T())
+	s.handler = SplitSwitch(s.mockSwitchRepo, s.mockImages, s.syncer, repoapi.Switch{Images: s.mockImages})
 }
 
 const splitBody = `{"purchases":[{"purchase":0,"count":20}],"mods":{"stem":{"lube":"Krytox 205g0"}}}`

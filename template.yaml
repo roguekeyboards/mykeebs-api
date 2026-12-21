@@ -687,11 +687,16 @@ Resources:
       Policies:
         - Version: "2012-10-17"
           Statement:
+            # GetObject and ListBucket on the images bucket are for public copies.
             - Effect: Allow
               Action:
+                - s3:GetObject
                 - s3:PutObject
                 - s3:DeleteObject
               Resource: !Sub "arn:aws:s3:::mykeebs-images-${AWS::AccountId}-${AWS::StackName}/*"
+            - Effect: Allow
+              Action: s3:ListBucket
+              Resource: !Sub "arn:aws:s3:::mykeebs-images-${AWS::AccountId}-${AWS::StackName}"
             - Effect: Allow
               Action:
                 - s3:GetObject
@@ -905,7 +910,8 @@ Resources:
       # Presigned upload URLs inherit this role's permissions, hence PutObject
       # on UploadsBucket. GetObject and PutObject on ImagesBucket are a switch
       # split's CopyObject. ListBucket and BatchWriteItem are an account
-      # delete's, by key prefix and partition.
+      # delete's, by key prefix and partition. Public copies need GetObject,
+      # PutObject and ListBucket on ImagesBucket too.
       Policies:
         - Version: "2012-10-17"
           Statement:

@@ -11,6 +11,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/internal/accountdelete"
 	"github.com/roguekeyboards/mykeebs-api/internal/auth"
 	ctxpkg "github.com/roguekeyboards/mykeebs-api/internal/ctx"
+	"github.com/roguekeyboards/mykeebs-api/internal/imagepublish"
 	logpkg "github.com/roguekeyboards/mykeebs-api/internal/log"
 	"github.com/roguekeyboards/mykeebs-api/internal/middleware"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
@@ -54,6 +55,7 @@ func New(
 	profileImageStore repository.ProfileImageStore,
 	account accountdelete.Account,
 	uploads *uploadlimit.Limiter,
+	publisher imagepublish.Syncer,
 	verifier *auth.Verifier,
 	issuerURL, version string,
 ) Handlers {
@@ -64,7 +66,7 @@ func New(
 	})
 	mcpServer.AddReceivingMiddleware(identityMiddleware())
 
-	registerTools(mcpServer, switchRepo, switchImageStore, ecPartRepo, ecPartImageStore, deskmatRepo, deskmatImageStore, artisanRepo, artisanImageStore, keyboardRepo, keyboardImageStore, keycapSetRepo, imageStore, buildRepo, buildImageStore, profileRepo, profileImageStore, account, uploads)
+	registerTools(mcpServer, switchRepo, switchImageStore, ecPartRepo, ecPartImageStore, deskmatRepo, deskmatImageStore, artisanRepo, artisanImageStore, keyboardRepo, keyboardImageStore, keycapSetRepo, imageStore, buildRepo, buildImageStore, profileRepo, profileImageStore, account, uploads, publisher)
 
 	streamable := sdkmcp.NewStreamableHTTPHandler(
 		func(*http.Request) *sdkmcp.Server { return mcpServer },

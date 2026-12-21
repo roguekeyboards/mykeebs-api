@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
+	ipmocks "github.com/roguekeyboards/mykeebs-api/internal/imagepublish/mocks"
 	"github.com/roguekeyboards/mykeebs-api/internal/mcp/schema"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository"
 	"github.com/roguekeyboards/mykeebs-api/internal/repository/mocks"
@@ -185,7 +186,7 @@ func (s *HandleUpdateDeskmatSuite) TestNotFound_ReturnsError() {
 	s.noPrefs()
 	s.repo.EXPECT().Update(mock.Anything, mock.MatchedBy(func(dm repository.Deskmat) bool { return dm.ID == "dm1" })).Return(nil, repository.ErrNotFound)
 
-	_, _, err := handleUpdateDeskmat(s.repo, s.keycapSets, s.prefs)(callerContext(s.T()), nil, schema.UpdateDeskmatInput{
+	_, _, err := handleUpdateDeskmat(s.repo, s.keycapSets, ipmocks.NewMockSyncer(s.T()), s.prefs)(callerContext(s.T()), nil, schema.UpdateDeskmatInput{
 		DeskmatID: "dm1", DeskmatInput: schema.DeskmatInput{Brand: "Omnitype", Name: "Deskpad", Visibility: "public"},
 	})
 
