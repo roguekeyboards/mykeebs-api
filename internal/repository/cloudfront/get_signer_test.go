@@ -97,3 +97,23 @@ func (s *GetSignerSuite) TestSign_RealECDSASigner_SHA256AndDeterministic() {
 	s.Equal(strconv.FormatInt(time.Date(2026, 10, 26, 0, 0, 0, 0, time.UTC).Unix(), 10), q.Get("Expires"))
 	s.NotEmpty(q.Get("Signature"))
 }
+
+func (s *GetSignerSuite) TestURL_Public_UnsignedPublicCopy() {
+	g := testGetSigner(mocks.NewMockURLSigner(s.T()))
+
+	got, err := g.URL("switches/alice/sw1/image/up1", true)
+
+	s.Require().NoError(err)
+	s.Equal("https://images.example.com/public/switches/alice/sw1/image/up1", got)
+}
+
+func (s *GetSignerSuite) TestURL_NotPublic_Signed() {
+	signer := mocks.NewMockURLSigner(s.T())
+	signer.EXPECT().Sign("https://images.example.com/switches/alice/sw1/image/up1", mock.Anything).Return("https://signed", nil)
+	g := testGetSigner(signer)
+
+	got, err := g.URL("switches/alice/sw1/image/up1", false)
+
+	s.Require().NoError(err)
+	s.Equal("https://signed", got)
+}

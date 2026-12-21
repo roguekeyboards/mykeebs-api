@@ -30,7 +30,7 @@ func (a Artisan) ToAPI(
 		return api.Artisan{}, err
 	}
 
-	image, err := imageToAPI(ctx, a.Images, art.ImagePath, art.ImageStatus, art.ImageRejectionReason, isOwner)
+	image, err := imageToAPI(ctx, a.Images, art.ImagePath, art.ImageStatus, art.ImageRejectionReason, isOwner, art.Visibility == repository.VisibilityPublic)
 	if err != nil {
 		return api.Artisan{}, err
 	}

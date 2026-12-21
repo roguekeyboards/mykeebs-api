@@ -243,13 +243,28 @@ func (s *SwitchToAPISuite) TestImagePresent_ReturnsSignedURL() {
 	switchImageKey := repository.SwitchImageKey("switches/alice/sw1/image/up1")
 	sw.ImagePath = &switchImageKey
 	images := mocks.NewMockSwitchImageStore(s.T())
-	images.EXPECT().SignGet(mock.Anything, *sw.ImagePath).Return("https://example.com/img", nil)
+	images.EXPECT().GetURL(mock.Anything, *sw.ImagePath, false).Return("https://example.com/img", nil)
 	sr := Switch{Images: images}
 	out, err := sr.ToAPI(s.T().Context(), sw, true, repository.ProfilePreferences{}, availability.Usage{})
 	s.Require().NoError(err)
 
 	s.Require().NotNil(out.Image)
 	s.Equal("https://example.com/img", *out.Image.Url)
+}
+
+func (s *SwitchToAPISuite) TestPublicSwitch_ImageGetsPublicURL() {
+	sw := fullRepoSwitch()
+	sw.Visibility = repository.VisibilityPublic
+	key := repository.SwitchImageKey("switches/alice/sw1/image/up1")
+	sw.ImagePath = &key
+	images := mocks.NewMockSwitchImageStore(s.T())
+	images.EXPECT().GetURL(mock.Anything, key, true).Return("https://example.com/public/img", nil)
+
+	out, err := Switch{Images: images}.ToAPI(s.T().Context(), sw, false, repository.ProfilePreferences{}, availability.Usage{})
+	s.Require().NoError(err)
+
+	s.Require().NotNil(out.Image)
+	s.Equal("https://example.com/public/img", *out.Image.Url)
 }
 
 func (s *SwitchToAPISuite) TestNoImage_ImageFieldNil() {
@@ -267,7 +282,7 @@ func (s *SwitchToAPISuite) TestImageSignError_Propagates() {
 	switchImageKey := repository.SwitchImageKey("switches/alice/sw1/image/up1")
 	sw.ImagePath = &switchImageKey
 	images := mocks.NewMockSwitchImageStore(s.T())
-	images.EXPECT().SignGet(mock.Anything, *sw.ImagePath).Return("", errors.New("s3: access denied"))
+	images.EXPECT().GetURL(mock.Anything, *sw.ImagePath, false).Return("", errors.New("s3: access denied"))
 
 	sr := Switch{Images: images}
 	_, err := sr.ToAPI(s.T().Context(), sw, true, repository.ProfilePreferences{}, availability.Usage{})

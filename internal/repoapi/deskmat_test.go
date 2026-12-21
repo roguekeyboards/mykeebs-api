@@ -137,8 +137,8 @@ func (s *DeskmatToAPISuite) TestImages_SignedInSeqOrder() {
 		"back":  {Path: back, Seq: 1},
 		"front": {Path: front, Seq: 0},
 	}
-	s.images.EXPECT().SignGet(mock.Anything, front).Return("https://example.com/front", nil)
-	s.images.EXPECT().SignGet(mock.Anything, back).Return("https://example.com/back", nil)
+	s.images.EXPECT().GetURL(mock.Anything, front, true).Return("https://example.com/front", nil)
+	s.images.EXPECT().GetURL(mock.Anything, back, true).Return("https://example.com/back", nil)
 
 	out, err := s.mapper.ToAPI(s.T().Context(), dm, true, repository.ProfilePreferences{})
 	s.Require().NoError(err)

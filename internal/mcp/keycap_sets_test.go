@@ -341,7 +341,7 @@ func (s *HandleGetKeycapSetSuite) TestKitsMapWithHasImage() {
 		}, nil)
 
 	images := mocks.NewMockKeycapKitImageStore(s.T())
-	images.EXPECT().SignGet(mock.Anything, imagePath).Return("https://img/kit-1", nil)
+	images.EXPECT().GetURL(mock.Anything, imagePath, false).Return("https://img/kit-1", nil)
 
 	handler := handleGetKeycapSet(s.mockRepo, images, s.mockBuilds, s.mockPrefs)
 	_, out, err := handler(callerContext(s.T()), nil, schema.GetKeycapSetInput{KeycapSetID: "ks-1"})

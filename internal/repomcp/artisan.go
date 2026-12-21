@@ -21,7 +21,7 @@ func (a Artisan) ToMCP(ctx context.Context, art repository.Artisan, isOwner bool
 	if err != nil {
 		return schema.Artisan{}, err
 	}
-	imgURL, err := imageURL(ctx, a.Images, art.ImagePath, art.ImageStatus)
+	imgURL, err := imageURL(ctx, a.Images, art.ImagePath, art.ImageStatus, art.Visibility == repository.VisibilityPublic)
 	if err != nil {
 		return schema.Artisan{}, err
 	}

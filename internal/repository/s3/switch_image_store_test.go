@@ -37,19 +37,19 @@ func (s *SwitchImageStoreSuite) SetupTest() {
 	}
 }
 
-func (s *SwitchImageStoreSuite) TestSignGet_SignsKeyOnImagesDomain() {
-	s.mockSigner.EXPECT().Sign("switches/alice/sw1/image/up1").Return("https://images.example.com/signed", nil)
+func (s *SwitchImageStoreSuite) TestGetURL_ReturnsSignerURL() {
+	s.mockSigner.EXPECT().URL("switches/alice/sw1/image/up1", false).Return("https://images.example.com/signed", nil)
 
-	url, err := s.store.SignGet(s.T().Context(), "switches/alice/sw1/image/up1")
+	url, err := s.store.GetURL(s.T().Context(), "switches/alice/sw1/image/up1", false)
 
 	s.Require().NoError(err)
 	s.Equal("https://images.example.com/signed", url)
 }
 
-func (s *SwitchImageStoreSuite) TestSignGet_SignerError_Propagates() {
-	s.mockSigner.EXPECT().Sign(mock.Anything).Return("", errors.New("crypto/rsa: verification error"))
+func (s *SwitchImageStoreSuite) TestGetURL_SignerError_Propagates() {
+	s.mockSigner.EXPECT().URL(mock.Anything, false).Return("", errors.New("crypto/rsa: verification error"))
 
-	url, err := s.store.SignGet(s.T().Context(), "switches/alice/sw1/image/up1")
+	url, err := s.store.GetURL(s.T().Context(), "switches/alice/sw1/image/up1", false)
 
 	s.Require().ErrorContains(err, "crypto/rsa: verification error")
 	s.Empty(url)

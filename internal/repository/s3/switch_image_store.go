@@ -32,9 +32,9 @@ func NewSwitchImageStore(client *s3.Client, presign *UploadPresigner, buckets Bu
 	}
 }
 
-// SignGet implements repository.SwitchImageStore.
-func (s *SwitchImageStore) SignGet(_ context.Context, key repository.SwitchImageKey) (url string, err error) {
-	return s.get.Sign(string(key))
+// GetURL implements repository.SwitchImageStore.
+func (s *SwitchImageStore) GetURL(_ context.Context, key repository.SwitchImageKey, public bool) (url string, err error) {
+	return s.get.URL(string(key), public)
 }
 
 // PresignPut implements repository.SwitchImageStore.

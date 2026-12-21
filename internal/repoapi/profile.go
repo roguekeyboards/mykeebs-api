@@ -28,7 +28,7 @@ func (p Profile) ToAPI(ctx context.Context, prof repository.Profile, isOwner boo
 		out.Preferences = &prefs
 	}
 
-	avatar, err := imageToAPI(ctx, p.Images, prof.AvatarPath, prof.AvatarStatus, prof.AvatarRejectionReason, isOwner)
+	avatar, err := imageToAPI(ctx, p.Images, prof.AvatarPath, prof.AvatarStatus, prof.AvatarRejectionReason, isOwner, prof.Discoverable)
 	if err != nil {
 		return api.Profile{}, fmt.Errorf("signing profile avatar: %w", err)
 	}

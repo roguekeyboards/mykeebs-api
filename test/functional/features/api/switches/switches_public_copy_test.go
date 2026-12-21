@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/google/uuid"
@@ -120,6 +121,26 @@ var _ = Describe("A switch image's public copy", func() {
 			Eventually(publicCopyExists(ctx, key)).WithTimeout(30 * time.Second).WithPolling(time.Second).Should(BeTrue())
 		})
 
+		When("the switch is fetched", func() {
+			var imageURL string
+
+			BeforeEach(func(ctx SpecContext) {
+				imageURL = awaitImageURL(ctx, client, ownerID, switchID, ownerToken)
+			})
+
+			It("returns the public copy's unsigned URL, which loads", func(ctx SpecContext) {
+				u, err := url.Parse(imageURL)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(u.Path).To(Equal("/public/" + key))
+				Expect(u.RawQuery).To(BeEmpty())
+
+				resp, err := api.DoBlob(ctx, http.MethodGet, imageURL, "", nil)
+				Expect(err).NotTo(HaveOccurred())
+				defer func() { _ = resp.Body.Close() }()
+				Expect(resp.StatusCode).To(Equal(http.StatusOK))
+			})
+		})
+
 		When("the owner makes it private", func() {
 			BeforeEach(func(ctx SpecContext) {
 				update(ctx, "private")
@@ -127,6 +148,13 @@ var _ = Describe("A switch image's public copy", func() {
 
 			It("unpublishes the image", func(ctx SpecContext) {
 				Expect(images.Exists(ctx, "public/"+key)).To(BeFalse())
+			})
+
+			It("returns a signed URL again", func(ctx SpecContext) {
+				u, err := url.Parse(awaitImageURL(ctx, client, ownerID, switchID, ownerToken))
+				Expect(err).NotTo(HaveOccurred())
+				Expect(u.Path).To(Equal("/" + key))
+				Expect(u.Query().Get("Signature")).NotTo(BeEmpty())
 			})
 		})
 

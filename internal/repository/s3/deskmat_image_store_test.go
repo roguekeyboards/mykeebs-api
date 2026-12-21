@@ -37,19 +37,19 @@ func (s *DeskmatImageStoreSuite) SetupTest() {
 	}
 }
 
-func (s *DeskmatImageStoreSuite) TestSignGet_SignsKeyOnImagesDomain() {
-	s.mockSigner.EXPECT().Sign("deskmats/alice/dm1/images/img1").Return("https://images.example.com/signed", nil)
+func (s *DeskmatImageStoreSuite) TestGetURL_ReturnsSignerURL() {
+	s.mockSigner.EXPECT().URL("deskmats/alice/dm1/images/img1", false).Return("https://images.example.com/signed", nil)
 
-	url, err := s.store.SignGet(s.T().Context(), "deskmats/alice/dm1/images/img1")
+	url, err := s.store.GetURL(s.T().Context(), "deskmats/alice/dm1/images/img1", false)
 
 	s.Require().NoError(err)
 	s.Equal("https://images.example.com/signed", url)
 }
 
-func (s *DeskmatImageStoreSuite) TestSignGet_SignerError_Propagates() {
-	s.mockSigner.EXPECT().Sign(mock.Anything).Return("", errors.New("crypto/rsa: verification error"))
+func (s *DeskmatImageStoreSuite) TestGetURL_SignerError_Propagates() {
+	s.mockSigner.EXPECT().URL(mock.Anything, false).Return("", errors.New("crypto/rsa: verification error"))
 
-	url, err := s.store.SignGet(s.T().Context(), "deskmats/alice/dm1/images/img1")
+	url, err := s.store.GetURL(s.T().Context(), "deskmats/alice/dm1/images/img1", false)
 
 	s.Require().ErrorContains(err, "crypto/rsa: verification error")
 	s.Empty(url)

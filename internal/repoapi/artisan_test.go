@@ -134,7 +134,7 @@ func (s *ArtisanToAPISuite) TestApprovedImage_Signed() {
 	key := repository.ArtisanImageKey("artisans/alice/a1/image/up1")
 	a.ImagePath = &key
 	a.ImageStatus = repository.ImageStatusApproved
-	s.images.EXPECT().SignGet(mock.Anything, key).Return("https://example.com/a1", nil)
+	s.images.EXPECT().GetURL(mock.Anything, key, true).Return("https://example.com/a1", nil)
 
 	out, err := s.mapper.ToAPI(s.T().Context(), a, false, repository.ProfilePreferences{}, availability.Usage{})
 	s.Require().NoError(err)
@@ -164,7 +164,7 @@ func (s *ArtisanToAPISuite) TestSignFails_ReturnsError() {
 	key := repository.ArtisanImageKey("artisans/alice/a1/image/up1")
 	a.ImagePath = &key
 	a.ImageStatus = repository.ImageStatusApproved
-	s.images.EXPECT().SignGet(mock.Anything, key).Return("", errors.New("no key"))
+	s.images.EXPECT().GetURL(mock.Anything, key, true).Return("", errors.New("no key"))
 
 	_, err := s.mapper.ToAPI(s.T().Context(), a, false, repository.ProfilePreferences{}, availability.Usage{})
 

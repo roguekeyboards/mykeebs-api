@@ -31,7 +31,7 @@ func (ks KeycapSet) ToAPI(ctx context.Context, set repository.KeycapSet, isOwner
 			go func(i int, k repository.KeycapKit) {
 				defer wg.Done()
 
-				apiKit, err := ks.KitToAPI(ctx, k, isOwner, ownerPrefs)
+				apiKit, err := ks.KitToAPI(ctx, k, isOwner, ownerPrefs, set.Visibility == repository.VisibilityPublic)
 				if err != nil {
 					errs[i] = err
 					return
@@ -96,16 +96,17 @@ func (ks KeycapSet) StripPrices(out *api.KeycapSet) {
 	}
 }
 
-// KitToAPI maps a repository.KeycapKit to its wire representation.
-func (ks KeycapSet) KitToAPI(ctx context.Context, k repository.KeycapKit, isOwner bool, ownerPrefs repository.ProfilePreferences) (api.KeycapKit, error) {
+// KitToAPI maps a repository.KeycapKit to its wire representation. public
+// reports whether its set is public.
+func (ks KeycapSet) KitToAPI(ctx context.Context, k repository.KeycapKit, isOwner bool, ownerPrefs repository.ProfilePreferences, public bool) (api.KeycapKit, error) {
 	purchase, err := ks.kitPurchaseToAPI(k.Purchase, isOwner, ownerPrefs)
 	if err != nil {
 		return api.KeycapKit{}, err
 	}
 
-	image, err := imageToAPI(ctx, ks.Images, k.ImagePath, k.ImageStatus, k.ImageRejectionReason, isOwner)
+	image, err := imageToAPI(ctx, ks.Images, k.ImagePath, k.ImageStatus, k.ImageRejectionReason, isOwner, public)
 	if err != nil {
-		return api.KeycapKit{}, fmt.Errorf("signing kit image: %w", err)
+		return api.KeycapKit{}, fmt.Errorf("getting the kit image URL: %w", err)
 	}
 
 	return api.KeycapKit{

@@ -70,7 +70,7 @@ func (s *ProfileMapperSuite) TestProfileToAPI_ExposesSubjectAsUserID() {
 func (s *ProfileMapperSuite) TestProfileToAPI_SignsAvatar() {
 	images := mocks.NewMockProfileImageStore(s.T())
 	images.EXPECT().
-		SignGet(mock.Anything, repository.ProfileImageKey("profiles/user-alice/avatar/up1")).
+		GetURL(mock.Anything, repository.ProfileImageKey("profiles/user-alice/avatar/up1"), false).
 		Return("https://example.com/avatar", nil)
 	p := repository.Profile{
 		Username:   "alice",
@@ -85,9 +85,27 @@ func (s *ProfileMapperSuite) TestProfileToAPI_SignsAvatar() {
 	s.Equal("https://example.com/avatar", *out.Avatar.Url)
 }
 
+func (s *ProfileMapperSuite) TestDiscoverableProfile_AvatarGetsPublicURL() {
+	images := mocks.NewMockProfileImageStore(s.T())
+	images.EXPECT().
+		GetURL(mock.Anything, repository.ProfileImageKey("profiles/user-alice/avatar/up1"), true).
+		Return("https://example.com/public/avatar", nil)
+	p := repository.Profile{
+		Username:     "alice",
+		Discoverable: true,
+		AvatarPath:   profileImageKeyPtr("profiles/user-alice/avatar/up1"),
+	}
+
+	out, err := Profile{Images: images}.ToAPI(s.T().Context(), p, false)
+
+	s.Require().NoError(err)
+	s.Require().NotNil(out.Avatar)
+	s.Equal("https://example.com/public/avatar", *out.Avatar.Url)
+}
+
 func (s *ProfileMapperSuite) TestProfileToAPI_SignError_Propagates() {
 	images := mocks.NewMockProfileImageStore(s.T())
-	images.EXPECT().SignGet(mock.Anything, mock.Anything).Return("", errors.New("s3 down"))
+	images.EXPECT().GetURL(mock.Anything, mock.Anything, false).Return("", errors.New("s3 down"))
 
 	pr := Profile{Images: images}
 	_, err := pr.ToAPI(s.T().Context(), repository.Profile{

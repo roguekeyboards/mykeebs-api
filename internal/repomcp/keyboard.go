@@ -66,7 +66,7 @@ func (k Keyboard) ImagesToMCP(ctx context.Context, kb repository.Keyboard, isOwn
 		if !img.Status.VisibleTo(isOwner) {
 			continue
 		}
-		url, err := imageURL(ctx, k.Images, &img.Path, img.Status)
+		url, err := imageURL(ctx, k.Images, &img.Path, img.Status, kb.Visibility == repository.VisibilityPublic)
 		if err != nil {
 			return nil, err
 		}

@@ -149,7 +149,7 @@ func (s *KeycapSetToAPISuite) TestNonOwnerShowPriceToOthersFalse_OmitsKitPriceKe
 	ks.Kits = map[string]repository.KeycapKit{repoKit.KitID: repoKit}
 
 	images := mocks.NewMockKeycapKitImageStore(s.T())
-	images.EXPECT().SignGet(mock.Anything, *repoKit.ImagePath).Return("https://example.com/signed-get", nil)
+	images.EXPECT().GetURL(mock.Anything, *repoKit.ImagePath, false).Return("https://example.com/signed-get", nil)
 	kr := KeycapSet{Images: images}
 	out, err := kr.ToAPI(context.Background(), ks, false, repository.ProfilePreferences{ShowPriceToOthers: false}, availability.Usage{})
 	s.Require().NoError(err)
@@ -163,13 +163,29 @@ func (s *KeycapSetToAPISuite) TestNonOwnerShowPriceToOthersFalse_OmitsKitPriceKe
 	s.Equal(repoKit.Purchase.OrderStatus, kit.Purchase.OrderStatus)
 }
 
+func (s *KeycapSetToAPISuite) TestPublicSet_KitImageGetsPublicURL() {
+	ks := fullRepoKeycapSet()
+	ks.Visibility = repository.VisibilityPublic
+	repoKit := fullRepoKeycapKit()
+	ks.Kits = map[string]repository.KeycapKit{repoKit.KitID: repoKit}
+
+	images := mocks.NewMockKeycapKitImageStore(s.T())
+	images.EXPECT().GetURL(mock.Anything, *repoKit.ImagePath, true).Return("https://example.com/public/kit", nil)
+	out, err := KeycapSet{Images: images}.ToAPI(context.Background(), ks, false, repository.ProfilePreferences{}, availability.Usage{})
+	s.Require().NoError(err)
+
+	s.Require().NotNil(out.Kits)
+	s.Require().NotNil((*out.Kits)[0].Image)
+	s.Equal("https://example.com/public/kit", *(*out.Kits)[0].Image.Url)
+}
+
 func (s *KeycapSetToAPISuite) TestNonOwnerShowPriceToOthersTrue_IncludesKitPrice() {
 	ks := fullRepoKeycapSet()
 	repoKit := fullRepoKeycapKit()
 	ks.Kits = map[string]repository.KeycapKit{repoKit.KitID: repoKit}
 
 	images := mocks.NewMockKeycapKitImageStore(s.T())
-	images.EXPECT().SignGet(mock.Anything, *repoKit.ImagePath).Return("https://example.com/signed-get", nil)
+	images.EXPECT().GetURL(mock.Anything, *repoKit.ImagePath, false).Return("https://example.com/signed-get", nil)
 	kr := KeycapSet{Images: images}
 	out, err := kr.ToAPI(context.Background(), ks, false, repository.ProfilePreferences{ShowPriceToOthers: true}, availability.Usage{})
 	s.Require().NoError(err)
@@ -186,7 +202,7 @@ func (s *KeycapSetToAPISuite) TestOwner_AlwaysIncludesKitPriceRegardlessOfShowPr
 	ks.Kits = map[string]repository.KeycapKit{repoKit.KitID: repoKit}
 
 	images := mocks.NewMockKeycapKitImageStore(s.T())
-	images.EXPECT().SignGet(mock.Anything, *repoKit.ImagePath).Return("https://example.com/signed-get", nil)
+	images.EXPECT().GetURL(mock.Anything, *repoKit.ImagePath, false).Return("https://example.com/signed-get", nil)
 	kr := KeycapSet{Images: images}
 	out, err := kr.ToAPI(context.Background(), ks, true, repository.ProfilePreferences{ShowPriceToMe: false}, availability.Usage{})
 	s.Require().NoError(err)
@@ -377,9 +393,9 @@ func TestKeycapKitToAPISuite(t *testing.T) {
 func (s *KeycapKitToAPISuite) TestFullRoundTrip_PreservesEveryField() {
 	k := fullRepoKeycapKit()
 	images := mocks.NewMockKeycapKitImageStore(s.T())
-	images.EXPECT().SignGet(mock.Anything, *k.ImagePath).Return("https://example.com/signed-get", nil)
+	images.EXPECT().GetURL(mock.Anything, *k.ImagePath, false).Return("https://example.com/signed-get", nil)
 	kr := KeycapSet{Images: images}
-	out, err := kr.KitToAPI(context.Background(), k, true, repository.ProfilePreferences{Currency: "EUR"})
+	out, err := kr.KitToAPI(context.Background(), k, true, repository.ProfilePreferences{Currency: "EUR"}, false)
 	s.Require().NoError(err)
 
 	s.Equal(k.KitID, out.KitId)
@@ -402,7 +418,7 @@ func (s *KeycapKitToAPISuite) TestAllOptionalFieldsNil_OmittedNotZeroValue() {
 	k := repository.KeycapKit{KitID: "kit1", Name: "Base"}
 
 	kr := KeycapSet{Images: mocks.NewMockKeycapKitImageStore(s.T())}
-	out, err := kr.KitToAPI(context.Background(), k, true, repository.ProfilePreferences{Currency: "EUR"})
+	out, err := kr.KitToAPI(context.Background(), k, true, repository.ProfilePreferences{Currency: "EUR"}, false)
 	s.Require().NoError(err)
 
 	s.Nil(out.Purchase)
@@ -416,7 +432,7 @@ func (s *KeycapKitToAPISuite) TestMalformedStoredDate_ReturnsError() {
 	}
 
 	kr := KeycapSet{Images: mocks.NewMockKeycapKitImageStore(s.T())}
-	_, err := kr.KitToAPI(context.Background(), k, true, repository.ProfilePreferences{Currency: "EUR"})
+	_, err := kr.KitToAPI(context.Background(), k, true, repository.ProfilePreferences{Currency: "EUR"}, false)
 
 	s.Require().Error(err)
 }
@@ -424,9 +440,9 @@ func (s *KeycapKitToAPISuite) TestMalformedStoredDate_ReturnsError() {
 func (s *KeycapKitToAPISuite) TestNonOwnerShowPriceToOthersFalse_OmitsPriceKeepsRestOfPurchase() {
 	k := fullRepoKeycapKit()
 	images := mocks.NewMockKeycapKitImageStore(s.T())
-	images.EXPECT().SignGet(mock.Anything, *k.ImagePath).Return("https://example.com/signed-get", nil)
+	images.EXPECT().GetURL(mock.Anything, *k.ImagePath, false).Return("https://example.com/signed-get", nil)
 	kr := KeycapSet{Images: images}
-	out, err := kr.KitToAPI(context.Background(), k, false, repository.ProfilePreferences{Currency: "EUR"})
+	out, err := kr.KitToAPI(context.Background(), k, false, repository.ProfilePreferences{Currency: "EUR"}, false)
 	s.Require().NoError(err)
 
 	s.Require().NotNil(out.Purchase)
@@ -439,9 +455,9 @@ func (s *KeycapKitToAPISuite) TestNonOwnerShowPriceToOthersFalse_OmitsPriceKeeps
 func (s *KeycapKitToAPISuite) TestOwner_IncludesPrice() {
 	k := fullRepoKeycapKit()
 	images := mocks.NewMockKeycapKitImageStore(s.T())
-	images.EXPECT().SignGet(mock.Anything, *k.ImagePath).Return("https://example.com/signed-get", nil)
+	images.EXPECT().GetURL(mock.Anything, *k.ImagePath, false).Return("https://example.com/signed-get", nil)
 	kr := KeycapSet{Images: images}
-	out, err := kr.KitToAPI(context.Background(), k, true, repository.ProfilePreferences{Currency: "EUR"})
+	out, err := kr.KitToAPI(context.Background(), k, true, repository.ProfilePreferences{Currency: "EUR"}, false)
 	s.Require().NoError(err)
 
 	s.Require().NotNil(out.Purchase)
@@ -450,14 +466,14 @@ func (s *KeycapKitToAPISuite) TestOwner_IncludesPrice() {
 	s.Equal("EUR", *out.Purchase.Currency)
 }
 
-func (s *KeycapKitToAPISuite) TestSignGetFails_ReturnsError() {
+func (s *KeycapKitToAPISuite) TestGetURLFails_ReturnsError() {
 	k := repository.KeycapKit{KitID: "kit1", Name: "Base", ImagePath: imageKeyPtr("keycap-sets/alice/ks1/kits/kit1/image/up1")}
 
 	images := mocks.NewMockKeycapKitImageStore(s.T())
-	images.EXPECT().SignGet(mock.Anything, *k.ImagePath).Return("", errors.New("s3: access denied"))
+	images.EXPECT().GetURL(mock.Anything, *k.ImagePath, false).Return("", errors.New("s3: access denied"))
 
 	kr := KeycapSet{Images: images}
-	_, err := kr.KitToAPI(context.Background(), k, true, repository.ProfilePreferences{Currency: "EUR"})
+	_, err := kr.KitToAPI(context.Background(), k, true, repository.ProfilePreferences{Currency: "EUR"}, false)
 
 	s.Require().Error(err)
 }

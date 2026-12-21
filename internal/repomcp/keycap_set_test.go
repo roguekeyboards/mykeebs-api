@@ -28,7 +28,7 @@ func (s *KeycapSetToMCPSuite) TestMapsAllFields() {
 	imagePath := repository.KeycapKitImageKey("keycap-sets/u-1/ks-1/kits/kit-1/image/up1")
 	vendor := "Amazon"
 	images := mocks.NewMockKeycapKitImageStore(s.T())
-	images.EXPECT().SignGet(mock.Anything, imagePath).Return("https://img/kit-1", nil)
+	images.EXPECT().GetURL(mock.Anything, imagePath, true).Return("https://img/kit-1", nil)
 
 	out, err := KeycapSet{Images: images}.ToMCP(s.T().Context(), repository.KeycapSet{
 		ID:           "ks-1",
@@ -330,7 +330,7 @@ func (s *KeycapSetToMCPSuite) TestKeycapSetToMCPSummary_NonOwnerShowPriceToOther
 }
 
 func (s *KeycapSetToMCPSuite) TestKeycapKitToMCP_NoPurchaseFields_OmitsPurchase() {
-	out, err := KeycapSet{Images: mocks.NewMockKeycapKitImageStore(s.T())}.KitToMCP(s.T().Context(), repository.KeycapKit{KitID: "kit-1", Name: "Base"}, true, repository.ProfilePreferences{Currency: "EUR"})
+	out, err := KeycapSet{Images: mocks.NewMockKeycapKitImageStore(s.T())}.KitToMCP(s.T().Context(), repository.KeycapKit{KitID: "kit-1", Name: "Base"}, true, repository.ProfilePreferences{Currency: "EUR"}, false)
 	s.Require().NoError(err)
 
 	s.Equal("kit-1", out.KitID)
@@ -343,7 +343,7 @@ func (s *KeycapSetToMCPSuite) TestKeycapKitToMCP_OnlyEstimatedDeliveryDate_Keeps
 		KitID:    "kit-1",
 		Name:     "Base",
 		Purchase: repository.KeycapKitPurchase{EstimatedDeliveryDate: new("2026-12-31")},
-	}, true, repository.ProfilePreferences{})
+	}, true, repository.ProfilePreferences{}, false)
 	s.Require().NoError(err)
 
 	s.Require().NotNil(out.Purchase)
@@ -358,7 +358,7 @@ func (s *KeycapSetToMCPSuite) TestKeycapKitToMCP_NonOwnerShowPriceToOthersFalse_
 		KitID:    "kit-1",
 		Name:     "Base",
 		Purchase: repository.KeycapKitPurchase{Vendor: &vendor, Price: &price},
-	}, false, repository.ProfilePreferences{Currency: "EUR"})
+	}, false, repository.ProfilePreferences{Currency: "EUR"}, false)
 	s.Require().NoError(err)
 
 	s.Require().NotNil(out.Purchase)
@@ -374,7 +374,7 @@ func (s *KeycapSetToMCPSuite) TestKeycapKitToMCP_Owner_IncludesPrice() {
 		KitID:    "kit-1",
 		Name:     "Base",
 		Purchase: repository.KeycapKitPurchase{Price: &price},
-	}, true, repository.ProfilePreferences{Currency: "EUR"})
+	}, true, repository.ProfilePreferences{Currency: "EUR"}, false)
 	s.Require().NoError(err)
 
 	s.Require().NotNil(out.Purchase)

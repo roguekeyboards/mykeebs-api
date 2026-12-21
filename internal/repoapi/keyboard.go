@@ -31,7 +31,7 @@ func (k Keyboard) ToAPI(ctx context.Context, kb repository.Keyboard, isOwner boo
 		return api.Keyboard{}, err
 	}
 
-	imgs, err := galleryImagesToAPI(ctx, repository.SortedKeyboardImages(kb.Images), isOwner, k.galleryImage)
+	imgs, err := galleryImagesToAPI(ctx, repository.SortedKeyboardImages(kb.Images), isOwner, k.galleryImage(kb.Visibility == repository.VisibilityPublic))
 	if err != nil {
 		return api.Keyboard{}, fmt.Errorf("keyboard images: %w", err)
 	}
@@ -58,14 +58,16 @@ func (k Keyboard) ToAPI(ctx context.Context, kb repository.Keyboard, isOwner boo
 	return out, nil
 }
 
-func (k Keyboard) galleryImage(img repository.KeyboardImage) galleryImage {
-	return galleryImage{
-		id:     img.ImageID,
-		status: img.Status,
-		reason: img.RejectionReason,
-		signGet: func(ctx context.Context) (string, error) {
-			return k.Images.SignGet(ctx, img.Path)
-		},
+func (k Keyboard) galleryImage(public bool) func(repository.KeyboardImage) galleryImage {
+	return func(img repository.KeyboardImage) galleryImage {
+		return galleryImage{
+			id:     img.ImageID,
+			status: img.Status,
+			reason: img.RejectionReason,
+			url: func(ctx context.Context) (string, error) {
+				return k.Images.GetURL(ctx, img.Path, public)
+			},
+		}
 	}
 }
 

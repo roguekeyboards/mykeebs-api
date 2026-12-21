@@ -15,7 +15,7 @@ type ECPart struct {
 // ToMCP shows purchase prices to the owner always, and to anyone else only if
 // ownerPrefs.ShowPriceToOthers.
 func (e ECPart) ToMCP(ctx context.Context, p repository.ECPart, isOwner bool, ownerPrefs repository.ProfilePreferences) (schema.ECPart, error) {
-	imgURL, err := imageURL(ctx, e.Images, p.ImagePath, p.ImageStatus)
+	imgURL, err := imageURL(ctx, e.Images, p.ImagePath, p.ImageStatus, p.Visibility == repository.VisibilityPublic)
 	if err != nil {
 		return schema.ECPart{}, err
 	}

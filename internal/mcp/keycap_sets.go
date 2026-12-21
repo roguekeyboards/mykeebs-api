@@ -317,7 +317,7 @@ func handleCreateKeycapKit(
 			return nil, schema.CreateKeycapKitOutput{}, mutErr
 		}
 
-		out, err := repomcp.KeycapSet{Images: images}.KitToMCP(ctx, *created, true, ownerPrefs)
+		out, err := repomcp.KeycapSet{Images: images}.KitToMCP(ctx, *created, true, ownerPrefs, false)
 		if err != nil {
 			log.FromContext(ctx).Error("mapping keycap kit to MCP", log.Error, err, log.KeycapSetID, in.KeycapSetID, log.KeycapKitID, kit.KitID)
 			return nil, schema.CreateKeycapKitOutput{}, errors.New("failed to create keycap kit")
@@ -351,7 +351,7 @@ func handleUpdateKeycapKit(
 			return nil, schema.UpdateKeycapKitOutput{}, mutErr
 		}
 
-		out, err := repomcp.KeycapSet{Images: images}.KitToMCP(ctx, *updated, true, ownerPrefs)
+		out, err := repomcp.KeycapSet{Images: images}.KitToMCP(ctx, *updated, true, ownerPrefs, false)
 		if err != nil {
 			log.FromContext(ctx).Error("mapping keycap kit to MCP", log.Error, err, log.KeycapSetID, in.KeycapSetID, log.KeycapKitID, in.KitID)
 			return nil, schema.UpdateKeycapKitOutput{}, errors.New("failed to update keycap kit")

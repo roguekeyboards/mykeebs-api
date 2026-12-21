@@ -339,8 +339,9 @@ func NewKeyboardImageKey(ctx context.Context, keyboardID, imageID string) (Keybo
 
 // KeyboardImageStore holds keyboard image objects.
 type KeyboardImageStore interface {
-	// SignGet returns a signed GET URL for key on the images distribution.
-	SignGet(ctx context.Context, key KeyboardImageKey) (url string, err error)
+	// GetURL returns a GET URL for key on the images distribution: the
+	// unsigned URL of its public copy if public, a signed URL otherwise.
+	GetURL(ctx context.Context, key KeyboardImageKey, public bool) (url string, err error)
 
 	// PresignPut returns a short-lived, single-use presigned PUT URL for
 	// key, locked to contentType and size.

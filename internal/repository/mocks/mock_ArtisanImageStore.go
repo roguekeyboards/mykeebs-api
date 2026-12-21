@@ -104,6 +104,78 @@ func (_c *MockArtisanImageStore_Delete_Call) RunAndReturn(run func(ctx context.C
 	return _c
 }
 
+// GetURL provides a mock function for the type MockArtisanImageStore
+func (_mock *MockArtisanImageStore) GetURL(ctx context.Context, key repository.ArtisanImageKey, public bool) (string, error) {
+	ret := _mock.Called(ctx, key, public)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetURL")
+	}
+
+	var r0 string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, repository.ArtisanImageKey, bool) (string, error)); ok {
+		return returnFunc(ctx, key, public)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, repository.ArtisanImageKey, bool) string); ok {
+		r0 = returnFunc(ctx, key, public)
+	} else {
+		r0 = ret.Get(0).(string)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, repository.ArtisanImageKey, bool) error); ok {
+		r1 = returnFunc(ctx, key, public)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockArtisanImageStore_GetURL_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetURL'
+type MockArtisanImageStore_GetURL_Call struct {
+	*mock.Call
+}
+
+// GetURL is a helper method to define mock.On call
+//   - ctx context.Context
+//   - key repository.ArtisanImageKey
+//   - public bool
+func (_e *MockArtisanImageStore_Expecter) GetURL(ctx any, key any, public any) *MockArtisanImageStore_GetURL_Call {
+	return &MockArtisanImageStore_GetURL_Call{Call: _e.mock.On("GetURL", ctx, key, public)}
+}
+
+func (_c *MockArtisanImageStore_GetURL_Call) Run(run func(ctx context.Context, key repository.ArtisanImageKey, public bool)) *MockArtisanImageStore_GetURL_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 repository.ArtisanImageKey
+		if args[1] != nil {
+			arg1 = args[1].(repository.ArtisanImageKey)
+		}
+		var arg2 bool
+		if args[2] != nil {
+			arg2 = args[2].(bool)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockArtisanImageStore_GetURL_Call) Return(url string, err error) *MockArtisanImageStore_GetURL_Call {
+	_c.Call.Return(url, err)
+	return _c
+}
+
+func (_c *MockArtisanImageStore_GetURL_Call) RunAndReturn(run func(ctx context.Context, key repository.ArtisanImageKey, public bool) (string, error)) *MockArtisanImageStore_GetURL_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // PresignPut provides a mock function for the type MockArtisanImageStore
 func (_mock *MockArtisanImageStore) PresignPut(ctx context.Context, key repository.ArtisanImageKey, contentType string, size int64) (string, error) {
 	ret := _mock.Called(ctx, key, contentType, size)
@@ -178,72 +250,6 @@ func (_c *MockArtisanImageStore_PresignPut_Call) Return(url string, err error) *
 }
 
 func (_c *MockArtisanImageStore_PresignPut_Call) RunAndReturn(run func(ctx context.Context, key repository.ArtisanImageKey, contentType string, size int64) (string, error)) *MockArtisanImageStore_PresignPut_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// SignGet provides a mock function for the type MockArtisanImageStore
-func (_mock *MockArtisanImageStore) SignGet(ctx context.Context, key repository.ArtisanImageKey) (string, error) {
-	ret := _mock.Called(ctx, key)
-
-	if len(ret) == 0 {
-		panic("no return value specified for SignGet")
-	}
-
-	var r0 string
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, repository.ArtisanImageKey) (string, error)); ok {
-		return returnFunc(ctx, key)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, repository.ArtisanImageKey) string); ok {
-		r0 = returnFunc(ctx, key)
-	} else {
-		r0 = ret.Get(0).(string)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, repository.ArtisanImageKey) error); ok {
-		r1 = returnFunc(ctx, key)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockArtisanImageStore_SignGet_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SignGet'
-type MockArtisanImageStore_SignGet_Call struct {
-	*mock.Call
-}
-
-// SignGet is a helper method to define mock.On call
-//   - ctx context.Context
-//   - key repository.ArtisanImageKey
-func (_e *MockArtisanImageStore_Expecter) SignGet(ctx any, key any) *MockArtisanImageStore_SignGet_Call {
-	return &MockArtisanImageStore_SignGet_Call{Call: _e.mock.On("SignGet", ctx, key)}
-}
-
-func (_c *MockArtisanImageStore_SignGet_Call) Run(run func(ctx context.Context, key repository.ArtisanImageKey)) *MockArtisanImageStore_SignGet_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 repository.ArtisanImageKey
-		if args[1] != nil {
-			arg1 = args[1].(repository.ArtisanImageKey)
-		}
-		run(
-			arg0,
-			arg1,
-		)
-	})
-	return _c
-}
-
-func (_c *MockArtisanImageStore_SignGet_Call) Return(url string, err error) *MockArtisanImageStore_SignGet_Call {
-	_c.Call.Return(url, err)
-	return _c
-}
-
-func (_c *MockArtisanImageStore_SignGet_Call) RunAndReturn(run func(ctx context.Context, key repository.ArtisanImageKey) (string, error)) *MockArtisanImageStore_SignGet_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -27,15 +27,16 @@ func anyVisible[T any](images map[string]T, statusOf func(T) repository.ImageSta
 	return false
 }
 
-type imageSigner[K any] interface {
-	SignGet(ctx context.Context, key K) (string, error)
+type imageURLs[K any] interface {
+	GetURL(ctx context.Context, key K, public bool) (string, error)
 }
 
-func imageURL[K any](ctx context.Context, signer imageSigner[K], path *K, status repository.ImageStatus) (*string, error) {
+// imageURL gives an image of a public item its public copy's URL.
+func imageURL[K any](ctx context.Context, urls imageURLs[K], path *K, status repository.ImageStatus, public bool) (*string, error) {
 	if path == nil || !status.Downloadable() {
 		return nil, nil //nolint:nilnil // no downloadable image is a valid, expected result
 	}
-	url, err := signer.SignGet(ctx, *path)
+	url, err := urls.GetURL(ctx, *path, public)
 	if err != nil {
 		return nil, err
 	}

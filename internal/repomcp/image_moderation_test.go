@@ -51,7 +51,7 @@ func (s *ImageModerationSuite) TestKeyboardImages_Owner_EveryImageWithStatus() {
 	kb.Images["rejected"] = e
 
 	images := mocks.NewMockKeyboardImageStore(s.T())
-	images.EXPECT().SignGet(mock.Anything, repository.KeyboardImageKey("k/approved")).Return("https://img/k/approved", nil)
+	images.EXPECT().GetURL(mock.Anything, repository.KeyboardImageKey("k/approved"), false).Return("https://img/k/approved", nil)
 
 	out, err := Keyboard{Images: images}.ImagesToMCP(s.T().Context(), kb, true)
 
@@ -67,12 +67,25 @@ func (s *ImageModerationSuite) TestKeyboardImages_NonOwner_ApprovedOnly() {
 	kb := s.keyboard(repository.ImageStatusPending, repository.ImageStatusApproved, repository.ImageStatusRejected)
 
 	images := mocks.NewMockKeyboardImageStore(s.T())
-	images.EXPECT().SignGet(mock.Anything, repository.KeyboardImageKey("k/approved")).Return("https://img/k/approved", nil)
+	images.EXPECT().GetURL(mock.Anything, repository.KeyboardImageKey("k/approved"), false).Return("https://img/k/approved", nil)
 
 	out, err := Keyboard{Images: images}.ImagesToMCP(s.T().Context(), kb, false)
 
 	s.Require().NoError(err)
 	s.Equal([]schema.KeyboardImage{{ImageID: "approved", URL: ptr("https://img/k/approved")}}, out)
+}
+
+func (s *ImageModerationSuite) TestKeyboardImages_PublicKeyboard_PublicURLs() {
+	kb := s.keyboard(repository.ImageStatusApproved)
+	kb.Visibility = repository.VisibilityPublic
+
+	images := mocks.NewMockKeyboardImageStore(s.T())
+	images.EXPECT().GetURL(mock.Anything, repository.KeyboardImageKey("k/approved"), true).Return("https://img/public/k/approved", nil)
+
+	out, err := Keyboard{Images: images}.ImagesToMCP(s.T().Context(), kb, false)
+
+	s.Require().NoError(err)
+	s.Equal([]schema.KeyboardImage{{ImageID: "approved", URL: ptr("https://img/public/k/approved")}}, out)
 }
 
 func (s *ImageModerationSuite) TestKeyboardImages_NonOwner_NoneApproved_EmptyNotNil() {
@@ -100,7 +113,7 @@ func (s *ImageModerationSuite) TestBuildImages() {
 	b := s.build(repository.ImageStatusPending, repository.ImageStatusApproved)
 
 	images := mocks.NewMockBuildImageStore(s.T())
-	images.EXPECT().SignGet(mock.Anything, repository.BuildImageKey("b/approved")).Return("https://img/b/approved", nil)
+	images.EXPECT().GetURL(mock.Anything, repository.BuildImageKey("b/approved"), false).Return("https://img/b/approved", nil)
 
 	owner, err := Build{Images: images}.ImagesToMCP(s.T().Context(), b, true)
 	s.Require().NoError(err)
@@ -144,13 +157,13 @@ func (s *ImageModerationSuite) TestKeycapKit() {
 	kit := repository.KeycapKit{KitID: "kit1", ImagePath: &path, ImageStatus: repository.ImageStatusPending}
 	set := repository.KeycapSet{Kits: map[string]repository.KeycapKit{"kit1": kit}, PrimaryKitID: ptr("kit1")}
 
-	owner, err := KeycapSet{Images: mocks.NewMockKeycapKitImageStore(s.T())}.KitToMCP(s.T().Context(), kit, true, repository.ProfilePreferences{})
+	owner, err := KeycapSet{Images: mocks.NewMockKeycapKitImageStore(s.T())}.KitToMCP(s.T().Context(), kit, true, repository.ProfilePreferences{}, false)
 	s.Require().NoError(err)
 	s.True(owner.HasImage)
 	s.Equal(ptr("pending"), owner.ImageStatus)
 	s.True(KeycapSet{}.ToMCPSummary(set, true, repository.ProfilePreferences{}, availability.Usage{}).PrimaryKitHasImage)
 
-	other, err := KeycapSet{Images: mocks.NewMockKeycapKitImageStore(s.T())}.KitToMCP(s.T().Context(), kit, false, repository.ProfilePreferences{})
+	other, err := KeycapSet{Images: mocks.NewMockKeycapKitImageStore(s.T())}.KitToMCP(s.T().Context(), kit, false, repository.ProfilePreferences{}, false)
 	s.Require().NoError(err)
 	s.False(other.HasImage)
 	s.Nil(other.ImageStatus)
@@ -162,7 +175,7 @@ func (s *ImageModerationSuite) TestProfile() {
 	prof := repository.Profile{AvatarPath: &path, AvatarStatus: repository.ImageStatusApproved}
 
 	images := mocks.NewMockProfileImageStore(s.T())
-	images.EXPECT().SignGet(mock.Anything, path).Return("https://img/p/1", nil)
+	images.EXPECT().GetURL(mock.Anything, path, false).Return("https://img/p/1", nil)
 
 	owner, err := Profile{Images: images}.ToMCP(s.T().Context(), prof, true)
 	s.Require().NoError(err)

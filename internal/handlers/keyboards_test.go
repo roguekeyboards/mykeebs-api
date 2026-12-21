@@ -226,8 +226,8 @@ func (s *ListKeyboardsSuite) TestListKeyboards_ReturnsEveryImage() {
 			{ImageID: "img1", Path: "keyboards/alice/kb1/images/img1"},
 			{ImageID: "img2", Path: "keyboards/alice/kb1/images/img2"},
 		})}}, "", nil)
-	s.mockImages.EXPECT().SignGet(mock.Anything, mock.Anything).
-		RunAndReturn(func(_ context.Context, key repository.KeyboardImageKey) (string, error) {
+	s.mockImages.EXPECT().GetURL(mock.Anything, mock.Anything, false).
+		RunAndReturn(func(_ context.Context, key repository.KeyboardImageKey, _ bool) (string, error) {
 			return "https://example.com/" + string(key), nil
 		})
 	rec := httptest.NewRecorder()

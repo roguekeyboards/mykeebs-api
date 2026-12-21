@@ -2313,9 +2313,11 @@ components:
           type: string
           format: uri
           description: >
-            A signed URL, valid for 12 to 24 hours and unchanged for up to
-            12. Don't persist it; fetch the item again for a new one. Absent
-            unless the image is approved.
+            For a public item, or a discoverable profile's avatar, a permanent
+            unsigned URL; it stops working within 4 hours of the item going
+            private. Otherwise a signed URL, valid for 12 to 24 hours and
+            unchanged for up to 12: don't persist it, fetch the item again for
+            a new one. Absent unless the image is approved.
         status:
           $ref: "#/components/schemas/ImageStatus"
         rejection_reason:
@@ -3226,7 +3228,7 @@ components:
           type: string
           format: uri
           description: >
-            The keyboard's first approved image, signed like Image.url.
+            The keyboard's first approved image, with a URL like Image.url.
 
     BuildPlateRef:
       type: object
@@ -3284,7 +3286,7 @@ components:
         image_url:
           type: string
           format: uri
-          description: The switch's image if approved, signed like Image.url.
+          description: The switch's image if approved, with a URL like Image.url.
 
     BuildSwitchEntryResolved:
       type: object
@@ -3311,7 +3313,7 @@ components:
         image_url:
           type: string
           format: uri
-          description: The part's image if approved, signed like Image.url.
+          description: The part's image if approved, with a URL like Image.url.
 
     BuildArtisanRef:
       type: object
@@ -3328,7 +3330,7 @@ components:
         image_url:
           type: string
           format: uri
-          description: The artisan's image if approved, signed like Image.url.
+          description: The artisan's image if approved, with a URL like Image.url.
 
     BuildECPartEntryResolved:
       type: object
@@ -3377,7 +3379,7 @@ components:
         image_url:
           type: string
           format: uri
-          description: The kit's image if approved, signed like Image.url.
+          description: The kit's image if approved, with a URL like Image.url.
 
     BuildStabsInput:
       type: object

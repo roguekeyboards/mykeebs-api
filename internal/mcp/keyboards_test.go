@@ -665,8 +665,8 @@ func (s *HandleListKeyboardImagesSuite) TestSucceeds() {
 		}, nil)
 
 	images := mocks.NewMockKeyboardImageStore(s.T())
-	images.EXPECT().SignGet(mock.Anything, repository.KeyboardImageKey("keyboards/caller-0001/kb-1/images/img-1")).Return("https://img/img-1", nil)
-	images.EXPECT().SignGet(mock.Anything, repository.KeyboardImageKey("keyboards/caller-0001/kb-1/images/img-2")).Return("https://img/img-2", nil)
+	images.EXPECT().GetURL(mock.Anything, repository.KeyboardImageKey("keyboards/caller-0001/kb-1/images/img-1"), false).Return("https://img/img-1", nil)
+	images.EXPECT().GetURL(mock.Anything, repository.KeyboardImageKey("keyboards/caller-0001/kb-1/images/img-2"), false).Return("https://img/img-2", nil)
 
 	handler := handleListKeyboardImages(s.mockRepo, images)
 	_, out, err := handler(callerContext(s.T()), nil, schema.ListKeyboardImagesInput{KeyboardID: "kb-1"})
@@ -689,7 +689,7 @@ func (s *HandleListKeyboardImagesSuite) TestSignFails_ReturnsError() {
 			}),
 		}, nil)
 	images := mocks.NewMockKeyboardImageStore(s.T())
-	images.EXPECT().SignGet(mock.Anything, mock.Anything).Return("", errors.New("boom"))
+	images.EXPECT().GetURL(mock.Anything, mock.Anything, false).Return("", errors.New("boom"))
 
 	handler := handleListKeyboardImages(s.mockRepo, images)
 	_, _, err := handler(callerContext(s.T()), nil, schema.ListKeyboardImagesInput{KeyboardID: "kb-1"})

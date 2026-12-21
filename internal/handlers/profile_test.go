@@ -661,7 +661,7 @@ func (s *ListProfilesSuite) TestAvatarSigned_WhenSet() {
 		Return([]repository.Profile{
 			{OwnerID: "user-alice", Username: "alice", Discoverable: true, AvatarPath: &key},
 		}, "", nil)
-	s.mockImages.EXPECT().SignGet(mock.Anything, key).Return("https://signed/avatar", nil)
+	s.mockImages.EXPECT().GetURL(mock.Anything, key, true).Return("https://signed/avatar", nil)
 	rec := httptest.NewRecorder()
 	s.handler(rec, s.request("limit=20"))
 

@@ -31,9 +31,9 @@ func NewKeyboardImageStore(client *s3.Client, presign *UploadPresigner, buckets 
 	}
 }
 
-// SignGet implements repository.KeyboardImageStore.
-func (s *KeyboardImageStore) SignGet(_ context.Context, key repository.KeyboardImageKey) (url string, err error) {
-	return s.get.Sign(string(key))
+// GetURL implements repository.KeyboardImageStore.
+func (s *KeyboardImageStore) GetURL(_ context.Context, key repository.KeyboardImageKey, public bool) (url string, err error) {
+	return s.get.URL(string(key), public)
 }
 
 // PresignPut implements repository.KeyboardImageStore.

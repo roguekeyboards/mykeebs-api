@@ -44,6 +44,15 @@ func (d deterministicSigner) Sign(_ io.Reader, digest []byte, opts crypto.Signer
 	return d.Signer.Sign(nil, digest, opts)
 }
 
+// URL returns key's URL: the unsigned URL of its public copy if public, a
+// signed URL otherwise.
+func (g *GetSigner) URL(key string, public bool) (string, error) {
+	if public {
+		return g.baseURL + "/" + repository.PublicImagePrefix + key, nil
+	}
+	return g.Sign(key)
+}
+
 // Sign returns a signed URL for key.
 func (g *GetSigner) Sign(key string) (string, error) {
 	expiresAt := g.now().Truncate(repository.ImageURLWindow).Add(repository.ImageURLLifetime)

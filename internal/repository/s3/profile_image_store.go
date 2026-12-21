@@ -31,9 +31,9 @@ func NewProfileImageStore(client *s3.Client, presign *UploadPresigner, buckets B
 	}
 }
 
-// SignGet implements repository.ProfileImageStore.
-func (s *ProfileImageStore) SignGet(_ context.Context, key repository.ProfileImageKey) (url string, err error) {
-	return s.get.Sign(string(key))
+// GetURL implements repository.ProfileImageStore.
+func (s *ProfileImageStore) GetURL(_ context.Context, key repository.ProfileImageKey, public bool) (url string, err error) {
+	return s.get.URL(string(key), public)
 }
 
 // PresignPut implements repository.ProfileImageStore.

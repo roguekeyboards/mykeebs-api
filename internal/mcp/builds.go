@@ -63,7 +63,7 @@ var deleteBuildImageTool = &mcp.Tool{
 
 var listBuildImagesTool = &mcp.Tool{
 	Name:        "list_build_images",
-	Description: "Lists a build's images: each one's id, e.g. for delete_build_image, and once approved a signed URL to download it. The owner gets every image with its moderation status; anyone else only approved images.",
+	Description: "Lists a build's images: each one's id, e.g. for delete_build_image, and once approved a URL to download it. The owner gets every image with its moderation status; anyone else only approved images.",
 }
 
 func handleListBuilds(

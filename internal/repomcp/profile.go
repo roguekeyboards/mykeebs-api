@@ -14,7 +14,7 @@ type Profile struct {
 
 // ToMCP maps a repository.Profile to its MCP tool shape.
 func (p Profile) ToMCP(ctx context.Context, prof repository.Profile, isOwner bool) (schema.Profile, error) {
-	avatarURL, err := imageURL(ctx, p.Images, prof.AvatarPath, prof.AvatarStatus)
+	avatarURL, err := imageURL(ctx, p.Images, prof.AvatarPath, prof.AvatarStatus, prof.Discoverable)
 	if err != nil {
 		return schema.Profile{}, err
 	}

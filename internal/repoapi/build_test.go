@@ -228,8 +228,8 @@ func (s *BuildToAPISuite) TestImagesPopulated_SignsURLPerImage() {
 
 	d := newBuildToAPIDeps(s.T())
 	d.expectFullyResolvable()
-	d.images.EXPECT().SignGet(mock.Anything, img1).Return("https://example.com/img1", nil)
-	d.images.EXPECT().SignGet(mock.Anything, img2).Return("https://example.com/img2", nil)
+	d.images.EXPECT().GetURL(mock.Anything, img1, false).Return("https://example.com/img1", nil)
+	d.images.EXPECT().GetURL(mock.Anything, img2, false).Return("https://example.com/img2", nil)
 
 	out, err := d.call(context.Background(), b)
 	s.Require().NoError(err)
@@ -248,7 +248,7 @@ func (s *BuildToAPISuite) TestSignFails_ReturnsError() {
 	b.Images = map[string]repository.BuildImageEntry{"img1": {Path: imgPath}}
 
 	d := newBuildToAPIDeps(s.T())
-	d.images.EXPECT().SignGet(mock.Anything, imgPath).Return("", errors.New("s3: access denied"))
+	d.images.EXPECT().GetURL(mock.Anything, imgPath, false).Return("", errors.New("s3: access denied"))
 
 	_, err := d.call(context.Background(), b)
 
@@ -414,7 +414,7 @@ func (s *BuildToAPISuite) TestKitWithImage_SignsURL() {
 			UserID: "alice", ID: "ks1", Brand: "GMK", Name: "Olivia",
 			Kits: map[string]repository.KeycapKit{"kit1": {KitID: "kit1", Name: "Base", ImagePath: &imgPath}},
 		}, nil)
-	d.kitImages.EXPECT().SignGet(mock.Anything, imgPath).Return("https://example.com/kit1.png", nil)
+	d.kitImages.EXPECT().GetURL(mock.Anything, imgPath, false).Return("https://example.com/kit1.png", nil)
 
 	out, err := d.call(context.Background(), b)
 	s.Require().NoError(err)
@@ -440,7 +440,7 @@ func (s *BuildToAPISuite) TestKitImageSignFails_ReturnsError() {
 			UserID: "alice", ID: "ks1", Brand: "GMK", Name: "Olivia",
 			Kits: map[string]repository.KeycapKit{"kit1": {KitID: "kit1", Name: "Base", ImagePath: &imgPath}},
 		}, nil)
-	d.kitImages.EXPECT().SignGet(mock.Anything, imgPath).Return("", errors.New("s3: access denied"))
+	d.kitImages.EXPECT().GetURL(mock.Anything, imgPath, false).Return("", errors.New("s3: access denied"))
 
 	_, err := d.call(context.Background(), b)
 	s.Require().Error(err)
@@ -463,7 +463,7 @@ func (s *BuildToAPISuite) TestKeyboardWithImage_SignsURLForFirstImage() {
 		Return(&repository.Switch{UserID: "alice", ID: "sw1", Brand: "Gateron", Name: "Oil King", Type: "Linear"}, nil)
 	d.keycapSetRepo.EXPECT().Get(mock.Anything, "alice", "ks1").
 		Return(&repository.KeycapSet{UserID: "alice", ID: "ks1", Brand: "GMK", Name: "Olivia", Kits: map[string]repository.KeycapKit{"kit1": {KitID: "kit1", Name: "Base"}}}, nil)
-	d.keyboardImages.EXPECT().SignGet(mock.Anything, imgPath).Return("https://example.com/kb1-img1.png", nil)
+	d.keyboardImages.EXPECT().GetURL(mock.Anything, imgPath, false).Return("https://example.com/kb1-img1.png", nil)
 
 	out, err := d.call(context.Background(), b)
 	s.Require().NoError(err)
@@ -496,7 +496,7 @@ func (s *BuildToAPISuite) TestKeyboardImageSignFails_ReturnsError() {
 			UserID: "alice", ID: "kb1", Brand: "Keychron", Name: "Q1",
 			Images: repository.KeyboardImagesMap([]repository.KeyboardImage{{ImageID: "img1", Path: imgPath}}),
 		}, nil)
-	d.keyboardImages.EXPECT().SignGet(mock.Anything, imgPath).Return("", errors.New("s3: access denied"))
+	d.keyboardImages.EXPECT().GetURL(mock.Anything, imgPath, false).Return("", errors.New("s3: access denied"))
 
 	_, err := d.call(context.Background(), b)
 	s.Require().Error(err)
@@ -513,7 +513,7 @@ func (s *BuildToAPISuite) TestSwitchWithImage_SignsURL() {
 		Return(&repository.Switch{UserID: "alice", ID: "sw1", Brand: "Gateron", Name: "Oil King", Type: "Linear", ImagePath: &imgPath}, nil)
 	d.keycapSetRepo.EXPECT().Get(mock.Anything, "alice", "ks1").
 		Return(&repository.KeycapSet{UserID: "alice", ID: "ks1", Brand: "GMK", Name: "Olivia", Kits: map[string]repository.KeycapKit{"kit1": {KitID: "kit1", Name: "Base"}}}, nil)
-	d.switchImages.EXPECT().SignGet(mock.Anything, imgPath).Return("https://example.com/sw1.png", nil)
+	d.switchImages.EXPECT().GetURL(mock.Anything, imgPath, false).Return("https://example.com/sw1.png", nil)
 
 	out, err := d.call(context.Background(), b)
 	s.Require().NoError(err)
@@ -523,6 +523,27 @@ func (s *BuildToAPISuite) TestSwitchWithImage_SignsURL() {
 	s.Require().NotNil((*out.Switches)[0].Switch)
 	s.Require().NotNil((*out.Switches)[0].Switch.ImageUrl)
 	s.Equal("https://example.com/sw1.png", *(*out.Switches)[0].Switch.ImageUrl)
+}
+
+func (s *BuildToAPISuite) TestPublicSwitchInPrivateBuild_SwitchImageGetsPublicURL() {
+	b := fullRepoBuild()
+	b.Visibility = repository.VisibilityPrivate
+
+	d := newBuildToAPIDeps(s.T())
+	d.keyboardRepo.EXPECT().Get(mock.Anything, "alice", "kb1").
+		Return(&repository.Keyboard{UserID: "alice", ID: "kb1", Brand: "Keychron", Name: "Q1"}, nil)
+	imgPath := repository.SwitchImageKey("switches/alice/sw1/image/up1")
+	d.switchRepo.EXPECT().Get(mock.Anything, "alice", "sw1").
+		Return(&repository.Switch{UserID: "alice", ID: "sw1", Brand: "Gateron", Name: "Oil King", Type: "Linear", Visibility: repository.VisibilityPublic, ImagePath: &imgPath}, nil)
+	d.keycapSetRepo.EXPECT().Get(mock.Anything, "alice", "ks1").
+		Return(&repository.KeycapSet{UserID: "alice", ID: "ks1", Brand: "GMK", Name: "Olivia", Kits: map[string]repository.KeycapKit{"kit1": {KitID: "kit1", Name: "Base"}}}, nil)
+	d.switchImages.EXPECT().GetURL(mock.Anything, imgPath, true).Return("https://example.com/public/sw1.png", nil)
+
+	out, err := d.call(context.Background(), b)
+	s.Require().NoError(err)
+
+	s.Require().NotNil(out.Switches)
+	s.Equal("https://example.com/public/sw1.png", *(*out.Switches)[0].Switch.ImageUrl)
 }
 
 func (s *BuildToAPISuite) TestModdedSwitch_IsModded() {
@@ -571,7 +592,7 @@ func (s *BuildToAPISuite) TestSwitchImageSignFails_ReturnsError() {
 	imgPath := repository.SwitchImageKey("switches/alice/sw1/image/up1")
 	d.switchRepo.EXPECT().Get(mock.Anything, "alice", "sw1").
 		Return(&repository.Switch{UserID: "alice", ID: "sw1", Brand: "Gateron", Name: "Oil King", Type: "Linear", ImagePath: &imgPath}, nil)
-	d.switchImages.EXPECT().SignGet(mock.Anything, imgPath).Return("", errors.New("s3: access denied"))
+	d.switchImages.EXPECT().GetURL(mock.Anything, imgPath, false).Return("", errors.New("s3: access denied"))
 
 	_, err := d.call(context.Background(), b)
 	s.Require().Error(err)
@@ -1017,7 +1038,7 @@ func (s *BuildToAPISuite) TestECBuild_ResolvesPartsSignsImagesAndPricesThem() {
 		}, nil)
 	d.ecPartRepo.EXPECT().Get(mock.Anything, "alice", "sliders").
 		Return(&repository.ECPart{ID: "sliders", Brand: "DynaCap", Name: "Sliders", PartType: repository.ECPartTypeSliders}, nil)
-	d.ecPartImages.EXPECT().SignGet(mock.Anything, domesImage).Return("https://example.com/domes", nil)
+	d.ecPartImages.EXPECT().GetURL(mock.Anything, domesImage, false).Return("https://example.com/domes", nil)
 
 	out, err := d.call(context.Background(), b)
 	s.Require().NoError(err)
@@ -1057,7 +1078,7 @@ func (s *BuildToAPISuite) TestArtisans_ResolvedSignedAndPriced() {
 		}, nil)
 	d.artisanRepo.EXPECT().Get(mock.Anything, "alice", "a2").
 		Return(&repository.Artisan{ID: "a2", Maker: "Jelly Key", Name: "Superuser"}, nil)
-	d.artisanImages.EXPECT().SignGet(mock.Anything, img).Return("https://example.com/a1", nil)
+	d.artisanImages.EXPECT().GetURL(mock.Anything, img, false).Return("https://example.com/a1", nil)
 
 	out, err := d.call(context.Background(), b)
 	s.Require().NoError(err)

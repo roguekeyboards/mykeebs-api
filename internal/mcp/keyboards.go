@@ -54,7 +54,7 @@ var deleteKeyboardTool = &mcp.Tool{
 
 var listKeyboardImagesTool = &mcp.Tool{
 	Name:        "list_keyboard_images",
-	Description: "Lists a keyboard's images: each one's id, e.g. for delete_keyboard_image, and once approved a signed URL to download it. Its owner gets every image with its moderation status; anyone else gets approved images only.",
+	Description: "Lists a keyboard's images: each one's id, e.g. for delete_keyboard_image, and once approved a URL to download it. Its owner gets every image with its moderation status; anyone else gets approved images only.",
 }
 
 var addKeyboardImageTool = &mcp.Tool{

@@ -365,7 +365,7 @@ func (s *UpdateECPartSuite) TestRepositoryError_Returns500() {
 func (s *GetECPartSuite) TestApprovedImage_SignedURLIncluded() {
 	key := repository.ECPartImageKey("ec-parts/alice/p1/image/u1")
 	images := mocks.NewMockECPartImageStore(s.T())
-	images.EXPECT().SignGet(mock.Anything, key).Return("https://images.example/p1", nil)
+	images.EXPECT().GetURL(mock.Anything, key, true).Return("https://images.example/p1", nil)
 	s.handler = GetECPart(s.mockRepo, repoapi.ECPart{Images: images})
 	s.mockRepo.EXPECT().Get(mock.Anything, "alice", "p1").
 		Return(&repository.ECPart{ID: "p1", Visibility: repository.VisibilityPublic, ImagePath: &key, ImageStatus: repository.ImageStatusApproved}, nil)

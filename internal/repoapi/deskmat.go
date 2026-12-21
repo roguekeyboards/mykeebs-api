@@ -28,7 +28,7 @@ func (d Deskmat) ToAPI(ctx context.Context, dm repository.Deskmat, isOwner bool,
 		return api.Deskmat{}, err
 	}
 
-	imgs, err := galleryImagesToAPI(ctx, repository.SortedDeskmatImages(dm.Images), isOwner, d.galleryImage)
+	imgs, err := galleryImagesToAPI(ctx, repository.SortedDeskmatImages(dm.Images), isOwner, d.galleryImage(dm.Visibility == repository.VisibilityPublic))
 	if err != nil {
 		return api.Deskmat{}, fmt.Errorf("deskmat images: %w", err)
 	}
@@ -50,14 +50,16 @@ func (d Deskmat) ToAPI(ctx context.Context, dm repository.Deskmat, isOwner bool,
 	}, nil
 }
 
-func (d Deskmat) galleryImage(img repository.DeskmatImage) galleryImage {
-	return galleryImage{
-		id:     img.ImageID,
-		status: img.Status,
-		reason: img.RejectionReason,
-		signGet: func(ctx context.Context) (string, error) {
-			return d.Images.SignGet(ctx, img.Path)
-		},
+func (d Deskmat) galleryImage(public bool) func(repository.DeskmatImage) galleryImage {
+	return func(img repository.DeskmatImage) galleryImage {
+		return galleryImage{
+			id:     img.ImageID,
+			status: img.Status,
+			reason: img.RejectionReason,
+			url: func(ctx context.Context) (string, error) {
+				return d.Images.GetURL(ctx, img.Path, public)
+			},
+		}
 	}
 }
 
