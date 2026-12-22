@@ -204,7 +204,7 @@ type ListKeyboardImagesInput struct {
 
 // ListKeyboardImagesOutput is the list_keyboard_images tool's output.
 type ListKeyboardImagesOutput struct {
-	Images []KeyboardImage `json:"images" jsonschema:"the keyboard's images"`
+	Images []KeyboardImage `json:"images" jsonschema:"the keyboard's images, in display order; the first approved one is its cover"`
 }
 
 // KeyboardImage is one image on file for a keyboard.
@@ -227,6 +227,15 @@ type AddKeyboardImageOutput struct {
 	ImageID   string `json:"image_id" jsonschema:"the newly-created image's id"`
 	UploadURL string `json:"upload_url" jsonschema:"a presigned URL to PUT the image bytes to; single-use and short-lived, so don't store it"`
 }
+
+// ReorderKeyboardImagesInput is the reorder_keyboard_images tool's input.
+type ReorderKeyboardImagesInput struct {
+	KeyboardID string   `json:"keyboard_id" jsonschema:"the id of the keyboard whose images to reorder"`
+	ImageIDs   []string `json:"image_ids" jsonschema:"the id of every image on the keyboard, in the new order, from list_keyboard_images"`
+}
+
+// ReorderKeyboardImagesOutput is the reorder_keyboard_images tool's output.
+type ReorderKeyboardImagesOutput struct{}
 
 // DeleteKeyboardImageInput is the delete_keyboard_image tool's input.
 type DeleteKeyboardImageInput struct {

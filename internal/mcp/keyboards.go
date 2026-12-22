@@ -54,12 +54,17 @@ var deleteKeyboardTool = &mcp.Tool{
 
 var listKeyboardImagesTool = &mcp.Tool{
 	Name:        "list_keyboard_images",
-	Description: "Lists a keyboard's images: each one's id, e.g. for delete_keyboard_image, and once approved a URL to download it. Its owner gets every image with its moderation status; anyone else gets approved images only.",
+	Description: "Lists a keyboard's images in display order: each one's id, e.g. for delete_keyboard_image, and once approved a URL to download it. Its owner gets every image with its moderation status; anyone else gets approved images only.",
 }
 
 var addKeyboardImageTool = &mcp.Tool{
 	Name:        "add_keyboard_image",
 	Description: "Adds an image to a keyboard in your own collection. Doesn't upload the image itself - PUT the image bytes to the returned single-use upload_url with content_type as the Content-Type header, an If-None-Match: * header, and a body of exactly size_bytes. The image must be a WebP, at most 2560px on its longest side and at most 1.5 MB: convert or resize it first, or tell the user it can't be uploaded. If uploads are unavailable, this fails without a URL; try again later. A new image is visible only to you until it's approved. A rejected image is shown only to you, with the reason, and still counts toward the image limit until you delete it. A keyboard may have at most 10 images.",
+}
+
+var reorderKeyboardImagesTool = &mcp.Tool{
+	Name:        "reorder_keyboard_images",
+	Description: "Changes the order of the images on one of your own keyboards. The first approved image is its cover. Send every image's id, pending and rejected ones included, in the new order; if they don't match the keyboard's current images, nothing changes.",
 }
 
 var deleteKeyboardImageTool = &mcp.Tool{
@@ -288,6 +293,13 @@ func handleAddKeyboardImage(
 		}
 
 		return nil, schema.AddKeyboardImageOutput{ImageID: imageID, UploadURL: uploadURL}, nil
+	}
+}
+
+func handleReorderKeyboardImages(keyboardRepo repository.KeyboardRepository) mcp.ToolHandlerFor[schema.ReorderKeyboardImagesInput, schema.ReorderKeyboardImagesOutput] {
+	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.ReorderKeyboardImagesInput) (*mcp.CallToolResult, schema.ReorderKeyboardImagesOutput, error) {
+		err := keyboardRepo.ReorderImages(ctx, in.KeyboardID, in.ImageIDs)
+		return nil, schema.ReorderKeyboardImagesOutput{}, handleReorderImagesError(ctx, err, log.KeyboardID, in.KeyboardID)
 	}
 }
 

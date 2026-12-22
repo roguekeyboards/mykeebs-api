@@ -138,6 +138,15 @@ func handleTransactionError(ctx context.Context, err error, logFields ...any) er
 	return handleMutationError(ctx, err, logFields...)
 }
 
+var errImagesChanged = errors.New("image_ids doesn't match the item's current images; list its images again and send every id")
+
+func handleReorderImagesError(ctx context.Context, err error, logFields ...any) error {
+	if errors.Is(err, repository.ErrMutationConflict) {
+		return errImagesChanged
+	}
+	return handleMutationError(ctx, err, logFields...)
+}
+
 // handleClearImageError treats ErrNotFound as success: the item was deleted
 // after its image object was.
 func handleClearImageError(ctx context.Context, err error, logFields ...any) error {

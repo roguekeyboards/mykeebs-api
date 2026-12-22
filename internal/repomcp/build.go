@@ -39,8 +39,8 @@ func (b Build) toMCP(build repository.Build, isOwner bool, ownerPrefs repository
 	}
 }
 
-// ImagesToMCP lists the build's images the caller may see, in the order
-// they were added. Only the owner sees each one's status.
+// ImagesToMCP lists the build's images the caller may see, in display
+// order. Only the owner sees each one's status.
 func (b Build) ImagesToMCP(ctx context.Context, build repository.Build, isOwner bool) ([]schema.BuildImage, error) {
 	out := []schema.BuildImage{}
 	for _, img := range repository.SortedBuildImages(build.Images) {

@@ -254,6 +254,15 @@ paths:
           Fn::Sub: arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${ApiFunction.Arn}/invocations
       security:
         - OidcAuthorizer: []
+    put:
+      x-amazon-apigateway-integration:
+        type: aws_proxy
+        httpMethod: POST
+        payloadFormatVersion: "2.0"
+        uri:
+          Fn::Sub: arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${ApiFunction.Arn}/invocations
+      security:
+        - OidcAuthorizer: []
   /v1/users/{userId}/builds/{buildId}/images/{imageId}:
     delete:
       x-amazon-apigateway-integration:
@@ -309,6 +318,15 @@ paths:
         - OidcAuthorizer: []
   /v1/users/{userId}/deskmats/{deskmatId}/images:
     post:
+      x-amazon-apigateway-integration:
+        type: aws_proxy
+        httpMethod: POST
+        payloadFormatVersion: "2.0"
+        uri:
+          Fn::Sub: arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${ApiFunction.Arn}/invocations
+      security:
+        - OidcAuthorizer: []
+    put:
       x-amazon-apigateway-integration:
         type: aws_proxy
         httpMethod: POST
@@ -434,6 +452,15 @@ paths:
         - OidcAuthorizer: []
   /v1/users/{userId}/keyboards/{keyboardId}/images:
     post:
+      x-amazon-apigateway-integration:
+        type: aws_proxy
+        httpMethod: POST
+        payloadFormatVersion: "2.0"
+        uri:
+          Fn::Sub: arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${ApiFunction.Arn}/invocations
+      security:
+        - OidcAuthorizer: []
+    put:
       x-amazon-apigateway-integration:
         type: aws_proxy
         httpMethod: POST

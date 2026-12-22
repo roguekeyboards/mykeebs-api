@@ -46,6 +46,12 @@ func (in AddKeyboardImageInput) Validate(v *validate.V) {
 }
 
 // Validate implements [validate.Validatable].
+func (in ReorderKeyboardImagesInput) Validate(v *validate.V) {
+	v.NotBlank("keyboard_id", in.KeyboardID)
+	checkImageOrder(v, in.ImageIDs)
+}
+
+// Validate implements [validate.Validatable].
 func (in DeleteKeyboardImageInput) Validate(v *validate.V) {
 	v.NotBlank("keyboard_id", in.KeyboardID)
 	v.NotBlank("image_id", in.ImageID)

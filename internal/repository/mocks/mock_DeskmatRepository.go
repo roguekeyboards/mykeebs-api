@@ -526,6 +526,69 @@ func (_c *MockDeskmatRepository_List_Call) RunAndReturn(run func(ctx context.Con
 	return _c
 }
 
+// ReorderImages provides a mock function for the type MockDeskmatRepository
+func (_mock *MockDeskmatRepository) ReorderImages(ctx context.Context, deskmatID string, imageIDs []string) error {
+	ret := _mock.Called(ctx, deskmatID, imageIDs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ReorderImages")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []string) error); ok {
+		r0 = returnFunc(ctx, deskmatID, imageIDs)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockDeskmatRepository_ReorderImages_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ReorderImages'
+type MockDeskmatRepository_ReorderImages_Call struct {
+	*mock.Call
+}
+
+// ReorderImages is a helper method to define mock.On call
+//   - ctx context.Context
+//   - deskmatID string
+//   - imageIDs []string
+func (_e *MockDeskmatRepository_Expecter) ReorderImages(ctx any, deskmatID any, imageIDs any) *MockDeskmatRepository_ReorderImages_Call {
+	return &MockDeskmatRepository_ReorderImages_Call{Call: _e.mock.On("ReorderImages", ctx, deskmatID, imageIDs)}
+}
+
+func (_c *MockDeskmatRepository_ReorderImages_Call) Run(run func(ctx context.Context, deskmatID string, imageIDs []string)) *MockDeskmatRepository_ReorderImages_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 []string
+		if args[2] != nil {
+			arg2 = args[2].([]string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockDeskmatRepository_ReorderImages_Call) Return(err error) *MockDeskmatRepository_ReorderImages_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockDeskmatRepository_ReorderImages_Call) RunAndReturn(run func(ctx context.Context, deskmatID string, imageIDs []string) error) *MockDeskmatRepository_ReorderImages_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // SetImageStatus provides a mock function for the type MockDeskmatRepository
 func (_mock *MockDeskmatRepository) SetImageStatus(ctx context.Context, ownerID string, deskmatID string, imageID string, forPath repository.DeskmatImageKey, from repository.ImageStatus, to repository.ImageStatus, reason *string) (bool, error) {
 	ret := _mock.Called(ctx, ownerID, deskmatID, imageID, forPath, from, to, reason)

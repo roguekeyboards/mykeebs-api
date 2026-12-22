@@ -800,6 +800,69 @@ func (_c *MockKeyboardRepository_List_Call) RunAndReturn(run func(ctx context.Co
 	return _c
 }
 
+// ReorderImages provides a mock function for the type MockKeyboardRepository
+func (_mock *MockKeyboardRepository) ReorderImages(ctx context.Context, keyboardID string, imageIDs []string) error {
+	ret := _mock.Called(ctx, keyboardID, imageIDs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ReorderImages")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []string) error); ok {
+		r0 = returnFunc(ctx, keyboardID, imageIDs)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockKeyboardRepository_ReorderImages_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ReorderImages'
+type MockKeyboardRepository_ReorderImages_Call struct {
+	*mock.Call
+}
+
+// ReorderImages is a helper method to define mock.On call
+//   - ctx context.Context
+//   - keyboardID string
+//   - imageIDs []string
+func (_e *MockKeyboardRepository_Expecter) ReorderImages(ctx any, keyboardID any, imageIDs any) *MockKeyboardRepository_ReorderImages_Call {
+	return &MockKeyboardRepository_ReorderImages_Call{Call: _e.mock.On("ReorderImages", ctx, keyboardID, imageIDs)}
+}
+
+func (_c *MockKeyboardRepository_ReorderImages_Call) Run(run func(ctx context.Context, keyboardID string, imageIDs []string)) *MockKeyboardRepository_ReorderImages_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 []string
+		if args[2] != nil {
+			arg2 = args[2].([]string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockKeyboardRepository_ReorderImages_Call) Return(err error) *MockKeyboardRepository_ReorderImages_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockKeyboardRepository_ReorderImages_Call) RunAndReturn(run func(ctx context.Context, keyboardID string, imageIDs []string) error) *MockKeyboardRepository_ReorderImages_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // SetImageStatus provides a mock function for the type MockKeyboardRepository
 func (_mock *MockKeyboardRepository) SetImageStatus(ctx context.Context, ownerID string, keyboardID string, imageID string, forPath repository.KeyboardImageKey, from repository.ImageStatus, to repository.ImageStatus, reason *string) (bool, error) {
 	ret := _mock.Called(ctx, ownerID, keyboardID, imageID, forPath, from, to, reason)

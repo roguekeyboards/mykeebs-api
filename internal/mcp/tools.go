@@ -65,6 +65,7 @@ func registerTools(
 	addTool(s, deleteDeskmatTool, handleDeleteDeskmat(deskmatRepo, deskmatImageStore))
 	addTool(s, listDeskmatImagesTool, handleListDeskmatImages(deskmatRepo, deskmatImageStore))
 	addTool(s, addDeskmatImageTool, handleAddDeskmatImage(deskmatRepo, deskmatImageStore, uploads))
+	addTool(s, reorderDeskmatImagesTool, handleReorderDeskmatImages(deskmatRepo))
 	addTool(s, deleteDeskmatImageTool, handleDeleteDeskmatImage(deskmatRepo, deskmatImageStore))
 	addTool(s, listArtisansTool, handleListArtisans(artisanRepo, buildRepo, profileRepo))
 	addTool(s, getArtisanTool, handleGetArtisan(artisanRepo, artisanImageStore, keycapSetRepo, buildRepo, profileRepo))
@@ -86,6 +87,7 @@ func registerTools(
 	addTool(s, updateKeyboardPCBTool, handleUpdateKeyboardPCB(keyboardRepo, profileRepo))
 	addTool(s, deleteKeyboardPCBTool, handleDeleteKeyboardPCB(keyboardRepo, buildRepo, buildImageStore))
 	addTool(s, addKeyboardImageTool, handleAddKeyboardImage(keyboardRepo, keyboardImageStore, uploads))
+	addTool(s, reorderKeyboardImagesTool, handleReorderKeyboardImages(keyboardRepo))
 	addTool(s, deleteKeyboardImageTool, handleDeleteKeyboardImage(keyboardRepo, keyboardImageStore))
 	addTool(s, listKeycapSetsTool, handleListKeycapSets(keycapSetRepo, buildRepo, profileRepo))
 	addTool(s, getKeycapSetTool, handleGetKeycapSet(keycapSetRepo, imageStore, buildRepo, profileRepo))
@@ -103,6 +105,7 @@ func registerTools(
 	addTool(s, updateBuildTool, handleUpdateBuild(buildRepo, keyboardRepo, switchRepo, ecPartRepo, keycapSetRepo, artisanRepo, publisher, profileRepo))
 	addTool(s, deleteBuildTool, handleDeleteBuild(buildRepo, buildImageStore))
 	addTool(s, addBuildImageTool, handleAddBuildImage(buildRepo, buildImageStore, uploads))
+	addTool(s, reorderBuildImagesTool, handleReorderBuildImages(buildRepo))
 	addTool(s, deleteBuildImageTool, handleDeleteBuildImage(buildRepo, buildImageStore))
 	addTool(s, listBuildImagesTool, handleListBuildImages(buildRepo, buildImageStore))
 }

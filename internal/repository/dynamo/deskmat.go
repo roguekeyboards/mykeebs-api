@@ -355,6 +355,19 @@ func (r *DeskmatRepository) classifyDeleteImageConflict(ctx context.Context, own
 	return nil, nil //nolint:nilnil // no such image already absent is a valid, expected result
 }
 
+// ReorderImages implements repository.DeskmatRepository.
+func (r *DeskmatRepository) ReorderImages(ctx context.Context, deskmatID string, imageIDs []string) error {
+	ownerID, ok := apictx.UserID(ctx)
+	if !ok {
+		return fmt.Errorf("reordering images of deskmat %q: %w", deskmatID, repository.ErrNoUserID)
+	}
+
+	if err := reorderImages(ctx, r.client, r.tableName, deskmatKey(ownerID, deskmatID), imageIDs); err != nil {
+		return fmt.Errorf("reordering images of deskmat %q owner %q: %w", deskmatID, ownerID, err)
+	}
+	return nil
+}
+
 // SetImageStatus implements repository.DeskmatRepository.
 func (r *DeskmatRepository) SetImageStatus(ctx context.Context, ownerID, deskmatID, imageID string, forPath repository.DeskmatImageKey, from, to repository.ImageStatus, reason *string) (bool, error) {
 	imagePath, ok := mapKey("images", imageID)

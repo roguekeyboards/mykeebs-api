@@ -165,6 +165,15 @@ type AddBuildImageOutput struct {
 	UploadURL string `json:"upload_url" jsonschema:"a presigned URL to PUT the image bytes to; single-use and short-lived, so don't store it"`
 }
 
+// ReorderBuildImagesInput is the reorder_build_images tool's input.
+type ReorderBuildImagesInput struct {
+	BuildID  string   `json:"build_id" jsonschema:"the id of the build whose images to reorder"`
+	ImageIDs []string `json:"image_ids" jsonschema:"the id of every image on the build, in the new order, from list_build_images"`
+}
+
+// ReorderBuildImagesOutput is the reorder_build_images tool's output.
+type ReorderBuildImagesOutput struct{}
+
 // DeleteBuildImageInput is the delete_build_image tool's input.
 type DeleteBuildImageInput struct {
 	BuildID string `json:"build_id" jsonschema:"the id of the build the image belongs to"`
@@ -182,7 +191,7 @@ type ListBuildImagesInput struct {
 
 // ListBuildImagesOutput is the list_build_images tool's output.
 type ListBuildImagesOutput struct {
-	Images []BuildImage `json:"images" jsonschema:"the build's images"`
+	Images []BuildImage `json:"images" jsonschema:"the build's images, in display order; the first approved one is its cover"`
 }
 
 // BuildImage is one image on file for a build.

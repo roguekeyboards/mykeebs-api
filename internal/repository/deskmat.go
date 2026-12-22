@@ -19,8 +19,8 @@ type DeskmatPurchase struct {
 	OrderStatus           *string  `dynamodbav:"order_status,omitempty" json:"order_status,omitempty"`
 }
 
-// DeskmatImageEntry is one value in [Deskmat.Images]. Seq orders images by
-// when they were added.
+// DeskmatImageEntry is one value in [Deskmat.Images]. Seq sets its place in the
+// display order.
 type DeskmatImageEntry struct {
 	Path DeskmatImageKey `dynamodbav:"path" json:"-"`
 	Seq  int             `dynamodbav:"seq" json:"-"`
@@ -130,6 +130,12 @@ type DeskmatRepository interface {
 	// DeleteImage returns the cleared key, or nil if imageID wasn't present.
 	// It returns ErrNotFound if deskmatID doesn't exist.
 	DeleteImage(ctx context.Context, deskmatID, imageID string) (*DeskmatImageKey, error)
+
+	// ReorderImages puts the images in the order of imageIDs, which must
+	// not be empty or hold duplicates. It returns ErrNotFound if deskmatID
+	// doesn't exist, or ErrMutationConflict, changing nothing, if imageIDs
+	// isn't exactly the deskmat's images.
+	ReorderImages(ctx context.Context, deskmatID string, imageIDs []string) error
 
 	// SetImageStatus sets the image's status to `to` and its rejection
 	// reason to reason (cleared when nil), only while Path is forPath and

@@ -58,8 +58,8 @@ func (d Deskmat) ToMCPSummary(dm repository.Deskmat, isOwner bool, ownerPrefs re
 	return summary
 }
 
-// ImagesToMCP lists the deskmat's images the caller may see, in the order
-// they were added. Only the owner sees each one's status.
+// ImagesToMCP lists the deskmat's images the caller may see, in display
+// order. Only the owner sees each one's status.
 func (d Deskmat) ImagesToMCP(ctx context.Context, dm repository.Deskmat, isOwner bool) ([]schema.DeskmatImage, error) {
 	out := []schema.DeskmatImage{}
 	for _, img := range repository.SortedDeskmatImages(dm.Images) {

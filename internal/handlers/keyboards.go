@@ -353,6 +353,31 @@ func AddKeyboardImage(keyboardRepo repository.KeyboardRepository, images reposit
 	}
 }
 
+// ReorderKeyboardImages returns a handler for PUT /v1/users/{userId}/keyboards/{keyboardId}/images.
+func ReorderKeyboardImages(keyboardRepo repository.KeyboardRepository) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		keyboardID := r.PathValue("keyboardId")
+
+		if !authz.IsOwner(r.Context(), r.PathValue("userId")) {
+			problem.NotFound(w, "resource not found")
+			return
+		}
+
+		var in api.ReorderKeyboardImagesJSONRequestBody
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			problem.BadRequest(w, "invalid request body")
+			return
+		}
+
+		err := keyboardRepo.ReorderImages(r.Context(), keyboardID, in.ImageIds)
+		if handleReorderImagesError(w, r, err, log.KeyboardID, keyboardID) {
+			return
+		}
+
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
 // DeleteKeyboardImage returns a handler for DELETE
 // /v1/users/{userId}/keyboards/{keyboardId}/images/{imageId}. It deletes the object before the
 // record.

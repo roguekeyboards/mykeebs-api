@@ -156,6 +156,8 @@ func New(
 		middleware.RequireAuthorizerIdentity(validate(handlers.DeleteKeyboardPCB(keyboardRepo, buildRepo, buildImageStore))))
 	mux.Handle("POST /v1/users/{userId}/keyboards/{keyboardId}/images",
 		middleware.RequireAuthorizerIdentity(validate(handlers.AddKeyboardImage(keyboardRepo, keyboardImageStore, uploads))))
+	mux.Handle("PUT /v1/users/{userId}/keyboards/{keyboardId}/images",
+		middleware.RequireAuthorizerIdentity(validate(handlers.ReorderKeyboardImages(keyboardRepo))))
 	mux.Handle("DELETE /v1/users/{userId}/keyboards/{keyboardId}/images/{imageId}",
 		middleware.RequireAuthorizerIdentity(validate(handlers.DeleteKeyboardImage(keyboardRepo, keyboardImageStore))))
 
@@ -192,6 +194,8 @@ func New(
 		middleware.RequireAuthorizerIdentity(validate(handlers.DeleteBuild(buildRepo, buildImageStore))))
 	mux.Handle("POST /v1/users/{userId}/builds/{buildId}/images",
 		middleware.RequireAuthorizerIdentity(validate(handlers.AddBuildImage(buildRepo, buildImageStore, uploads))))
+	mux.Handle("PUT /v1/users/{userId}/builds/{buildId}/images",
+		middleware.RequireAuthorizerIdentity(validate(handlers.ReorderBuildImages(buildRepo))))
 	mux.Handle("DELETE /v1/users/{userId}/builds/{buildId}/images/{imageId}",
 		middleware.RequireAuthorizerIdentity(validate(handlers.DeleteBuildImage(buildRepo, buildImageStore))))
 
@@ -207,6 +211,8 @@ func New(
 		middleware.RequireAuthorizerIdentity(validate(handlers.DeleteDeskmat(deskmatRepo, deskmatImageStore))))
 	mux.Handle("POST /v1/users/{userId}/deskmats/{deskmatId}/images",
 		middleware.RequireAuthorizerIdentity(validate(handlers.AddDeskmatImage(deskmatRepo, deskmatImageStore, uploads))))
+	mux.Handle("PUT /v1/users/{userId}/deskmats/{deskmatId}/images",
+		middleware.RequireAuthorizerIdentity(validate(handlers.ReorderDeskmatImages(deskmatRepo))))
 	mux.Handle("DELETE /v1/users/{userId}/deskmats/{deskmatId}/images/{imageId}",
 		middleware.RequireAuthorizerIdentity(validate(handlers.DeleteDeskmatImage(deskmatRepo, deskmatImageStore))))
 
