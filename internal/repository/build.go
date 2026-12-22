@@ -48,8 +48,8 @@ type BuildCaseMountType struct {
 	Durometer *string `dynamodbav:"durometer,omitempty" json:"durometer,omitempty"`
 }
 
-// BuildImageEntry is one value in [Build.Images]. Seq orders images by
-// when they were added.
+// BuildImageEntry is one value in [Build.Images]. Seq sets its place in the
+// display order.
 type BuildImageEntry struct {
 	Path BuildImageKey `dynamodbav:"path" json:"-"`
 	Seq  int           `dynamodbav:"seq" json:"-"`
@@ -174,6 +174,12 @@ type BuildRepository interface {
 	// DeleteImage returns the cleared key, or nil if imageID wasn't present.
 	// It returns ErrNotFound if buildID doesn't exist.
 	DeleteImage(ctx context.Context, buildID, imageID string) (*BuildImageKey, error)
+
+	// ReorderImages puts the images in the order of imageIDs, which must
+	// not be empty or hold duplicates. It returns ErrNotFound if buildID
+	// doesn't exist, or ErrMutationConflict, changing nothing, if imageIDs
+	// isn't exactly the build's images.
+	ReorderImages(ctx context.Context, buildID string, imageIDs []string) error
 
 	// SetImageStatus sets the image's status to `to` and its rejection
 	// reason to reason (cleared when nil), only while Path is forPath and

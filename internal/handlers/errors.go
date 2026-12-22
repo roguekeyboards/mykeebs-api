@@ -38,6 +38,14 @@ func handleTransactionError(w http.ResponseWriter, r *http.Request, err error, l
 	return handleMutationError(w, r, err, logFields...)
 }
 
+func handleReorderImagesError(w http.ResponseWriter, r *http.Request, err error, logFields ...any) bool {
+	if errors.Is(err, repository.ErrMutationConflict) {
+		problem.Conflict(w, "image_ids doesn't match the item's current images; fetch the item again and send every image's id")
+		return true
+	}
+	return handleMutationError(w, r, err, logFields...)
+}
+
 // handleClearImageError treats [repository.ErrNotFound] as success: the item was deleted after its
 // image object was.
 func handleClearImageError(w http.ResponseWriter, r *http.Request, err error, logFields ...any) bool {

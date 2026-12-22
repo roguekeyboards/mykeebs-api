@@ -56,6 +56,11 @@ var addBuildImageTool = &mcp.Tool{
 	Description: "Mints a presigned URL to upload a new image to one of your own builds. Doesn't upload the image itself - PUT the image bytes to the returned single-use upload_url with content_type as the Content-Type header, an If-None-Match: * header, and a body of exactly size_bytes. The image must be a WebP, at most 2560px on its longest side and at most 1.5 MB: convert or resize it first, or tell the user it can't be uploaded. If uploads are unavailable, this fails without a URL; try again later. A new image is visible only to you until it's approved. A rejected image is shown only to you, with the reason, and still counts toward the image limit until you delete it. A build may have at most 10 images; this always adds a new one rather than replacing an existing image.",
 }
 
+var reorderBuildImagesTool = &mcp.Tool{
+	Name:        "reorder_build_images",
+	Description: "Changes the order of the images on one of your own builds. The first approved image is its cover. Send every image's id, pending and rejected ones included, in the new order; if they don't match the build's current images, nothing changes.",
+}
+
 var deleteBuildImageTool = &mcp.Tool{
 	Name:        "delete_build_image",
 	Description: "Removes an image from one of your own builds. Idempotent: deleting an image that isn't there succeeds.",
@@ -63,7 +68,7 @@ var deleteBuildImageTool = &mcp.Tool{
 
 var listBuildImagesTool = &mcp.Tool{
 	Name:        "list_build_images",
-	Description: "Lists a build's images: each one's id, e.g. for delete_build_image, and once approved a URL to download it. The owner gets every image with its moderation status; anyone else only approved images.",
+	Description: "Lists a build's images in display order: each one's id, e.g. for delete_build_image, and once approved a URL to download it. The owner gets every image with its moderation status; anyone else only approved images.",
 }
 
 func handleListBuilds(
@@ -404,6 +409,13 @@ func handleListBuildImages(
 		}
 
 		return nil, schema.ListBuildImagesOutput{Images: out}, nil
+	}
+}
+
+func handleReorderBuildImages(buildRepo repository.BuildRepository) mcp.ToolHandlerFor[schema.ReorderBuildImagesInput, schema.ReorderBuildImagesOutput] {
+	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.ReorderBuildImagesInput) (*mcp.CallToolResult, schema.ReorderBuildImagesOutput, error) {
+		err := buildRepo.ReorderImages(ctx, in.BuildID, in.ImageIDs)
+		return nil, schema.ReorderBuildImagesOutput{}, handleReorderImagesError(ctx, err, log.BuildID, in.BuildID)
 	}
 }
 

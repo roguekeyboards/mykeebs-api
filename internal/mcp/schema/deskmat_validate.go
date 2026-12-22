@@ -65,6 +65,12 @@ func (in AddDeskmatImageInput) Validate(v *validate.V) {
 }
 
 // Validate implements [validate.Validatable].
+func (in ReorderDeskmatImagesInput) Validate(v *validate.V) {
+	v.NotBlank("deskmat_id", in.DeskmatID)
+	checkImageOrder(v, in.ImageIDs)
+}
+
+// Validate implements [validate.Validatable].
 func (in DeleteDeskmatImageInput) Validate(v *validate.V) {
 	v.NotBlank("deskmat_id", in.DeskmatID)
 	v.NotBlank("image_id", in.ImageID)

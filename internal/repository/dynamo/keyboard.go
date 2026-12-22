@@ -354,6 +354,19 @@ func (r *KeyboardRepository) classifyDeleteImageConflict(ctx context.Context, ow
 	return nil, nil //nolint:nilnil // no such image already absent is a valid, expected result
 }
 
+// ReorderImages implements repository.KeyboardRepository.
+func (r *KeyboardRepository) ReorderImages(ctx context.Context, keyboardID string, imageIDs []string) error {
+	ownerID, ok := apictx.UserID(ctx)
+	if !ok {
+		return fmt.Errorf("reordering images of keyboard %q: %w", keyboardID, repository.ErrNoUserID)
+	}
+
+	if err := reorderImages(ctx, r.client, r.tableName, keyboardKey(ownerID, keyboardID), imageIDs); err != nil {
+		return fmt.Errorf("reordering images of keyboard %q owner %q: %w", keyboardID, ownerID, err)
+	}
+	return nil
+}
+
 // SetImageStatus implements repository.KeyboardRepository.
 func (r *KeyboardRepository) SetImageStatus(ctx context.Context, ownerID, keyboardID, imageID string, forPath repository.KeyboardImageKey, from, to repository.ImageStatus, reason *string) (bool, error) {
 	imagePath, ok := mapKey("images", imageID)

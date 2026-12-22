@@ -110,8 +110,8 @@ type KeyboardPurchase struct {
 	OrderStatus           *string  `dynamodbav:"order_status,omitempty" json:"order_status,omitempty"`
 }
 
-// KeyboardImageEntry is one value in [Keyboard.Images]. Seq orders images by
-// when they were added.
+// KeyboardImageEntry is one value in [Keyboard.Images]. Seq sets its place in the
+// display order.
 type KeyboardImageEntry struct {
 	Path KeyboardImageKey `dynamodbav:"path" json:"-"`
 	Seq  int              `dynamodbav:"seq" json:"-"`
@@ -313,6 +313,12 @@ type KeyboardRepository interface {
 	// DeleteImage returns the cleared key, or nil if imageID wasn't present.
 	// It returns ErrNotFound if keyboardID doesn't exist.
 	DeleteImage(ctx context.Context, keyboardID, imageID string) (*KeyboardImageKey, error)
+
+	// ReorderImages puts the images in the order of imageIDs, which must
+	// not be empty or hold duplicates. It returns ErrNotFound if keyboardID
+	// doesn't exist, or ErrMutationConflict, changing nothing, if imageIDs
+	// isn't exactly the keyboard's images.
+	ReorderImages(ctx context.Context, keyboardID string, imageIDs []string) error
 
 	// SetImageStatus sets the image's status to `to` and its rejection
 	// reason to reason (cleared when nil), only while Path is forPath and

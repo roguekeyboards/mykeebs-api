@@ -360,6 +360,31 @@ func AddBuildImage(buildRepo repository.BuildRepository, images repository.Build
 	}
 }
 
+// ReorderBuildImages returns a handler for PUT /v1/users/{userId}/builds/{buildId}/images.
+func ReorderBuildImages(buildRepo repository.BuildRepository) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		buildID := r.PathValue("buildId")
+
+		if !authz.IsOwner(r.Context(), r.PathValue("userId")) {
+			problem.NotFound(w, "resource not found")
+			return
+		}
+
+		var in api.ReorderBuildImagesJSONRequestBody
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			problem.BadRequest(w, "invalid request body")
+			return
+		}
+
+		err := buildRepo.ReorderImages(r.Context(), buildID, in.ImageIds)
+		if handleReorderImagesError(w, r, err, log.BuildID, buildID) {
+			return
+		}
+
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
 // DeleteBuildImage returns a handler for DELETE
 // /v1/users/{userId}/builds/{buildId}/images/{imageId}. It deletes the object before the record.
 func DeleteBuildImage(buildRepo repository.BuildRepository, images repository.BuildImageStore) http.HandlerFunc {

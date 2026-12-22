@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -74,6 +75,15 @@ func (c *BuildsClient) ListPage(ctx context.Context, ownerID, token, keyboardID 
 // AddImage calls POST /v1/users/{ownerID}/builds/{id}/images.
 func (c *BuildsClient) AddImage(ctx context.Context, ownerID, id, token, body string) (*http.Response, error) {
 	return c.client.Do(ctx, http.MethodPost, "/v1/users/"+ownerID+"/builds/"+id+"/images", token, bytes.NewBufferString(body))
+}
+
+// ReorderImages calls PUT /v1/users/{ownerID}/builds/{id}/images.
+func (c *BuildsClient) ReorderImages(ctx context.Context, ownerID, id, token string, imageIDs ...string) (*http.Response, error) {
+	body, err := json.Marshal(map[string][]string{"image_ids": imageIDs})
+	if err != nil {
+		return nil, err
+	}
+	return c.client.Do(ctx, http.MethodPut, "/v1/users/"+ownerID+"/builds/"+id+"/images", token, bytes.NewReader(body))
 }
 
 // DeleteImage calls DELETE /v1/users/{ownerID}/builds/{id}/images/{imageID}.

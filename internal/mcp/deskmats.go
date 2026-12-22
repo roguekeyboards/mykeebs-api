@@ -53,12 +53,17 @@ var deleteDeskmatTool = &mcp.Tool{
 
 var listDeskmatImagesTool = &mcp.Tool{
 	Name:        "list_deskmat_images",
-	Description: "Lists a deskmat's images: each one's id, e.g. for delete_deskmat_image, and once approved a URL to download it. Its owner gets every image with its moderation status; anyone else gets approved images only.",
+	Description: "Lists a deskmat's images in display order: each one's id, e.g. for delete_deskmat_image, and once approved a URL to download it. Its owner gets every image with its moderation status; anyone else gets approved images only.",
 }
 
 var addDeskmatImageTool = &mcp.Tool{
 	Name:        "add_deskmat_image",
 	Description: "Adds an image to a deskmat in your own collection. Doesn't upload the image itself - PUT the image bytes to the returned single-use upload_url with content_type as the Content-Type header, an If-None-Match: * header, and a body of exactly size_bytes. The image must be a WebP, at most 2560px on its longest side and at most 1.5 MB: convert or resize it first, or tell the user it can't be uploaded. If uploads are unavailable, this fails without a URL; try again later. A new image is visible only to you until it's approved. A rejected image is shown only to you, with the reason, and still counts toward the image limit until you delete it. A deskmat may have at most 10 images.",
+}
+
+var reorderDeskmatImagesTool = &mcp.Tool{
+	Name:        "reorder_deskmat_images",
+	Description: "Changes the order of the images on one of your own deskmats. The first approved image is its cover. Send every image's id, pending and rejected ones included, in the new order; if they don't match the deskmat's current images, nothing changes.",
 }
 
 var deleteDeskmatImageTool = &mcp.Tool{
@@ -300,6 +305,13 @@ func handleAddDeskmatImage(
 		}
 
 		return nil, schema.AddDeskmatImageOutput{ImageID: imageID, UploadURL: uploadURL}, nil
+	}
+}
+
+func handleReorderDeskmatImages(repo repository.DeskmatRepository) mcp.ToolHandlerFor[schema.ReorderDeskmatImagesInput, schema.ReorderDeskmatImagesOutput] {
+	return func(ctx context.Context, _ *mcp.CallToolRequest, in schema.ReorderDeskmatImagesInput) (*mcp.CallToolResult, schema.ReorderDeskmatImagesOutput, error) {
+		err := repo.ReorderImages(ctx, in.DeskmatID, in.ImageIDs)
+		return nil, schema.ReorderDeskmatImagesOutput{}, handleReorderImagesError(ctx, err, log.DeskmatID, in.DeskmatID)
 	}
 }
 

@@ -345,6 +345,31 @@ func AddDeskmatImage(repo repository.DeskmatRepository, images repository.Deskma
 	}
 }
 
+// ReorderDeskmatImages returns a handler for PUT /v1/users/{userId}/deskmats/{deskmatId}/images.
+func ReorderDeskmatImages(repo repository.DeskmatRepository) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		deskmatID := r.PathValue("deskmatId")
+
+		if !authz.IsOwner(r.Context(), r.PathValue("userId")) {
+			problem.NotFound(w, "resource not found")
+			return
+		}
+
+		var in api.ReorderDeskmatImagesJSONRequestBody
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			problem.BadRequest(w, "invalid request body")
+			return
+		}
+
+		err := repo.ReorderImages(r.Context(), deskmatID, in.ImageIds)
+		if handleReorderImagesError(w, r, err, log.DeskmatID, deskmatID) {
+			return
+		}
+
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
 // DeleteDeskmatImage returns a handler for DELETE
 // /v1/users/{userId}/deskmats/{deskmatId}/images/{imageId}. It deletes the object before the
 // record.

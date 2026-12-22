@@ -129,7 +129,7 @@ type ListDeskmatImagesInput struct {
 
 // ListDeskmatImagesOutput is the list_deskmat_images tool's output.
 type ListDeskmatImagesOutput struct {
-	Images []DeskmatImage `json:"images" jsonschema:"the deskmat's images"`
+	Images []DeskmatImage `json:"images" jsonschema:"the deskmat's images, in display order; the first approved one is its cover"`
 }
 
 // DeskmatImage is one image on file for a deskmat.
@@ -153,6 +153,15 @@ type AddDeskmatImageOutput struct {
 	ImageID   string `json:"image_id" jsonschema:"the newly-created image's id"`
 	UploadURL string `json:"upload_url" jsonschema:"a presigned URL to PUT the image bytes to; single-use and short-lived, so don't store it"`
 }
+
+// ReorderDeskmatImagesInput is the reorder_deskmat_images tool's input.
+type ReorderDeskmatImagesInput struct {
+	DeskmatID string   `json:"deskmat_id" jsonschema:"the id of the deskmat whose images to reorder"`
+	ImageIDs  []string `json:"image_ids" jsonschema:"the id of every image on the deskmat, in the new order, from list_deskmat_images"`
+}
+
+// ReorderDeskmatImagesOutput is the reorder_deskmat_images tool's output.
+type ReorderDeskmatImagesOutput struct{}
 
 // DeleteDeskmatImageInput is the delete_deskmat_image tool's input.
 type DeleteDeskmatImageInput struct {

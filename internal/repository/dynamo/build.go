@@ -483,6 +483,19 @@ func (r *BuildRepository) classifyDeleteImageConflict(ctx context.Context, owner
 	return nil, nil //nolint:nilnil // no such image already absent is a valid, expected result
 }
 
+// ReorderImages implements repository.BuildRepository.
+func (r *BuildRepository) ReorderImages(ctx context.Context, buildID string, imageIDs []string) error {
+	ownerID, ok := apictx.UserID(ctx)
+	if !ok {
+		return fmt.Errorf("reordering images of build %q: %w", buildID, repository.ErrNoUserID)
+	}
+
+	if err := reorderImages(ctx, r.client, r.tableName, buildKey(ownerID, buildID), imageIDs); err != nil {
+		return fmt.Errorf("reordering images of build %q owner %q: %w", buildID, ownerID, err)
+	}
+	return nil
+}
+
 // SetImageStatus implements repository.BuildRepository.
 func (r *BuildRepository) SetImageStatus(ctx context.Context, ownerID, buildID, imageID string, forPath repository.BuildImageKey, from, to repository.ImageStatus, reason *string) (bool, error) {
 	imagePath, ok := mapKey("images", imageID)

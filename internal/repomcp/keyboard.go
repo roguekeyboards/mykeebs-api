@@ -58,8 +58,8 @@ func (k Keyboard) ToMCPSummary(kb repository.Keyboard, isOwner bool, ownerPrefs 
 	return summary
 }
 
-// ImagesToMCP lists the keyboard's images the caller may see, in the
-// order they were added. Only the owner sees each one's status.
+// ImagesToMCP lists the keyboard's images the caller may see, in display
+// order. Only the owner sees each one's status.
 func (k Keyboard) ImagesToMCP(ctx context.Context, kb repository.Keyboard, isOwner bool) ([]schema.KeyboardImage, error) {
 	out := []schema.KeyboardImage{}
 	for _, img := range repository.SortedKeyboardImages(kb.Images) {

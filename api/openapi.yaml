@@ -407,6 +407,27 @@ paths:
           $ref: "#/components/responses/UploadsUnavailableResponse"
         default:
           $ref: "#/components/responses/ProblemResponse"
+    put:
+      tags: [keyboards]
+      summary: Reorder a keyboard's images
+      operationId: reorderKeyboardImages
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImageOrder"
+      responses:
+        "204":
+          description: Reordered.
+        "400":
+          $ref: "#/components/responses/ProblemResponse"
+        "404":
+          $ref: "#/components/responses/NotFoundResponse"
+        "409":
+          $ref: "#/components/responses/ImagesChangedResponse"
+        default:
+          $ref: "#/components/responses/ProblemResponse"
 
   /v1/users/{userId}/keyboards/{keyboardId}/images/{imageId}:
     parameters:
@@ -1469,6 +1490,27 @@ paths:
           $ref: "#/components/responses/UploadsUnavailableResponse"
         default:
           $ref: "#/components/responses/ProblemResponse"
+    put:
+      tags: [builds]
+      summary: Reorder a build's images
+      operationId: reorderBuildImages
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImageOrder"
+      responses:
+        "204":
+          description: Reordered.
+        "400":
+          $ref: "#/components/responses/ProblemResponse"
+        "404":
+          $ref: "#/components/responses/NotFoundResponse"
+        "409":
+          $ref: "#/components/responses/ImagesChangedResponse"
+        default:
+          $ref: "#/components/responses/ProblemResponse"
 
   /v1/users/{userId}/builds/{buildId}/images/{imageId}:
     parameters:
@@ -1634,6 +1676,27 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "429":
           $ref: "#/components/responses/UploadsUnavailableResponse"
+        default:
+          $ref: "#/components/responses/ProblemResponse"
+    put:
+      tags: [deskmats]
+      summary: Reorder a deskmat's images
+      operationId: reorderDeskmatImages
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImageOrder"
+      responses:
+        "204":
+          description: Reordered.
+        "400":
+          $ref: "#/components/responses/ProblemResponse"
+        "404":
+          $ref: "#/components/responses/NotFoundResponse"
+        "409":
+          $ref: "#/components/responses/ImagesChangedResponse"
         default:
           $ref: "#/components/responses/ProblemResponse"
 
@@ -1999,6 +2062,14 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
+    ImagesChangedResponse:
+      description: >
+        image_ids doesn't match the item's current images, so nothing
+        changed. Fetch the item again before retrying.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
     ConflictResponse:
       description: >
         A concurrent request modified the resource. Safe to retry as-is.
@@ -2303,6 +2374,23 @@ components:
         The image's moderation status, shown only to its owner. A rejected
         image counts toward the item's image limit until deleted.
 
+    ImageOrder:
+      type: object
+      required: [image_ids]
+      additionalProperties: false
+      properties:
+        image_ids:
+          type: array
+          minItems: 1
+          maxItems: 10
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+          description: >
+            Every image on the item, pending and rejected ones included, in
+            the new order.
+
     Image:
       type: object
       description: >
@@ -2395,6 +2483,8 @@ components:
           description: Present only for the owner.
         images:
           type: array
+          description: >
+            In the owner's chosen order, with new images last.
           items:
             $ref: "#/components/schemas/GalleryImage"
         total_cost:
@@ -3538,6 +3628,8 @@ components:
           description: Present only for the owner.
         images:
           type: array
+          description: >
+            In the owner's chosen order, with new images last.
           items:
             $ref: "#/components/schemas/GalleryImage"
         total_cost:
@@ -3642,6 +3734,8 @@ components:
           description: Present only for the owner.
         images:
           type: array
+          description: >
+            In the owner's chosen order, with new images last.
           items:
             $ref: "#/components/schemas/GalleryImage"
 

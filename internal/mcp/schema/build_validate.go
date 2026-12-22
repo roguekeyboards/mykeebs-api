@@ -64,6 +64,12 @@ func (in AddBuildImageInput) Validate(v *validate.V) {
 }
 
 // Validate implements [validate.Validatable].
+func (in ReorderBuildImagesInput) Validate(v *validate.V) {
+	v.NotBlank("build_id", in.BuildID)
+	checkImageOrder(v, in.ImageIDs)
+}
+
+// Validate implements [validate.Validatable].
 func (in DeleteBuildImageInput) Validate(v *validate.V) {
 	v.NotBlank("build_id", in.BuildID)
 	v.NotBlank("image_id", in.ImageID)
