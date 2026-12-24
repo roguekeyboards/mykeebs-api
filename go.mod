@@ -22,7 +22,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/sns v1.50.3
 	github.com/aws/aws-sdk-go-v2/service/sqs v1.55.3
 	github.com/aws/aws-sdk-go-v2/service/ssm v1.86.3
-	github.com/aws/smithy-go v1.32.0
+	github.com/aws/smithy-go v1.32.1
 	github.com/bep/imagemeta v1.2.1
 	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/gen2brain/webp v0.6.4
