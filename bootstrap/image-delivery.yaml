@@ -17,7 +17,7 @@ Parameters:
       scripts/image-delivery-setup.sh generates. The private half is the
       SecureString /mykeebs-api/image-delivery/private-key.
   ImageCorsAllowOrigins:
-    Type: String
+    Type: CommaDelimitedList
     Default: http://localhost:5173
     Description: >-
       A comma-separated list of the web app origins (scheme, host and port)
@@ -49,10 +49,10 @@ Resources:
     Properties:
       ResponseHeadersPolicyConfig:
         Name: mykeebs-images-immutable
+        Comment: CORS and an immutable Cache-Control, for signed image URLs
         CorsConfig:
           AccessControlAllowOrigins:
-            # A String, not a CommaDelimitedList: floci won't !Ref one as a list.
-            Items: !Split [",", !Ref ImageCorsAllowOrigins]
+            Items: !Ref ImageCorsAllowOrigins
           AccessControlAllowMethods:
             Items: [GET, HEAD]
           # CloudFront needs at least one. Accept is CORS-safelisted, so
@@ -74,9 +74,10 @@ Resources:
     Properties:
       ResponseHeadersPolicyConfig:
         Name: mykeebs-images-public
+        Comment: CORS only, for unsigned public image URLs
         CorsConfig:
           AccessControlAllowOrigins:
-            Items: !Split [",", !Ref ImageCorsAllowOrigins]
+            Items: !Ref ImageCorsAllowOrigins
           AccessControlAllowMethods:
             Items: [GET, HEAD]
           AccessControlAllowHeaders:

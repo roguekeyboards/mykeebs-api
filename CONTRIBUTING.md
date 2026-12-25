@@ -39,7 +39,7 @@ mise run func-test     # runs the functional test suite against it
 mise run func-teardown # tears it all down
 ```
 
-`func-setup` deploys mykeebs-api's real `template.yaml` to [floci](https://github.com/floci-io/floci) (a local AWS emulator) via a genuine `sam deploy` — not `sam local start-api`, which never emulates API Gateway's native JWT authorizer, so it couldn't exercise any auth-required write route (see `internal/middleware.RequireAuthorizerIdentity`). It also runs [`oidc-testkit-gen`](https://github.com/roguekeyboards/oidc-testkit) to produce the signing key + discovery doc + JWKS. All `MYKEEBS_*` values land in `.env.floci`, which `func-test` sources automatically.
+`func-setup` deploys mykeebs-api's real `template.yaml` to [floci](https://github.com/floci-io/floci) (a local AWS emulator) via a genuine `sam deploy` — not `sam local start-api`, which never emulates API Gateway's native JWT authorizer, so it couldn't exercise any auth-required write route (see `internal/middleware.RequireAuthorizerIdentity`). It also runs [`oidc-testkit-gen`](https://github.com/roguekeyboards/oidc-testkit) to produce the signing key + discovery doc + JWKS. The functions are built for the Docker host's own architecture (`FunctionArchitecture`), so no emulation is needed; every AWS stack uses the default, arm64. All `MYKEEBS_*` values land in `.env.floci`, which `func-test` sources automatically.
 
 Most iteration just needs `mise run func-test` again — Go code and test changes are picked up automatically. Restart (`mise run func-teardown && mise run func-setup`) after editing `template.yaml` or `docker-compose.floci.yml`.
 

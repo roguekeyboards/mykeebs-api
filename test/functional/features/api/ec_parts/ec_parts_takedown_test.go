@@ -10,7 +10,6 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	"github.com/roguekeyboards/mykeebs-api/test/functional/support"
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support/api"
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support/cdn"
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support/db"
@@ -94,17 +93,13 @@ var _ = Describe("Taking down an EC part image", func() {
 			})
 
 			It("refuses the image's old URL", func(ctx SpecContext) {
-				refused := []int{http.StatusForbidden}
-				if !support.IsCI() {
-					refused = append(refused, http.StatusNotFound)
-				}
 				Eventually(func() (int, error) {
 					resp, err := api.DoBlob(ctx, http.MethodGet, imageURL, "", nil)
 					if err != nil {
 						return 0, err
 					}
 					return resp.StatusCode, nil
-				}).WithTimeout(2 * time.Minute).WithPolling(5 * time.Second).Should(BeElementOf(refused))
+				}).WithTimeout(2 * time.Minute).WithPolling(5 * time.Second).Should(Equal(http.StatusForbidden))
 			})
 		})
 	})

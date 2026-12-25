@@ -194,6 +194,14 @@ Parameters:
       bounds API cost however requests are spread over routes. Reserved out
       of the account's Lambda concurrency, which must keep 10 unreserved.
       Empty, the default, leaves the function unreserved.
+  FunctionArchitecture:
+    Type: String
+    Default: arm64
+    AllowedValues: [arm64, x86_64]
+    Description: >-
+      Both functions' CPU architecture. Pass the same value to sam build,
+      which builds the images for it. Only floci overrides it, to match the
+      Docker host.
 
 Rules:
   ThrottleSetTogether:
@@ -655,7 +663,7 @@ Resources:
       FunctionName: !Sub ${AWS::StackName}-moderate
       PackageType: Image
       Architectures:
-        - arm64
+        - !Ref FunctionArchitecture
       # Decoding and re-encoding a WebP needs more than the default.
       MemorySize: 512
       Timeout: 30
@@ -859,7 +867,7 @@ Resources:
         - !Ref ApiReservedConcurrency
         - !Ref AWS::NoValue
       Architectures:
-        - arm64
+        - !Ref FunctionArchitecture
       Environment:
         Variables:
           OIDC_ISSUER_URL: !Ref OidcIssuerBaseUrl

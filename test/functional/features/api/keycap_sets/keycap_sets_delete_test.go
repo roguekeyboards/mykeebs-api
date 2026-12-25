@@ -113,7 +113,7 @@ var _ = Describe("Deleting a keycap set", func() {
 
 					getImageResp, err := api.DoBlob(ctx, http.MethodGet, imageGetURL, "", nil)
 					Expect(err).NotTo(HaveOccurred())
-					Expect(getImageResp.StatusCode).To(BeElementOf(http.StatusNotFound, http.StatusForbidden))
+					Expect(getImageResp.StatusCode).To(Equal(http.StatusForbidden))
 				})
 			})
 		})

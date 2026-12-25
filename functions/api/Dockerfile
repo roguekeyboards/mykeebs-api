@@ -1,4 +1,6 @@
-FROM golang:1.27.5 AS build
+# Cross-compiles, so building for another architecture needs no emulation.
+FROM --platform=$BUILDPLATFORM golang:1.27.5 AS build
+ARG TARGETARCH
 RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 # Build context is the repo root, .git included.
@@ -8,7 +10,7 @@ COPY . .
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     VERSION=$(git describe --tags --always --dirty 2>/dev/null || echo dev) \
-    && CGO_ENABLED=0 GOOS=linux go build -ldflags "-X main.Version=${VERSION}" -o /bootstrap ./functions/api
+    && CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -ldflags "-X main.Version=${VERSION}" -o /bootstrap ./functions/api
 
 FROM public.ecr.aws/lambda/provided:al2023
 COPY --from=public.ecr.aws/awsguru/aws-lambda-adapter:1.1.0 /lambda-adapter /opt/extensions/lambda-adapter
