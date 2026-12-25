@@ -2,7 +2,8 @@
 # JWKS to floci S3.
 services:
   floci:
-    # Pin the first release with floci-io/floci#3743 (https issuer) once out.
+    # Pin the first release with floci-io/floci#11301 (list parameter !Refs)
+    # once out: 2.7.0 lacks it.
     image: floci/floci:nightly
     environment:
       # One issuer name for the host and the Lambda containers: public DNS

@@ -68,7 +68,7 @@ func main() {
 	uploads := uploadlimit.New(dynamo.NewUploadCounter(dynamoClient, cfg.UploadCounterTableName), cfg.DailyUploadLimit)
 
 	s3Client := s3.NewFromConfig(awsCfg)
-	uploadPresigner, err := imagestore.NewUploadPresigner(awsCfg, cfg.UploadsBaseURL)
+	uploadPresigner, err := imagestore.NewUploadPresigner(s3Client, cfg.UploadsBaseURL)
 	if err != nil {
 		log.Fatalf("configuring image uploads: %v", err)
 	}

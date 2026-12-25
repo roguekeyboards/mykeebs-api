@@ -56,13 +56,12 @@ func (s *UploadPresignerSuite) TestPresignPutObject_SDKError_Propagates() {
 	s.Nil(req)
 }
 
-func (s *UploadPresignerSuite) TestNewUploadPresigner_SignsForTheBucketsAWSHost() {
-	cfg := aws.Config{
-		Region:       "us-east-2",
-		BaseEndpoint: aws.String("http://localhost.floci.io:4566"),
-		Credentials:  credentials.NewStaticCredentialsProvider("test", "test", ""),
-	}
-	presigner, err := NewUploadPresigner(cfg, "https://uploads.example.com")
+func (s *UploadPresignerSuite) TestNewUploadPresigner_SignsForTheBucketsHost() {
+	client := s3.New(s3.Options{
+		Region:      "us-east-2",
+		Credentials: credentials.NewStaticCredentialsProvider("test", "test", ""),
+	})
+	presigner, err := NewUploadPresigner(client, "https://uploads.example.com")
 	s.Require().NoError(err)
 
 	inner, err := presigner.presign.PresignPutObject(s.T().Context(), &s3.PutObjectInput{Bucket: aws.String("uploads-bucket"), Key: aws.String("k")})
@@ -72,7 +71,7 @@ func (s *UploadPresignerSuite) TestNewUploadPresigner_SignsForTheBucketsAWSHost(
 }
 
 func (s *UploadPresignerSuite) TestNewUploadPresigner_RefusesABaseURLWithAPath() {
-	_, err := NewUploadPresigner(aws.Config{}, "https://uploads.example.com/upload")
+	_, err := NewUploadPresigner(s3.New(s3.Options{}), "https://uploads.example.com/upload")
 
 	s.Require().ErrorContains(err, "scheme and host only")
 }

@@ -7,8 +7,6 @@ set -euo pipefail
 export AWS_ACCESS_KEY_ID=test
 export AWS_SECRET_ACCESS_KEY=test
 export AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-us-east-2}"
-# sam deploy has no --endpoint-url flag; botocore reads this instead.
-export AWS_ENDPOINT_URL="${MYKEEBS_FLOCI_ENDPOINT:-http://localhost.floci.io:4566}"
 
 STACK="${MYKEEBS_FLOCI_STACK:-mykeebs-api-floci}"
 ENDPOINT="${MYKEEBS_FLOCI_ENDPOINT:-http://localhost.floci.io:4566}"
@@ -65,6 +63,11 @@ if [[ ! -f "$CERT_DIR/truststore.p12" ]] ||
     { echo "func-setup: could not build $CERT_DIR/truststore.p12" >&2; exit 1; }
 fi
 
+# sam deploy has no --endpoint-url flag; botocore reads these instead. Must be
+# https: the policy on sam's artifact bucket denies plain http.
+export AWS_ENDPOINT_URL="${ENDPOINT/#http:/https:}"
+export AWS_CA_BUNDLE="$CERT_DIR/ca.crt"
+
 docker compose -f docker-compose.floci.yml up -d floci
 
 for _ in $(seq 1 30); do
@@ -72,7 +75,16 @@ for _ in $(seq 1 30); do
   sleep 1
 done
 
-sam build
+# The Docker host's own architecture, so neither the image build nor floci's
+# Lambda containers need emulation.
+DOCKER_ARCH=$(docker version --format '{{.Server.Arch}}')
+case "$DOCKER_ARCH" in
+  amd64) FUNCTION_ARCH=x86_64 ;;
+  arm64) FUNCTION_ARCH=arm64 ;;
+  *) echo "func-setup: Lambda has no $DOCKER_ARCH architecture" >&2; exit 1 ;;
+esac
+
+sam build --parameter-overrides "FunctionArchitecture=$FUNCTION_ARCH"
 
 # --resolve-image-repos builds a real AWS ECR hostname instead of using
 # floci's repositoryUri, so the repo is created and passed explicitly.
@@ -144,6 +156,7 @@ sam deploy \
   --image-repositories "ModerateFunction=$REPO_URI" \
   --capabilities CAPABILITY_IAM \
   --parameter-overrides \
+    "FunctionArchitecture=$FUNCTION_ARCH" \
     "OidcIssuerBaseUrl=$ISSUER" \
     "OidcAudience=$AUDIENCE" \
     "IdpConsentPublicToken=public-token-test-local-mykeebs-api" \

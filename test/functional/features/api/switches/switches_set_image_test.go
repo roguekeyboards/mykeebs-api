@@ -185,7 +185,7 @@ var _ = Describe("Setting a switch's image", func() {
 						By("no longer serving the previous image's object")
 						previousResp, err := api.DoBlob(ctx, http.MethodGet, previousImageURL, "", nil)
 						Expect(err).NotTo(HaveOccurred())
-						Expect(previousResp.StatusCode).To(BeElementOf(http.StatusNotFound, http.StatusForbidden))
+						Expect(previousResp.StatusCode).To(Equal(http.StatusForbidden))
 					})
 				})
 			})

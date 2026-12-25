@@ -106,7 +106,7 @@ var _ = Describe("Deleting a keycap kit's image", func() {
 						By("the previously-issued signed image URL no longer serving the object from S3")
 						getImageResp, err := api.DoBlob(ctx, http.MethodGet, imageGetURL, "", nil)
 						Expect(err).NotTo(HaveOccurred())
-						Expect(getImageResp.StatusCode).To(BeElementOf(http.StatusNotFound, http.StatusForbidden))
+						Expect(getImageResp.StatusCode).To(Equal(http.StatusForbidden))
 					})
 				})
 			})
