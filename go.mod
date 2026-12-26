@@ -32,7 +32,7 @@ require (
 	github.com/mxschmitt/playwright-go v0.6401.0
 	github.com/oapi-codegen/nethttp-middleware v1.3.1
 	github.com/oapi-codegen/runtime v1.10.1
-	github.com/onsi/ginkgo/v2 v2.40.2
+	github.com/onsi/ginkgo/v2 v2.40.4
 	github.com/onsi/gomega v1.47.5
 	github.com/roguekeyboards/mykeebs-consent v1.0.3
 	github.com/roguekeyboards/oidc-testkit v1.0.7
