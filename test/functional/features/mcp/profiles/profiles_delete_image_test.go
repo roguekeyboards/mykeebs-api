@@ -57,7 +57,7 @@ var _ = Describe("Deleting a profile's avatar over MCP", func() {
 					Expect(setResult.IsError).To(BeFalse())
 					out := api.DecodeStructured[setProfileImageOutput](setResult)
 
-					putResp, putErr := api.DoBlob(ctx, http.MethodPut, out.UploadURL, approvedImageContentType, bytes.NewReader(api.TestImageBytes))
+					putResp, putErr := api.DoBlob(ctx, http.MethodPut, out.UploadURL, approvedImageContentType, bytes.NewReader(api.UnmoderatedImageBytes))
 					Expect(putErr).NotTo(HaveOccurred())
 					Expect(putResp.StatusCode).To(Equal(http.StatusOK))
 				})

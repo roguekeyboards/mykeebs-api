@@ -1,7 +1,6 @@
 package keycapsets_test
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 
@@ -11,6 +10,7 @@ import (
 
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support/api"
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support/db"
+	"github.com/roguekeyboards/mykeebs-api/test/functional/support/images"
 )
 
 func kitsOf(item map[string]any) []map[string]any {
@@ -164,28 +164,14 @@ var _ = Describe("Listing keycap sets", func() {
 		var (
 			keycapSetID string
 			kitID       string
-			imageBytes  []byte
 		)
 
 		BeforeEach(func(ctx SpecContext) {
 			keycapSetID = "primary-kit-image-keycap-set-" + uuid.NewString()
 			kitID = "kit-" + uuid.NewString()
-			Expect(db.SeedKeycapSetWithPrimaryKit(ctx, ownerID, keycapSetID, kitID, "public")).To(Succeed())
-
-			setImageResp, err := client.SetKitImage(ctx, ownerID, keycapSetID, kitID, ownerToken, api.ImageUploadBody("image/webp"))
+			key, err := db.SeedKeycapSetWithApprovedKitImage(ctx, ownerID, keycapSetID, kitID, "private")
 			Expect(err).NotTo(HaveOccurred())
-			Expect(setImageResp.StatusCode).To(Equal(http.StatusCreated))
-
-			var created struct {
-				UploadURL string `json:"upload_url"`
-			}
-			Expect(json.NewDecoder(setImageResp.Body).Decode(&created)).To(Succeed())
-
-			imageBytes = api.TestImageBytes
-			putResp, err := api.DoBlob(ctx, http.MethodPut, created.UploadURL, "image/webp", bytes.NewReader(imageBytes))
-			Expect(err).NotTo(HaveOccurred())
-			Expect(putResp.StatusCode).To(Equal(http.StatusOK))
-			awaitKitImageURL(ctx, client, ownerID, keycapSetID, kitID, ownerToken)
+			Expect(images.Put(ctx, key)).To(Succeed())
 		})
 
 		AfterEach(func(ctx SpecContext) {

@@ -72,7 +72,7 @@ var _ = Describe("Managing a keycap kit's image over MCP", func() {
 						Expect(uploadURL).NotTo(BeEmpty())
 
 						By("uploading a PNG to the presigned PUT URL")
-						imageBytes := api.TestImageBytes
+						imageBytes := api.UnmoderatedImageBytes
 						putResp, putErr := api.DoBlob(ctx, http.MethodPut, uploadURL, approvedImageContentType, bytes.NewReader(imageBytes))
 						Expect(putErr).NotTo(HaveOccurred())
 						Expect(putResp.StatusCode).To(Equal(http.StatusOK))
@@ -151,7 +151,7 @@ var _ = Describe("Managing a keycap kit's image over MCP", func() {
 					Expect(setResult.IsError).To(BeFalse())
 					uploadURL := decodeUploadURL(setResult)
 
-					putResp, putErr := api.DoBlob(ctx, http.MethodPut, uploadURL, approvedImageContentType, bytes.NewReader(api.TestImageBytes))
+					putResp, putErr := api.DoBlob(ctx, http.MethodPut, uploadURL, approvedImageContentType, bytes.NewReader(api.UnmoderatedImageBytes))
 					Expect(putErr).NotTo(HaveOccurred())
 					Expect(putResp.StatusCode).To(Equal(http.StatusOK))
 				})

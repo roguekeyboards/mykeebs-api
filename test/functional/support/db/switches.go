@@ -57,6 +57,13 @@ func SeedSwitchWithModeratedImage(ctx context.Context, ownerID, id, visibility, 
 	return table.PutItem(ctx, item)
 }
 
+// SeedSwitchWithApprovedImage is [SeedSwitch] plus an approved image at the
+// returned key, with no object behind it.
+func SeedSwitchWithApprovedImage(ctx context.Context, ownerID, id, visibility string) (string, error) {
+	key := fmt.Sprintf("switches/%s/%s/image/up1", ownerID, id)
+	return key, SeedSwitchWithModeratedImage(ctx, ownerID, id, visibility, "approved", "")
+}
+
 func switchWithImage(ownerID, id, visibility string) map[string]any {
 	return map[string]any{
 		"user_id":    ownerID,

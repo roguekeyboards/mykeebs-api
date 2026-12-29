@@ -72,6 +72,17 @@ var _ = Describe("A switch image's public copy", func() {
 		})
 	}
 
+	seedApproved := func(ctx SpecContext) {
+		var err error
+		key, err = db.SeedSwitchWithApprovedImage(ctx, ownerID, switchID, "private")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(images.Put(ctx, key)).To(Succeed())
+		DeferCleanup(func(ctx SpecContext) {
+			Expect(db.DeleteSwitch(ctx, ownerID, switchID)).To(Succeed())
+			Expect(images.Delete(ctx, "public/"+key)).To(Succeed())
+		})
+	}
+
 	update := func(ctx SpecContext, visibility string) {
 		resp, err := client.Update(ctx, ownerID, switchID, ownerToken,
 			`{"brand":"Gateron","name":"Yellow","type":"Linear","visibility":"`+visibility+`"}`)
@@ -98,8 +109,7 @@ var _ = Describe("A switch image's public copy", func() {
 
 	Context("given a private switch with an approved image", func() {
 		BeforeEach(func(ctx SpecContext) {
-			seed(ctx, "private")
-			key = uploadApprovedImage(ctx, client, ownerID, switchID, ownerToken)
+			seedApproved(ctx)
 			Expect(images.Exists(ctx, "public/"+key)).To(BeFalse())
 		})
 
@@ -116,9 +126,9 @@ var _ = Describe("A switch image's public copy", func() {
 
 	Context("given a public switch with a published image", func() {
 		BeforeEach(func(ctx SpecContext) {
-			seed(ctx, "public")
-			key = uploadApprovedImage(ctx, client, ownerID, switchID, ownerToken)
-			Eventually(publicCopyExists(ctx, key)).WithTimeout(30 * time.Second).WithPolling(time.Second).Should(BeTrue())
+			seedApproved(ctx)
+			update(ctx, "public")
+			Expect(images.Exists(ctx, "public/"+key)).To(BeTrue())
 		})
 
 		When("the switch is fetched", func() {

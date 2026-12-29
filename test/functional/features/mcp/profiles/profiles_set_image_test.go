@@ -64,7 +64,7 @@ var _ = Describe("Setting a profile's avatar over MCP", func() {
 						Expect(out.UploadURL).NotTo(BeEmpty())
 
 						By("uploading a PNG to the presigned PUT URL")
-						imageBytes := api.TestImageBytes
+						imageBytes := api.UnmoderatedImageBytes
 						putResp, putErr := api.DoBlob(ctx, http.MethodPut, out.UploadURL, approvedImageContentType, bytes.NewReader(imageBytes))
 						Expect(putErr).NotTo(HaveOccurred())
 						Expect(putResp.StatusCode).To(Equal(http.StatusOK))

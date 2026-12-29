@@ -22,6 +22,11 @@ const RekognitionBytesLimit = 5 << 20
 // exactly these bytes after declaring len(TestImageBytes).
 var TestImageBytes = encodeWebP(grey100(128))
 
+// UnmoderatedImageBytes isn't a WebP, so moderation rejects it before paying
+// for a Rekognition call. It is as long as TestImageBytes, so it fits the same
+// upload URLs. For the specs that don't need the image approved.
+var UnmoderatedImageBytes = bytes.Repeat([]byte("x"), len(TestImageBytes))
+
 // ReplacementImageBytes is a real 100x100 WebP that differs from
 // TestImageBytes, for the specs that replace one image with another.
 var ReplacementImageBytes = encodeWebP(grey100(64))

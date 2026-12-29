@@ -4,9 +4,9 @@
 package images
 
 import (
+	"bytes"
 	"context"
 	"errors"
-	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
@@ -15,9 +15,10 @@ import (
 	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
 
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support"
+	"github.com/roguekeyboards/mykeebs-api/test/functional/support/api"
 )
 
-// Put writes a small placeholder object at key.
+// Put writes [api.TestImageBytes] at key.
 func Put(ctx context.Context, key string) error {
 	client, err := s3Client(ctx)
 	if err != nil {
@@ -26,7 +27,7 @@ func Put(ctx context.Context, key string) error {
 	_, err = client.PutObject(ctx, &s3.PutObjectInput{
 		Bucket: aws.String(support.ImagesBucketName()),
 		Key:    aws.String(key),
-		Body:   strings.NewReader("image"),
+		Body:   bytes.NewReader(api.TestImageBytes),
 	})
 	return err
 }

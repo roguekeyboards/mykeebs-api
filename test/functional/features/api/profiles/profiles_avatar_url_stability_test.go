@@ -1,7 +1,6 @@
 package profiles_test
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"time"
@@ -51,20 +50,9 @@ var _ = Describe("A profile's avatar URL", func() {
 		Expect(db.SeedProfile(ctx, ownerID, db.SeedProfileOptions{
 			Username:     username,
 			Discoverable: true,
+			AvatarPath:   "profiles/" + ownerID + "/avatar/up1",
+			AvatarStatus: "approved",
 		})).To(Succeed())
-
-		setResp, err := client.SetImage(ctx, ownerID, ownerToken, api.ImageUploadBody(approvedImageContentType))
-		Expect(err).NotTo(HaveOccurred())
-		Expect(setResp.StatusCode).To(Equal(http.StatusCreated))
-
-		var created struct {
-			UploadURL string `json:"upload_url"`
-		}
-		Expect(json.NewDecoder(setResp.Body).Decode(&created)).To(Succeed())
-
-		putResp, err := api.DoBlob(ctx, http.MethodPut, created.UploadURL, approvedImageContentType, bytes.NewReader(api.TestImageBytes))
-		Expect(err).NotTo(HaveOccurred())
-		Expect(putResp.StatusCode).To(Equal(http.StatusOK))
 	})
 
 	AfterEach(func(ctx SpecContext) {

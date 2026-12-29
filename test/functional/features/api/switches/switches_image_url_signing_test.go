@@ -1,8 +1,6 @@
 package switches_test
 
 import (
-	"bytes"
-	"encoding/json"
 	"io"
 	"net/http"
 	"net/url"
@@ -14,6 +12,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support"
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support/api"
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support/db"
+	"github.com/roguekeyboards/mykeebs-api/test/functional/support/images"
 )
 
 var _ = Describe("Signed image URLs for a switch", func() {
@@ -32,7 +31,6 @@ var _ = Describe("Signed image URLs for a switch", func() {
 		Expect(err).NotTo(HaveOccurred())
 
 		switchID = "image-signing-switch-" + uuid.NewString()
-		Expect(db.SeedSwitch(ctx, ownerID, switchID, "private")).To(Succeed())
 	})
 
 	AfterEach(func(ctx SpecContext) {
@@ -41,18 +39,9 @@ var _ = Describe("Signed image URLs for a switch", func() {
 
 	Context("given the switch has an uploaded image", func() {
 		BeforeEach(func(ctx SpecContext) {
-			setResp, err := client.SetImage(ctx, ownerID, switchID, ownerToken, api.ImageUploadBody(approvedImageContentType))
+			key, err := db.SeedSwitchWithApprovedImage(ctx, ownerID, switchID, "private")
 			Expect(err).NotTo(HaveOccurred())
-			Expect(setResp.StatusCode).To(Equal(http.StatusCreated))
-
-			var created struct {
-				UploadURL string `json:"upload_url"`
-			}
-			Expect(json.NewDecoder(setResp.Body).Decode(&created)).To(Succeed())
-
-			putResp, err := api.DoBlob(ctx, http.MethodPut, created.UploadURL, approvedImageContentType, bytes.NewReader(api.TestImageBytes))
-			Expect(err).NotTo(HaveOccurred())
-			Expect(putResp.StatusCode).To(Equal(http.StatusOK))
+			Expect(images.Put(ctx, key)).To(Succeed())
 		})
 
 		When("getting the switch", func() {
