@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"fmt"
 	"strconv"
 
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support"
@@ -88,6 +89,24 @@ func SeedKeycapSetWithPrimaryKit(ctx context.Context, ownerID, id, kitID, visibi
 				"vendor": "MechMarket",
 				"price":  85.0,
 			}},
+		},
+		"primary_kit_id": kitID,
+		"visibility":     visibility,
+	})
+}
+
+// SeedKeycapSetWithApprovedKitImage is SeedKeycapSetWithPrimaryKit plus an
+// approved image on the kit at the returned key, with no object behind it.
+func SeedKeycapSetWithApprovedKitImage(ctx context.Context, ownerID, id, kitID, visibility string) (string, error) {
+	key := fmt.Sprintf("keycap-sets/%s/%s/kits/%s/image/up1", ownerID, id, kitID)
+	table := NewDynamoTable(ctx, support.KeycapSetTableName())
+	return key, table.PutItem(ctx, map[string]any{
+		"user_id": ownerID,
+		"id":      id,
+		"brand":   "GMK",
+		"name":    "Laser",
+		"kits": map[string]any{
+			kitID: map[string]any{"kit_id": kitID, "name": "Base", "image_path": key, "image_status": "approved"},
 		},
 		"primary_kit_id": kitID,
 		"visibility":     visibility,

@@ -121,7 +121,7 @@ var _ = Describe("Deleting a keycap kit over MCP", func() {
 						UploadURL string `json:"upload_url"`
 					}](setImgResult)
 
-					putResp, putErr := api.DoBlob(ctx, http.MethodPut, upload.UploadURL, approvedImageContentType, bytes.NewReader(api.TestImageBytes))
+					putResp, putErr := api.DoBlob(ctx, http.MethodPut, upload.UploadURL, approvedImageContentType, bytes.NewReader(api.UnmoderatedImageBytes))
 					Expect(putErr).NotTo(HaveOccurred())
 					Expect(putResp.StatusCode).To(Equal(http.StatusOK))
 				})

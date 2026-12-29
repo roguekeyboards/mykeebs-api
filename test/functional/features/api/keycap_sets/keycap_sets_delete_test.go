@@ -1,8 +1,6 @@
 package keycapsets_test
 
 import (
-	"bytes"
-	"encoding/json"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -11,6 +9,7 @@ import (
 
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support/api"
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support/db"
+	"github.com/roguekeyboards/mykeebs-api/test/functional/support/images"
 )
 
 var _ = Describe("Deleting a keycap set", func() {
@@ -70,32 +69,19 @@ var _ = Describe("Deleting a keycap set", func() {
 		})
 
 		Context("given the set has a kit with an image", func() {
-			var imageGetURL string
+			var (
+				imageGetURL string
+				imageKey    string
+			)
 
 			BeforeEach(func(ctx SpecContext) {
-				createResp, err := client.CreateKit(ctx, ownerID, keycapSetID, ownerToken, `{"name":"Base"}`)
+				kitID := "kit-" + uuid.NewString()
+				var err error
+				imageKey, err = db.SeedKeycapSetWithApprovedKitImage(ctx, ownerID, keycapSetID, kitID, "private")
 				Expect(err).NotTo(HaveOccurred())
-				Expect(createResp.StatusCode).To(Equal(http.StatusCreated))
+				Expect(images.Put(ctx, imageKey)).To(Succeed())
 
-				var created struct {
-					KitID string `json:"kit_id"`
-				}
-				Expect(json.NewDecoder(createResp.Body).Decode(&created)).To(Succeed())
-
-				setResp, err := client.SetKitImage(ctx, ownerID, keycapSetID, created.KitID, ownerToken, api.ImageUploadBody("image/webp"))
-				Expect(err).NotTo(HaveOccurred())
-				Expect(setResp.StatusCode).To(Equal(http.StatusCreated))
-
-				var upload struct {
-					UploadURL string `json:"upload_url"`
-				}
-				Expect(json.NewDecoder(setResp.Body).Decode(&upload)).To(Succeed())
-
-				putResp, err := api.DoBlob(ctx, http.MethodPut, upload.UploadURL, "image/webp", bytes.NewReader(api.TestImageBytes))
-				Expect(err).NotTo(HaveOccurred())
-				Expect(putResp.StatusCode).To(Equal(http.StatusOK))
-
-				imageGetURL = awaitKitImageURL(ctx, client, ownerID, keycapSetID, created.KitID, ownerToken)
+				imageGetURL = awaitKitImageURL(ctx, client, ownerID, keycapSetID, kitID, ownerToken)
 			})
 
 			When("deleting the keycap set", func() {
@@ -114,6 +100,7 @@ var _ = Describe("Deleting a keycap set", func() {
 					getImageResp, err := api.DoBlob(ctx, http.MethodGet, imageGetURL, "", nil)
 					Expect(err).NotTo(HaveOccurred())
 					Expect(getImageResp.StatusCode).To(Equal(http.StatusForbidden))
+					Expect(images.Exists(ctx, imageKey)).To(BeFalse())
 				})
 			})
 		})

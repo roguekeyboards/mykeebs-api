@@ -1,7 +1,6 @@
 package switches_test
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"time"
@@ -52,20 +51,7 @@ var _ = Describe("A switch's image URL", func() {
 		Expect(err).NotTo(HaveOccurred())
 
 		switchID = "image-url-switch-" + uuid.NewString()
-		Expect(db.SeedSwitch(ctx, ownerID, switchID, "private")).To(Succeed())
-
-		setResp, err := client.SetImage(ctx, ownerID, switchID, ownerToken, api.ImageUploadBody(approvedImageContentType))
-		Expect(err).NotTo(HaveOccurred())
-		Expect(setResp.StatusCode).To(Equal(http.StatusCreated))
-
-		var created struct {
-			UploadURL string `json:"upload_url"`
-		}
-		Expect(json.NewDecoder(setResp.Body).Decode(&created)).To(Succeed())
-
-		putResp, err := api.DoBlob(ctx, http.MethodPut, created.UploadURL, approvedImageContentType, bytes.NewReader(api.TestImageBytes))
-		Expect(err).NotTo(HaveOccurred())
-		Expect(putResp.StatusCode).To(Equal(http.StatusOK))
+		Expect(db.SeedSwitchWithModeratedImage(ctx, ownerID, switchID, "private", "approved", "")).To(Succeed())
 	})
 
 	AfterEach(func(ctx SpecContext) {

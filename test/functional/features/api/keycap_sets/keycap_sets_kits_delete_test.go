@@ -1,7 +1,6 @@
 package keycapsets_test
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 
@@ -11,6 +10,7 @@ import (
 
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support/api"
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support/db"
+	"github.com/roguekeyboards/mykeebs-api/test/functional/support/images"
 )
 
 var _ = Describe("Deleting a keycap kit", func() {
@@ -122,21 +122,16 @@ var _ = Describe("Deleting a keycap kit", func() {
 			})
 
 			Context("given the kit has an image set", func() {
-				var imageGetURL string
+				var (
+					imageGetURL string
+					imageKey    string
+				)
 
 				BeforeEach(func(ctx SpecContext) {
-					setResp, err := client.SetKitImage(ctx, ownerID, keycapSetID, kitID, ownerToken, api.ImageUploadBody("image/webp"))
+					var err error
+					imageKey, err = db.SeedKeycapSetWithApprovedKitImage(ctx, ownerID, keycapSetID, kitID, "private")
 					Expect(err).NotTo(HaveOccurred())
-					Expect(setResp.StatusCode).To(Equal(http.StatusCreated))
-
-					var upload struct {
-						UploadURL string `json:"upload_url"`
-					}
-					Expect(json.NewDecoder(setResp.Body).Decode(&upload)).To(Succeed())
-
-					putResp, err := api.DoBlob(ctx, http.MethodPut, upload.UploadURL, "image/webp", bytes.NewReader(api.TestImageBytes))
-					Expect(err).NotTo(HaveOccurred())
-					Expect(putResp.StatusCode).To(Equal(http.StatusOK))
+					Expect(images.Put(ctx, imageKey)).To(Succeed())
 
 					imageGetURL = awaitKitImageURL(ctx, client, ownerID, keycapSetID, kitID, ownerToken)
 				})
@@ -154,6 +149,7 @@ var _ = Describe("Deleting a keycap kit", func() {
 						getImageResp, err := api.DoBlob(ctx, http.MethodGet, imageGetURL, "", nil)
 						Expect(err).NotTo(HaveOccurred())
 						Expect(getImageResp.StatusCode).To(Equal(http.StatusForbidden))
+						Expect(images.Exists(ctx, imageKey)).To(BeFalse())
 					})
 				})
 			})

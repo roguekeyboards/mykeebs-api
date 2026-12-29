@@ -16,6 +16,7 @@ type SeedProfileOptions struct {
 	Bio             string
 	Links           []map[string]string
 	AvatarPath      string
+	AvatarStatus    string
 	Preferences     map[string]any
 }
 
@@ -41,6 +42,9 @@ func SeedProfile(ctx context.Context, ownerID string, opts SeedProfileOptions) e
 	}
 	if opts.AvatarPath != "" {
 		item["avatar_path"] = opts.AvatarPath
+	}
+	if opts.AvatarStatus != "" {
+		item["avatar_status"] = opts.AvatarStatus
 	}
 	if opts.Preferences != nil {
 		item["preferences"] = opts.Preferences

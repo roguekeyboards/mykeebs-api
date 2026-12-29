@@ -15,6 +15,7 @@ import (
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support"
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support/api"
 	"github.com/roguekeyboards/mykeebs-api/test/functional/support/db"
+	"github.com/roguekeyboards/mykeebs-api/test/functional/support/images"
 )
 
 var _ = Describe("Setting a switch's image", func() {
@@ -136,18 +137,9 @@ var _ = Describe("Setting a switch's image", func() {
 				var previousImageURL string
 
 				BeforeEach(func(ctx SpecContext) {
-					firstResp, err := client.SetImage(ctx, ownerID, switchID, ownerToken, api.ImageUploadBody(approvedImageContentType))
+					key, err := db.SeedSwitchWithApprovedImage(ctx, ownerID, switchID, "private")
 					Expect(err).NotTo(HaveOccurred())
-					Expect(firstResp.StatusCode).To(Equal(http.StatusCreated))
-
-					var first struct {
-						UploadURL string `json:"upload_url"`
-					}
-					Expect(json.NewDecoder(firstResp.Body).Decode(&first)).To(Succeed())
-
-					putResp, err := api.DoBlob(ctx, http.MethodPut, first.UploadURL, approvedImageContentType, bytes.NewReader(api.TestImageBytes))
-					Expect(err).NotTo(HaveOccurred())
-					Expect(putResp.StatusCode).To(Equal(http.StatusOK))
+					Expect(images.Put(ctx, key)).To(Succeed())
 
 					previousImageURL = awaitImageURL(ctx, client, ownerID, switchID, ownerToken)
 				})

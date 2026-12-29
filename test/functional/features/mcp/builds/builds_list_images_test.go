@@ -81,7 +81,7 @@ var _ = Describe("Listing a build's images over MCP", func() {
 				out := api.DecodeStructured[addImageOutput](addResult)
 				imageID = out.ImageID
 
-				putResp, putErr := api.DoBlob(ctx, http.MethodPut, out.UploadURL, approvedImageContentType, bytes.NewReader(api.TestImageBytes))
+				putResp, putErr := api.DoBlob(ctx, http.MethodPut, out.UploadURL, approvedImageContentType, bytes.NewReader(api.UnmoderatedImageBytes))
 				Expect(putErr).NotTo(HaveOccurred())
 				Expect(putResp.StatusCode).To(Equal(http.StatusOK))
 			})
