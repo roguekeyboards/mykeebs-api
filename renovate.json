@@ -6,22 +6,43 @@
     ":semanticCommits"
   ],
   "automerge": true,
+  "schedule": ["* * * * 1"],
+  "prHourlyLimit": 0,
   "postUpdateOptions": ["gomodTidy", "gomodUpdateImportPaths"],
   "packageRules": [
     {
-      "description": "Dockerfile images ship in the deployed Lambda image, so bumps must release",
+      "description": "Tools, Actions, and CLI and test libraries don't ship, so bumps don't release",
+      "groupName": "tools and test dependencies",
+      "matchPackageNames": ["*"],
+      "semanticCommitType": "chore"
+    },
+    {
+      "description": "Go modules ship in the Lambda images, so bumps must release",
+      "groupName": "shipped dependencies",
+      "matchManagers": ["gomod"],
+      "matchDepTypes": ["require"],
+      "matchPackageNames": [
+        "!github.com/HugoSmits86/nativewebp",
+        "!github.com/bep/imagemeta",
+        "!github.com/gen2brain/webp",
+        "!github.com/mxschmitt/playwright-go",
+        "!github.com/onsi/**",
+        "!github.com/roguekeyboards/oidc-testkit",
+        "!github.com/stretchr/testify"
+      ],
+      "semanticCommitType": "fix"
+    },
+    {
+      "description": "Dockerfile images ship in the Lambda images, so bumps must release",
+      "groupName": "shipped dependencies",
       "matchManagers": ["dockerfile"],
       "semanticCommitType": "fix"
     },
     {
-      "groupName": "go toolchain version",
-      "matchManagers": ["mise", "dockerfile"],
+      "description": "mise's Go version must match the Dockerfiles'",
+      "groupName": "shipped dependencies",
+      "matchManagers": ["mise"],
       "matchPackageNames": ["golang/go", "golang"],
-      "semanticCommitType": "fix"
-    },
-    {
-      "description": "The consent page ships in the Lambda image, so bumps must release",
-      "matchPackageNames": ["github.com/roguekeyboards/mykeebs-consent"],
       "semanticCommitType": "fix"
     }
   ],
