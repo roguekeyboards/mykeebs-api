@@ -62,6 +62,10 @@ var _ = Describe("Taking down an EC part image", func() {
 			Expect(err).NotTo(HaveOccurred())
 			key = img.Path
 
+			Eventually(func() (bool, error) {
+				return images.Exists(ctx, "public/"+key)
+			}).WithTimeout(30 * time.Second).WithPolling(time.Second).Should(BeTrue())
+
 			getResp, err := client.Get(ctx, ownerID, partID, ownerToken)
 			Expect(err).NotTo(HaveOccurred())
 			part := decodePart(getResp)
@@ -79,20 +83,18 @@ var _ = Describe("Taking down an EC part image", func() {
 				Expect(moderation.Reject(ctx, key, "takedown")).To(Succeed())
 			})
 
-			It("marks the image rejected", func(ctx SpecContext) {
+			It("rejects the image and stops serving it", func(ctx SpecContext) {
+				By("marking the image rejected")
 				Expect(db.GetECPartImage(ctx, ownerID, partID)).To(HaveField("Status", "rejected"))
-			})
 
-			It("clears the image's cached copies", func(ctx SpecContext) {
+				By("clearing the image's cached copies")
 				Expect(cdn.Invalidated(ctx, "/"+key)).To(BeTrue())
-			})
 
-			It("moves the file to the uploads bucket", func(ctx SpecContext) {
+				By("moving the file to the uploads bucket")
 				Expect(images.Exists(ctx, key)).To(BeFalse())
 				Expect(images.UploadExists(ctx, key)).To(BeTrue())
-			})
 
-			It("refuses the image's old URL", func(ctx SpecContext) {
+				By("refusing the image's old URL")
 				Eventually(func() (int, error) {
 					resp, err := api.DoBlob(ctx, http.MethodGet, imageURL, "", nil)
 					if err != nil {
