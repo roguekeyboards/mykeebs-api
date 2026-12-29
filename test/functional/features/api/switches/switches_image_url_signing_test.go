@@ -64,24 +64,25 @@ var _ = Describe("Signed image URLs for a switch", func() {
 				Expect(err).NotTo(HaveOccurred())
 			})
 
-			It("returns a signed HTTPS URL on the images domain that serves the image", func(ctx SpecContext) {
+			It("returns a signed HTTPS URL on the images domain that serves the image only with its signature", func(ctx SpecContext) {
+				By("returning a signed HTTPS URL on the images domain")
 				Expect(imageURL.Scheme).To(Equal("https"))
 				Expect(imageURL.Hostname()).To(Equal(support.ImagesDomain()))
 				Expect(imageURL.Query().Get("Signature")).NotTo(BeEmpty())
 
+				By("serving the image")
 				resp, err := api.DoBlob(ctx, http.MethodGet, imageURL.String(), "", nil)
 				Expect(err).NotTo(HaveOccurred())
 				Expect(resp.StatusCode).To(Equal(http.StatusOK))
 				got, err := io.ReadAll(resp.Body)
 				Expect(err).NotTo(HaveOccurred())
 				Expect(got).To(Equal(api.TestImageBytes))
-			})
 
-			It("refuses the same URL without its signature", func(ctx SpecContext) {
+				By("refusing the same URL without its signature")
 				unsigned := *imageURL
 				unsigned.RawQuery = ""
 
-				resp, err := api.DoBlob(ctx, http.MethodGet, unsigned.String(), "", nil)
+				resp, err = api.DoBlob(ctx, http.MethodGet, unsigned.String(), "", nil)
 				Expect(err).NotTo(HaveOccurred())
 				Expect(resp.StatusCode).To(Equal(http.StatusForbidden))
 			})

@@ -146,11 +146,11 @@ var _ = Describe("A switch image's public copy", func() {
 				update(ctx, "private")
 			})
 
-			It("unpublishes the image", func(ctx SpecContext) {
+			It("unpublishes the image and returns a signed URL again", func(ctx SpecContext) {
+				By("unpublishing the image")
 				Expect(images.Exists(ctx, "public/"+key)).To(BeFalse())
-			})
 
-			It("returns a signed URL again", func(ctx SpecContext) {
+				By("returning a signed URL again")
 				u, err := url.Parse(awaitImageURL(ctx, client, ownerID, switchID, ownerToken))
 				Expect(err).NotTo(HaveOccurred())
 				Expect(u.Path).To(Equal("/" + key))

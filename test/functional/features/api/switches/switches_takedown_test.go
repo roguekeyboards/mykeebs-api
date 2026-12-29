@@ -78,25 +78,22 @@ var _ = Describe("Taking down a switch image", func() {
 				Expect(moderation.Reject(ctx, key, "takedown")).To(Succeed())
 			})
 
-			It("marks the image rejected", func(ctx SpecContext) {
+			It("rejects the image and stops serving it", func(ctx SpecContext) {
+				By("marking the image rejected")
 				Expect(db.GetSwitchImage(ctx, ownerID, switchID)).To(HaveField("Status", "rejected"))
-			})
 
-			It("clears the image's cached copies", func(ctx SpecContext) {
+				By("clearing the image's cached copies")
 				Expect(cdn.Invalidated(ctx, "/"+key)).To(BeTrue())
 				Expect(cdn.Invalidated(ctx, "/public/"+key)).To(BeTrue())
-			})
 
-			It("deletes the image's public copy", func(ctx SpecContext) {
+				By("deleting the image's public copy")
 				Expect(images.Exists(ctx, "public/"+key)).To(BeFalse())
-			})
 
-			It("moves the file to the uploads bucket", func(ctx SpecContext) {
+				By("moving the file to the uploads bucket")
 				Expect(images.Exists(ctx, key)).To(BeFalse())
 				Expect(images.UploadExists(ctx, key)).To(BeTrue())
-			})
 
-			It("refuses the image's old URL", func(ctx SpecContext) {
+				By("refusing the image's old URL")
 				Eventually(func() (int, error) {
 					resp, err := api.DoBlob(ctx, http.MethodGet, imageURL, "", nil)
 					if err != nil {
