@@ -33,6 +33,6 @@ func (s *HandlerSuite) TestGet_ServesTheBrandedPage() {
 
 	Handler("public-token-test-abc123", "https://auth.example.com").ServeHTTP(rec, req)
 
-	s.Contains(rec.Body.String(), "<title>mykeebs — Sign in</title>")
+	s.Contains(rec.Body.String(), "<title>Sign in · mykeebs</title>")
 	s.Contains(rec.Body.String(), `id="switch-account"`)
 }
